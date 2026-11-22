@@ -1,0 +1,260 @@
+import { createHash, randomBytes } from "node:crypto";
+import http from "node:http";
+import { spawn } from "node:child_process";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import {
+  type AppConfig,
+  type CharacterRecord,
+  SCOPES,
+  loadConfig,
+  resolveCallbackPort,
+  resolveClientId,
+  saveConfig,
+  userAgent,
+} from "./config.js";
+import { deleteRefreshToken, loadRefreshToken, saveRefreshToken } from "./tokenStore.js";
+
+/**
+ * EVE SSO, Authorization Code + PKCE (no client secret), per
+ * https://developers.eveonline.com/docs/services/sso/
+ * Endpoints are discovered from the well-known metadata document.
+ */
+
+const WELL_KNOWN = "https://login.eveonline.com/.well-known/oauth-authorization-server";
+const VALID_ISSUERS = ["login.eveonline.com", "https://login.eveonline.com"];
+
+interface SsoMetadata {
+  authorization_endpoint: string;
+  token_endpoint: string;
+  jwks_uri: string;
+  revocation_endpoint?: string;
+}
+
+interface TokenResponse {
+  access_token: string;
+  expires_in: number;
+  token_type: string;
+  refresh_token: string;
+}
+
+interface EveJwt extends JWTPayload {
+  name?: string;
+  scp?: string | string[];
+}
+
+let metadataPromise: Promise<SsoMetadata> | undefined;
+let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+function metadata(): Promise<SsoMetadata> {
+  metadataPromise ??= fetch(WELL_KNOWN, { headers: { "User-Agent": userAgent() } }).then(async (r) => {
+    if (!r.ok) throw new Error(`SSO discovery failed: HTTP ${r.status}`);
+    return (await r.json()) as SsoMetadata;
+  });
+  metadataPromise.catch(() => (metadataPromise = undefined));
+  return metadataPromise;
+}
+
+const b64url = (buf: Buffer) => buf.toString("base64url");
+
+async function tokenRequest(form: Record<string, string>): Promise<TokenResponse> {
+  const { token_endpoint } = await metadata();
+  const res = await fetch(token_endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Host: new URL(token_endpoint).host,
+      "User-Agent": userAgent(),
+    },
+    body: new URLSearchParams(form).toString(),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    const err = new Error(`SSO token request failed: HTTP ${res.status} ${text}`) as Error & { oauthError?: string };
+    try {
+      err.oauthError = (JSON.parse(text) as { error?: string }).error;
+    } catch {
+      /* ignore */
+    }
+    throw err;
+  }
+  return JSON.parse(text) as TokenResponse;
+}
+
+async function verifyAccessToken(token: string, clientId: string): Promise<{ characterId: number; name: string; scopes: string[]; exp: number }> {
+  const { jwks_uri } = await metadata();
+  jwks ??= createRemoteJWKSet(new URL(jwks_uri));
+  const { payload } = await jwtVerify<EveJwt>(token, jwks, { issuer: VALID_ISSUERS, audience: "EVE Online" });
+  const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!aud.includes(clientId)) throw new Error("Access token audience does not contain this client ID");
+  const m = /^CHARACTER:EVE:(\d+)$/.exec(payload.sub ?? "");
+  if (!m) throw new Error(`Unexpected token subject: ${payload.sub}`);
+  const scopes = payload.scp === undefined ? [] : Array.isArray(payload.scp) ? payload.scp : [payload.scp];
+  return { characterId: Number(m[1]), name: payload.name ?? m[1], scopes, exp: (payload.exp ?? 0) * 1000 };
+}
+
+function openBrowser(url: string): void {
+  const [cmd, args] =
+    process.platform === "win32"
+      ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+      : process.platform === "darwin"
+        ? ["open", [url]]
+        : ["xdg-open", [url]];
+  const child = spawn(cmd, args, { stdio: "ignore", detached: true });
+  child.on("error", () => {});
+  child.unref();
+}
+
+/** Interactive login for one character. Used by `eve-wingman login`. */
+export async function login(log: (msg: string) => void = console.log): Promise<CharacterRecord> {
+  const cfg = await loadConfig();
+  const clientId = resolveClientId(cfg);
+  const port = resolveCallbackPort(cfg);
+  const redirectUri = `http://localhost:${port}/callback`;
+  const { authorization_endpoint } = await metadata();
+
+  const verifier = b64url(randomBytes(32));
+  const challenge = b64url(createHash("sha256").update(verifier).digest());
+  const state = b64url(randomBytes(16));
+
+  const authUrl = new URL(authorization_endpoint);
+  authUrl.search = new URLSearchParams({
+    response_type: "code",
+    redirect_uri: redirectUri,
+    client_id: clientId,
+    scope: SCOPES.join(" "),
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    state,
+  }).toString();
+
+  const code = await new Promise<string>((resolve, reject) => {
+    const servers: http.Server[] = [];
+    const close = () => servers.forEach((s) => s.close());
+    const timer = setTimeout(() => {
+      close();
+      reject(new Error("Timed out waiting for the SSO callback (5 minutes)."));
+    }, 5 * 60_000);
+
+    const handler: http.RequestListener = (req, res) => {
+      const u = new URL(req.url ?? "/", redirectUri);
+      if (u.pathname !== "/callback") {
+        res.writeHead(404).end();
+        return;
+      }
+      const finish = (ok: boolean, msg: string) => {
+        res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(`<!doctype html><meta charset="utf-8"><title>eve-wingman</title><body style="font-family:sans-serif;padding:2em"><h2>${msg}</h2><p>You can close this tab.</p>`);
+      };
+      if (u.searchParams.get("state") !== state) {
+        finish(false, "State mismatch — login rejected.");
+        return; // keep waiting; could be a stale tab
+      }
+      const c = u.searchParams.get("code");
+      if (!c) {
+        finish(false, `Login failed: ${u.searchParams.get("error") ?? "no code"}`);
+        clearTimeout(timer);
+        close();
+        reject(new Error(`SSO returned no code: ${u.searchParams.get("error_description") ?? u.searchParams.get("error")}`));
+        return;
+      }
+      finish(true, "Login successful.");
+      clearTimeout(timer);
+      close();
+      resolve(c);
+    };
+
+    // Browsers may resolve "localhost" to IPv4 or IPv6; listen on both loopbacks only.
+    let listening = 0;
+    let failures = 0;
+    for (const host of ["127.0.0.1", "::1"]) {
+      const s = http.createServer(handler);
+      servers.push(s);
+      s.on("error", (err) => {
+        failures++;
+        if (failures === 2) {
+          clearTimeout(timer);
+          reject(new Error(`Could not listen on port ${port}: ${(err as Error).message}`));
+        }
+      });
+      s.listen(port, host, () => {
+        if (++listening === 1) {
+          log(`Opening browser for EVE SSO login...\nIf it does not open, visit:\n${authUrl.toString()}\n`);
+          openBrowser(authUrl.toString());
+        }
+      });
+    }
+  });
+
+  const tokens = await tokenRequest({
+    grant_type: "authorization_code",
+    code,
+    client_id: clientId,
+    code_verifier: verifier,
+  });
+  const info = await verifyAccessToken(tokens.access_token, clientId);
+  const missing = SCOPES.filter((s) => !info.scopes.includes(s));
+  if (missing.length) log(`Warning: token is missing scopes: ${missing.join(", ")}`);
+
+  saveRefreshToken(info.characterId, tokens.refresh_token);
+  accessCache.set(info.characterId, { token: tokens.access_token, exp: info.exp });
+
+  const record: CharacterRecord = {
+    id: info.characterId,
+    name: info.name,
+    scopes: info.scopes,
+    addedAt: new Date().toISOString(),
+  };
+  const fresh = await loadConfig();
+  fresh.characters = fresh.characters.filter((c) => c.id !== record.id).concat(record);
+  await saveConfig(fresh);
+  return record;
+}
+
+export async function logout(character: CharacterRecord): Promise<void> {
+  deleteRefreshToken(character.id);
+  accessCache.delete(character.id);
+  const cfg = await loadConfig();
+  cfg.characters = cfg.characters.filter((c) => c.id !== character.id);
+  await saveConfig(cfg);
+}
+
+// ---- access token management -------------------------------------------------
+
+const accessCache = new Map<number, { token: string; exp: number }>();
+const refreshing = new Map<number, Promise<string>>();
+
+/** Returns a valid access token, refreshing (and rotating the stored refresh token) when needed. */
+export async function getAccessToken(characterId: number, cfg?: AppConfig): Promise<string> {
+  const cached = accessCache.get(characterId);
+  if (cached && cached.exp - 60_000 > Date.now()) return cached.token;
+
+  let p = refreshing.get(characterId);
+  if (!p) {
+    p = (async () => {
+      const config = cfg ?? (await loadConfig());
+      const clientId = resolveClientId(config);
+      const refreshToken = loadRefreshToken(characterId);
+      if (!refreshToken) {
+        throw new Error(`No refresh token in the OS keychain for character ${characterId}. Run \`eve-wingman login\`.`);
+      }
+      let tokens: TokenResponse;
+      try {
+        tokens = await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: clientId });
+      } catch (err: any) {
+        if (err?.oauthError === "invalid_grant") {
+          throw new Error(`Refresh token for character ${characterId} was revoked or expired. Run \`eve-wingman login\` again.`);
+        }
+        throw err;
+      }
+      const info = await verifyAccessToken(tokens.access_token, clientId);
+      if (info.characterId !== characterId) throw new Error("Refreshed token belongs to a different character");
+      // EVE SSO may rotate refresh tokens; always persist the latest one.
+      if (tokens.refresh_token && tokens.refresh_token !== refreshToken) saveRefreshToken(characterId, tokens.refresh_token);
+      accessCache.set(characterId, { token: tokens.access_token, exp: info.exp });
+      return tokens.access_token;
+    })().finally(() => refreshing.delete(characterId));
+    refreshing.set(characterId, p);
+  }
+  return p;
+}

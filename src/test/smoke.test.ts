@@ -1,0 +1,198 @@
+/**
+ * Smoke tests against the LIVE ESI API (Tranquility).
+ * Authenticated tests are skipped when no character has run `eve-wingman login`.
+ *
+ *   npm test
+ */
+import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { test } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { getAccessToken } from "../auth.js";
+import { loadConfig } from "../config.js";
+import { EsiClient } from "../esi.js";
+import { NameResolver } from "../names.js";
+import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
+import { marketHistory } from "../market.js";
+import { piColonies, piExpiring } from "../pi.js";
+import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
+
+const esi = new EsiClient();
+const ctx: Context = {
+  esi,
+  names: new NameResolver(esi, null), // don't touch the on-disk cache from tests
+  characters: async () => (await loadConfig()).characters,
+  token: (id) => getAccessToken(id),
+};
+const ALL_TOOLS = [
+  "jita_prices",
+  "market_history",
+  "pi_colonies",
+  "pi_expiring",
+  "character_skills",
+  "skill_queue",
+  "wallet",
+  "market_orders",
+  "assets",
+  "industry_jobs",
+];
+const characters = (await loadConfig()).characters;
+const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
+/** First logged-in character holding `scope`, and a skip reason when there is none. */
+const withScope = (scope: string) => {
+  const c = characters.find((x) => x.scopes.includes(scope));
+  return { name: c?.name ?? "", skip: noChars || (c ? false : `no logged-in character has ${scope} (run \`eve-wingman login\` again)`) };
+};
+const okResult = <T extends { character: string }>(rows: T[]) => {
+  for (const r of rows) assert.ok(!("error" in r), `${r.character}: ${(r as { error?: string }).error}`);
+  return rows as Exclude<T, { error: string }>[];
+};
+
+test("Jita 4-4 station id resolves to the right station", async () => {
+  const { data } = await esi.request<{ name: string; system_id: number }>(`/universe/stations/${JITA_44_STATION_ID}`);
+  assert.match(data.name, /^Jita IV - Moon 4 - Caldari Navy Assembly Plant/);
+});
+
+test("jita_prices returns sell/buy for known items and reports unknown ones", async () => {
+  const r = await jitaPrices(ctx, ["Tritanium", "mexallon", "PLEX", "Definitely Not An Item 123"]);
+  assert.deepEqual(r.unresolved, ["Definitely Not An Item 123"]);
+  const trit = r.prices.find((p) => p.type_id === 34);
+  assert.ok(trit, "Tritanium present");
+  assert.equal(trit.name, "Tritanium");
+  assert.ok(trit.sell_min! > 0 && trit.buy_max! > 0, "has both sides");
+  assert.ok(trit.sell_min! >= trit.buy_max!, "spread is non-negative");
+  const mex = r.prices.find((p) => p.name === "Mexallon");
+  assert.ok(mex && mex.sell_min! > 0, "lower-case name resolved and priced");
+  // PLEX trades on the global PLEX market, not in station: expect an explanatory note.
+  const plex = r.prices.find((p) => p.name === "PLEX");
+  assert.ok(plex && plex.sell_min === null && plex.note);
+  console.log("  Tritanium:", trit.sell_min, "/", trit.buy_max, " Mexallon:", mex.sell_min, "/", mex.buy_max);
+});
+
+test("repeated calls are served from cache (no extra network)", async () => {
+  await jitaPrices(ctx, ["Tritanium"]);
+  const before = esi.stats.network;
+  await jitaPrices(ctx, ["Tritanium"]);
+  assert.equal(esi.stats.network, before, "second call must not hit the network");
+  const names = await ctx.names.names([34]);
+  assert.equal(names.get(34), "Tritanium");
+  assert.equal(esi.stats.network, before, "type name comes from cache");
+});
+
+test("market_history summarises 30 days of Tritanium and reports unknown names", async () => {
+  const r = await marketHistory(ctx, ["Tritanium", "Definitely Not An Item 123"], 30);
+  assert.deepEqual(r.unresolved, ["Definitely Not An Item 123"]);
+  assert.equal(r.region_id, 10000002);
+  assert.match(r.data_scope, /not just Jita/);
+  assert.equal(r.items.length, 1);
+  const trit = r.items[0];
+  assert.equal(trit.name, "Tritanium");
+  assert.ok("average_price" in trit, JSON.stringify(trit));
+  assert.ok(trit.days_with_data > 0 && trit.days_with_data <= 30);
+  assert.ok(trit.avg_daily_volume > 0 && trit.average_price > 0 && trit.last_average > 0);
+  assert.ok(trit.lowest <= trit.average_price && trit.average_price <= trit.highest);
+  assert.ok(!("daily" in trit), "daily rows are off by default");
+  console.log(`  Tritanium 30d: avg ${trit.average_price}, ${trit.avg_daily_volume} units/day, ${trit.change_pct}% over ${trit.days_with_data} days`);
+
+  const before = esi.stats.network;
+  const again = await marketHistory(ctx, ["Tritanium"], 30, true);
+  assert.equal(esi.stats.network, before, "second call must not hit the network");
+  const daily = again.items[0];
+  assert.ok("daily" in daily && daily.daily!.length === trit.days_with_data);
+});
+
+test("pi_colonies lists colonies for every logged-in character", { skip: noChars }, async () => {
+  const r = await piColonies(ctx);
+  assert.equal(r.characters.length, characters.length);
+  for (const c of r.characters) {
+    assert.ok(!("error" in c), `${c.character}: ${"error" in c ? c.error : ""}`);
+    for (const col of c.colonies!) {
+      assert.ok(col.system && col.planet && col.planet_type);
+      for (const e of col.extractors) assert.ok(e.product === null || typeof e.product === "string");
+    }
+    console.log(`  ${c.character}: ${c.colonies!.length} colonies`);
+  }
+});
+
+test("pi_expiring returns a sorted list for every logged-in character", { skip: noChars }, async () => {
+  const r = await piExpiring(ctx, 24 * 7);
+  assert.ok(!r.errors, JSON.stringify(r.errors));
+  const times = r.extractors.map((e) => Date.parse(e.expiry_time));
+  assert.deepEqual(times, [...times].sort((a, b) => a - b));
+  assert.ok(r.extractors.every((e) => e.hours_left <= 24 * 7 && (!e.expired || e.hours_left <= 0)));
+  console.log(`  ${r.count} extractors within 7 days, ${r.idle_colonies.length} idle colonies`);
+});
+
+test("character_skills returns named skills and filters", { skip: noChars }, async () => {
+  const name = characters[0].name;
+  const all = await characterSkills(ctx, name);
+  assert.ok(all.total_sp > 0 && all.count > 0);
+  assert.ok(all.skills.every((s) => !s.name.startsWith("#") && s.level >= 0 && s.level <= 5));
+  const filtered = await characterSkills(ctx, name, "planet");
+  assert.ok(filtered.skills.every((s) => s.name.toLowerCase().includes("planet")));
+  console.log(`  ${name}: ${all.count} skills, ${filtered.count} matching "planet"`);
+});
+
+const sq = withScope(SCOPE.skillqueue);
+test("skill_queue returns queue state", { skip: sq.skip }, async () => {
+  const [c] = okResult((await skillQueue(ctx, sq.name)).characters) as any[];
+  assert.equal(typeof c.paused, "boolean");
+  assert.equal(c.empty, c.queue_length === 0);
+  if (c.current) assert.ok(!c.current.skill.startsWith("#"));
+  console.log(`  ${sq.name}: ${c.queue_length} queued, paused=${c.paused}`);
+});
+
+const wl = withScope(SCOPE.wallet);
+test("wallet returns a numeric balance", { skip: wl.skip }, async () => {
+  const r = await wallet(ctx, wl.name);
+  const [c] = okResult(r.characters) as any[];
+  assert.equal(typeof c.balance, "number");
+  assert.equal(r.total, Math.round(c.balance * 100) / 100);
+});
+
+const mo = withScope(SCOPE.orders);
+test("market_orders lists open orders with names", { skip: mo.skip }, async () => {
+  const [c] = okResult((await marketOrders(ctx, mo.name)).characters) as any[];
+  for (const o of c.orders) {
+    assert.ok(!o.item.startsWith("#") && o.location && (o.side === "buy" || o.side === "sell"));
+    if (o.location.startsWith("Jita IV - Moon 4")) assert.ok("outbid" in o);
+  }
+  console.log(`  ${mo.name}: ${c.count} open orders`);
+});
+
+const as = withScope(SCOPE.assets);
+test("assets summary and search stay within the row limit", { skip: as.skip }, async () => {
+  const summary = await assets(ctx, as.name);
+  okResult(summary.characters);
+  assert.ok(summary.rows_shown <= 200);
+  const found = await assets(ctx, as.name, "a");
+  okResult(found.characters);
+  assert.ok(found.rows_shown <= 200);
+  console.log(`  ${as.name}: ${summary.total_rows} locations, ${found.total_rows} rows matching "a"`);
+});
+
+const ij = withScope(SCOPE.industry);
+test("industry_jobs lists active jobs", { skip: ij.skip }, async () => {
+  const [c] = okResult((await industryJobs(ctx, ij.name)).characters) as any[];
+  for (const j of c.jobs) assert.ok(j.activity && j.product && typeof j.ready === "boolean");
+  console.log(`  ${ij.name}: ${c.count} jobs, ${c.ready_count} ready`);
+});
+
+test("MCP server over stdio exposes all tools and answers jita_prices", async () => {
+  const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "cli.js");
+  const client = new Client({ name: "smoke-test", version: "0.0.0" });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli], stderr: "ignore" }));
+  try {
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL_TOOLS].sort());
+    const res = await client.callTool({ name: "jita_prices", arguments: { names: ["Pyerite"] } });
+    assert.ok(!res.isError);
+    const body = JSON.parse((res.content as { text: string }[])[0].text);
+    assert.equal(body.prices[0].name, "Pyerite");
+    assert.ok(body.prices[0].sell_min > 0);
+  } finally {
+    await client.close();
+  }
+});

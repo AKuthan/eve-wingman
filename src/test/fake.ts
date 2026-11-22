@@ -1,0 +1,87 @@
+/**
+ * Offline ESI fixtures: a fake `fetch` for EsiClient plus a hand-built Context.
+ * Nothing here touches the network, the keychain or the on-disk name cache.
+ */
+import type { CharacterRecord } from "../config.js";
+import { EsiClient } from "../esi.js";
+import { NameResolver } from "../names.js";
+import type { Context } from "../tools.js";
+
+export interface FakeReply {
+  status?: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
+export interface FakeRequest {
+  method: string;
+  /** Path plus query string, e.g. "/markets/10000002/history?type_id=34". */
+  url: string;
+  path: string;
+  query: URLSearchParams;
+  body: unknown;
+  auth: string | null;
+}
+
+/** Returns a reply, or undefined for "no route" (answered with 404 and recorded in `unmatched`). */
+export type Handler = (req: FakeRequest) => FakeReply | undefined;
+
+export function fakeEsi(handler: Handler) {
+  const calls: FakeRequest[] = [];
+  const unmatched: string[] = [];
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(input instanceof Request ? input.url : input));
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    if (headers["X-Compatibility-Date"] !== "2020-01-01") throw new Error("missing X-Compatibility-Date header");
+    const req: FakeRequest = {
+      method: init?.method ?? "GET",
+      url: u.pathname + u.search,
+      path: u.pathname,
+      query: u.searchParams,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      auth: headers["Authorization"] ?? null,
+    };
+    calls.push(req);
+    const reply = handler(req);
+    if (!reply) {
+      unmatched.push(`${req.method} ${req.url}`);
+      return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
+    }
+    const status = reply.status ?? 200;
+    const body = reply.body ?? (status >= 400 ? { error: `fake ${status}` } : null);
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json", ...reply.headers },
+    });
+  }) as typeof fetch;
+  return { fetchImpl, calls, unmatched };
+}
+
+/** Builds a Context around a fake ESI; tokens are fake strings per character. */
+export function fakeContext(handler: Handler, characters: CharacterRecord[]) {
+  const fake = fakeEsi(handler);
+  const esi = new EsiClient(8, fake.fetchImpl);
+  const ctx: Context = {
+    esi,
+    names: new NameResolver(esi, null),
+    characters: async () => characters,
+    token: async (id) => `fake-token-${id}`,
+  };
+  return { ctx, ...fake };
+}
+
+export const character = (id: number, name: string, scopes: string[]): CharacterRecord => ({
+  id,
+  name,
+  scopes,
+  addedAt: "2026-01-01T00:00:00Z",
+});
+
+/** Fake POST /universe/names over a fixed id → name table (404 like ESI if any id is unknown). */
+export function namesReply(table: Record<number, string>, req: FakeRequest): FakeReply {
+  const ids = req.body as number[];
+  if (ids.some((id) => !(id in table))) return { status: 404, body: { error: "Ensure all IDs are valid before resolving." } };
+  return { body: ids.map((id) => ({ id, name: table[id], category: "inventory_type" })) };
+}
+
+export const isoIn = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString().replace(/\.\d+Z$/, "Z");

@@ -1,0 +1,34 @@
+{
+  "name": "eve-wingman",
+  "version": "0.1.0",
+  "description": "Local MCP server exposing live EVE Online ESI data (Jita prices, market history, PI, skills, wallet, orders, assets, industry) to Claude",
+  "type": "module",
+  "bin": {
+    "eve-wingman": "dist/cli.js"
+  },
+  "main": "dist/server.js",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18.12"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/cli.js",
+    "login": "node dist/cli.js login",
+    "test": "npm run build && node --test dist/test/",
+    "test:verbose": "npm run build && node dist/test/pi.test.js && node dist/test/market.test.js && node dist/test/character.test.js && node dist/test/smoke.test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/keyring": "^2.1.2",
+    "jose": "^5.10.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.130",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,250 @@
+import type { CharacterRecord } from "./config.js";
+import { type Context, type JitaQuote, authOpts, findCharacters, hoursUntil, jitaQuotes, round } from "./tools.js";
+
+/**
+ * Planetary Interaction tools.
+ *
+ *   GET /characters/{character_id}/planets              (esi-planets.manage_planets.v1)
+ *   GET /characters/{character_id}/planets/{planet_id}  pins[] with contents / extractor_details / factory_details
+ */
+
+interface Colony {
+  planet_id: number;
+  planet_type: string;
+  solar_system_id: number;
+  upgrade_level: number;
+  num_pins: number;
+  last_update: string;
+}
+
+interface Pin {
+  pin_id: number;
+  type_id: number;
+  schematic_id?: number;
+  expiry_time?: string;
+  install_time?: string;
+  last_cycle_start?: string;
+  contents?: { type_id: number; amount: number }[];
+  extractor_details?: { product_type_id?: number; cycle_time?: number; qty_per_cycle?: number; heads: unknown[] };
+  factory_details?: { schematic_id: number };
+}
+
+interface ColonyData {
+  colony: Colony;
+  system: string;
+  planet: string;
+  pins: Pin[];
+}
+
+const PI_NOTE = "ESI only recalculates colonies when they are viewed in the game client; last_update shows when that was.";
+
+const isExtractor = (p: Pin) => !!p.extractor_details;
+const isFactory = (p: Pin) => !!(p.factory_details || p.schematic_id);
+/** Launchpads, storage facilities and command centers: everything that is neither extractor nor factory. */
+const isStorage = (p: Pin) => !isExtractor(p) && !isFactory(p);
+
+/** Fetches every colony of one character with its pin layout, planet and system names. */
+async function loadColonies(ctx: Context, c: CharacterRecord): Promise<ColonyData[]> {
+  const opts = authOpts(ctx, c);
+  const { data: colonies } = await ctx.esi.request<Colony[]>(`/characters/${c.id}/planets`, opts);
+  const systems = await ctx.names.names(colonies.map((col) => col.solar_system_id));
+  return Promise.all(
+    colonies.map(async (colony) => {
+      const [{ data: layout }, planet] = await Promise.all([
+        ctx.esi.request<{ pins: Pin[] }>(`/characters/${c.id}/planets/${colony.planet_id}`, opts),
+        ctx.names.planet(colony.planet_id),
+      ]);
+      return { colony, system: systems.get(colony.solar_system_id)!, planet: planet.name, pins: layout.pins ?? [] };
+    }),
+  );
+}
+
+/** Per-type totals of storage pin contents, largest amount first. */
+function storageTotals(pins: Pin[]): { type_id: number; amount: number }[] {
+  const byType = new Map<number, number>();
+  for (const p of pins.filter(isStorage)) {
+    for (const item of p.contents ?? []) byType.set(item.type_id, (byType.get(item.type_id) ?? 0) + item.amount);
+  }
+  return [...byType].map(([type_id, amount]) => ({ type_id, amount })).sort((a, b) => b.amount - a.amount);
+}
+
+function extractorProductIds(cols: ColonyData[]): number[] {
+  return cols.flatMap((d) => d.pins.filter(isExtractor).map((p) => p.extractor_details!.product_type_id)).filter((x): x is number => !!x);
+}
+
+// ---- pi_colonies -------------------------------------------------------------------
+
+export async function piColonies(ctx: Context, character?: string, withValue = false) {
+  const chars = await findCharacters(ctx, character);
+  const now = Date.now();
+
+  const loaded = await Promise.all(
+    chars.map(async (c) => {
+      try {
+        return { c, cols: await loadColonies(ctx, c) };
+      } catch (err) {
+        return { c, error: (err as Error).message };
+      }
+    }),
+  );
+
+  const allCols = loaded.flatMap((l) => l.cols ?? []);
+  const storageIds = allCols.flatMap((d) => storageTotals(d.pins).map((s) => s.type_id));
+  const typeNames = await ctx.names.names([...extractorProductIds(allCols), ...storageIds]);
+  // One order-book request per distinct type across all characters.
+  const quotes = withValue ? await jitaQuotes(ctx, storageIds) : new Map<number, JitaQuote | Error>();
+  const priceErrors = [...quotes]
+    .filter((e): e is [number, Error] => e[1] instanceof Error)
+    .map(([id, err]) => ({ item: typeNames.get(id), error: err.message }));
+
+  const results = await Promise.all(
+    loaded.map(async ({ c, cols, error }) => {
+      if (!cols) return { character: c.name, error: error! };
+      let charSell = 0;
+      let charBuy = 0;
+      const colonies = await Promise.all(
+        cols.map(async ({ colony: col, system, planet, pins }) => {
+          const extractors = pins.filter(isExtractor).map((p) => {
+            const d = p.extractor_details!;
+            const expiry = p.expiry_time ? Date.parse(p.expiry_time) : null;
+            return {
+              product: d.product_type_id ? typeNames.get(d.product_type_id) : null,
+              expiry_time: p.expiry_time ?? null,
+              expired: expiry !== null ? expiry <= now : null,
+              hours_left: p.expiry_time ? hoursUntil(p.expiry_time, now) : null,
+              heads: d.heads?.length ?? 0,
+              cycle_time_s: d.cycle_time ?? null,
+              qty_per_cycle: d.qty_per_cycle ?? null,
+            };
+          });
+
+          const bySchematic = new Map<number, number>();
+          for (const p of pins.filter(isFactory)) {
+            const sid = p.factory_details?.schematic_id ?? p.schematic_id!;
+            bySchematic.set(sid, (bySchematic.get(sid) ?? 0) + 1);
+          }
+          const factories = await Promise.all(
+            [...bySchematic].map(async ([sid, count]) => {
+              const s = await ctx.names.schematic(sid);
+              return { product: s.name, count, cycle_time_s: s.cycleTime };
+            }),
+          );
+
+          let colSell = 0;
+          let colBuy = 0;
+          const storage = storageTotals(pins).map(({ type_id, amount }) => {
+            const row = { item: typeNames.get(type_id)!, amount };
+            if (!withValue) return row;
+            const q = quotes.get(type_id);
+            const sell = q && !(q instanceof Error) ? q.sell_min : null;
+            const buy = q && !(q instanceof Error) ? q.buy_max : null;
+            const sellValue = sell !== null ? round(sell * amount) : null;
+            const buyValue = buy !== null ? round(buy * amount) : null;
+            colSell += sellValue ?? 0;
+            colBuy += buyValue ?? 0;
+            return { ...row, jita_sell: sell, jita_buy: buy, sell_value: sellValue, buy_value: buyValue };
+          });
+          charSell += colSell;
+          charBuy += colBuy;
+
+          return {
+            system,
+            planet,
+            planet_type: col.planet_type,
+            upgrade_level: col.upgrade_level,
+            last_update: col.last_update,
+            extractors,
+            factories,
+            storage,
+            ...(withValue && { storage_sell_value: round(colSell), storage_buy_value: round(colBuy) }),
+          };
+        }),
+      );
+      return {
+        character: c.name,
+        colonies,
+        ...(withValue && { storage_sell_value: round(charSell), storage_buy_value: round(charBuy) }),
+      };
+    }),
+  );
+
+  return {
+    note: PI_NOTE,
+    ...(withValue && {
+      price_note: "Values use Jita 4-4 unit prices (lowest sell / highest buy); null when there is no order on that side.",
+      ...(priceErrors.length > 0 && { price_errors: priceErrors }),
+    }),
+    characters: results,
+  };
+}
+
+// ---- pi_expiring -------------------------------------------------------------------
+
+export async function piExpiring(ctx: Context, withinHours = 24, character?: string) {
+  const chars = await findCharacters(ctx, character);
+  const now = Date.now();
+
+  const loaded = await Promise.all(
+    chars.map(async (c) => {
+      try {
+        return { c, cols: await loadColonies(ctx, c) };
+      } catch (err) {
+        return { c, error: (err as Error).message };
+      }
+    }),
+  );
+  const typeNames = await ctx.names.names(extractorProductIds(loaded.flatMap((l) => l.cols ?? [])));
+
+  const extractors: {
+    character: string;
+    system: string;
+    planet: string;
+    product: string | null;
+    expiry_time: string;
+    hours_left: number;
+    expired: boolean;
+  }[] = [];
+  const idle: { character: string; system: string; planet: string; reason: string; last_update: string }[] = [];
+
+  for (const { c, cols } of loaded) {
+    for (const { colony, system, planet, pins } of cols ?? []) {
+      const ex = pins.filter(isExtractor);
+      const running = ex.filter((p) => p.expiry_time);
+      if (!running.length) {
+        idle.push({
+          character: c.name,
+          system,
+          planet,
+          reason: ex.length ? "extractors have no expiry_time (no program running)" : "no extractors installed",
+          last_update: colony.last_update,
+        });
+        continue;
+      }
+      for (const p of running) {
+        const hoursLeft = hoursUntil(p.expiry_time!, now);
+        if (hoursLeft > withinHours) continue;
+        const pid = p.extractor_details!.product_type_id;
+        extractors.push({
+          character: c.name,
+          system,
+          planet,
+          product: pid ? typeNames.get(pid)! : null,
+          expiry_time: p.expiry_time!,
+          hours_left: hoursLeft,
+          expired: Date.parse(p.expiry_time!) <= now,
+        });
+      }
+    }
+  }
+  extractors.sort((a, b) => Date.parse(a.expiry_time) - Date.parse(b.expiry_time));
+
+  const errors = loaded.filter((l) => l.error).map((l) => ({ character: l.c.name, error: l.error! }));
+  return {
+    note: PI_NOTE,
+    within_hours: withinHours,
+    count: extractors.length,
+    extractors,
+    idle_colonies: idle,
+    ...(errors.length > 0 && { errors }),
+  };
+}

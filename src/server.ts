@@ -1,0 +1,231 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { APP_NAME, APP_VERSION } from "./config.js";
+import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
+import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
+import { piColonies, piExpiring } from "./pi.js";
+import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
+
+function result(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
+}
+
+function failure(err: unknown) {
+  return { isError: true, content: [{ type: "text" as const, text: (err as Error).message ?? String(err) }] };
+}
+
+export function buildServer(ctx: Context = createContext()): McpServer {
+  const server = new McpServer({ name: APP_NAME, version: APP_VERSION });
+
+  server.registerTool(
+    "jita_prices",
+    {
+      title: "Jita 4-4 prices",
+      description:
+        "Live lowest sell and highest buy price at Jita IV - Moon 4 (Caldari Navy Assembly Plant) for the given item names, from ESI market orders in The Forge. Names must be exact EVE item names (case-insensitive).",
+      inputSchema: { names: z.array(z.string().min(1).max(100)).min(1).max(100).describe("Exact item names, e.g. [\"Tritanium\", \"PLEX\"]") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ names }) => {
+      try {
+        return result(await jitaPrices(ctx, names));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "market_history",
+    {
+      title: "Market history (The Forge)",
+      description:
+        "Daily market statistics for The Forge region (region-wide, not only Jita 4-4) summarised per item over the last N days: last day's average, average price, lowest / highest, average daily volume and order count, percent change, days with data. Names must be exact EVE item names (case-insensitive).",
+      inputSchema: {
+        names: z.array(z.string().min(1).max(100)).min(1).max(50).describe("Exact item names, e.g. [\"Tritanium\"]"),
+        days: z.number().int().optional().describe(`Window in days, clamped to 1-${MAX_HISTORY_DAYS} (default 30)`),
+        include_daily: z.boolean().optional().describe("Also return the daily rows (default false, keeps output short)"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ names, days, include_daily }) => {
+      try {
+        return result(await marketHistory(ctx, names, days ?? 30, include_daily ?? false));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "pi_colonies",
+    {
+      title: "Planetary Interaction colonies",
+      description:
+        "Lists planetary colonies for one or all logged-in characters: system, planet, planet type, extractor products with expiry times, what factories produce, and what is stored in launchpads / storage / command centers. With with_value, storage is priced at Jita 4-4 (sell and buy) with per-colony and per-character totals.",
+      inputSchema: {
+        character: z.string().optional().describe("Character name; omit for all logged-in characters"),
+        with_value: z.boolean().optional().describe("Add Jita 4-4 unit prices and ISK values to storage rows (default false)"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, with_value }) => {
+      try {
+        return result(await piColonies(ctx, character, with_value ?? false));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "pi_expiring",
+    {
+      title: "Expiring PI extractors",
+      description:
+        "One flat list, soonest first, of PI extractor programs (all or one character) that have expired or expire within within_hours, plus colonies with no running extractor (idle_colonies). A failing character does not hide the others.",
+      inputSchema: {
+        within_hours: z.number().min(0).max(24 * 365).optional().describe("Look-ahead window in hours (default 24)"),
+        character: z.string().optional().describe("Character name; omit for all logged-in characters"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ within_hours, character }) => {
+      try {
+        return result(await piExpiring(ctx, within_hours ?? 24, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "character_skills",
+    {
+      title: "Character skills",
+      description: "Trained skills (name and level) for a logged-in character, optionally filtered by a substring of the skill name.",
+      inputSchema: {
+        character: z.string().describe("Character name"),
+        filter: z.string().optional().describe("Case-insensitive substring of the skill name, e.g. \"Planet\""),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, filter }) => {
+      try {
+        return result(await characterSkills(ctx, character, filter));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  const characterArg = z.string().optional().describe("Character name; omit for all logged-in characters");
+
+  server.registerTool(
+    "skill_queue",
+    {
+      title: "Skill queue",
+      description:
+        "Skill training queue per character: skill in training with target level and finish time, when the whole queue finishes, number of queued skills, and paused / empty flags.",
+      inputSchema: { character: characterArg },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character }) => {
+      try {
+        return result(await skillQueue(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "wallet",
+    {
+      title: "Wallet balance",
+      description: "ISK wallet balance per character and the total across them.",
+      inputSchema: { character: characterArg },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character }) => {
+      try {
+        return result(await wallet(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "market_orders",
+    {
+      title: "Open market orders",
+      description:
+        "Open buy/sell market orders per character: item, side, price, remaining/total volume, location, expiry. Orders at Jita 4-4 are compared with the current Jita 4-4 order book (best_price, outbid).",
+      inputSchema: { character: characterArg },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character }) => {
+      try {
+        return result(await marketOrders(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "assets",
+    {
+      title: "Assets",
+      description: `Character assets. With search: items whose name contains the text, grouped by location (items inside containers and ships are attributed to the station/structure they are in). Without search: per-location summary (distinct types, total quantity). At most ${ASSET_ROW_LIMIT} rows; truncated is set when cut.`,
+      inputSchema: {
+        character: characterArg,
+        search: z.string().min(1).max(100).optional().describe("Case-insensitive substring of the item name, e.g. \"Tritanium\""),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, search }) => {
+      try {
+        return result(await assets(ctx, character, search));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "industry_jobs",
+    {
+      title: "Industry jobs",
+      description:
+        "Active industry jobs per character: activity, product, runs, end time, hours left, status and location. Jobs that are finished and waiting for delivery are flagged ready.",
+      inputSchema: { character: characterArg },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character }) => {
+      try {
+        return result(await industryJobs(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  return server;
+}
+
+export async function serveStdio(): Promise<void> {
+  const ctx = createContext();
+  const server = buildServer(ctx);
+  await server.connect(new StdioServerTransport());
+  const shutdown = async () => {
+    await ctx.names.flush();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+  process.stdin.on("close", shutdown);
+  console.error(`${APP_NAME} ${APP_VERSION} running on stdio`);
+}

@@ -1,0 +1,388 @@
+import type { CharacterRecord, Scope } from "./config.js";
+import type { StructureAccess } from "./names.js";
+import {
+  type Context,
+  type MarketOrder,
+  JITA_44_STATION_ID,
+  authOpts,
+  findCharacters,
+  hoursUntil,
+  jitaOrderBook,
+  perCharacter,
+  requireScope,
+  round,
+} from "./tools.js";
+
+/**
+ * Character tools for the scopes added in v2 (all read-only):
+ *
+ *   GET /characters/{id}/skillqueue        esi-skills.read_skillqueue.v1
+ *   GET /characters/{id}/wallet            esi-wallet.read_character_wallet.v1   (plain number)
+ *   GET /characters/{id}/orders            esi-markets.read_character_orders.v1
+ *   GET /characters/{id}/assets            esi-assets.read_assets.v1             (X-Pages)
+ *   GET /characters/{id}/industry/jobs     esi-industry.read_character_jobs.v1
+ *   GET /universe/structures/{id}          esi-universe.read_structures.v1       (via NameResolver)
+ */
+
+export const SCOPE: Record<string, Scope> = {
+  skillqueue: "esi-skills.read_skillqueue.v1",
+  wallet: "esi-wallet.read_character_wallet.v1",
+  orders: "esi-markets.read_character_orders.v1",
+  assets: "esi-assets.read_assets.v1",
+  industry: "esi-industry.read_character_jobs.v1",
+  structures: "esi-universe.read_structures.v1",
+};
+
+/** Structure-name access for this character, or null when it lacks the scope (no request is made then). */
+const structureAccess = (ctx: Context, c: CharacterRecord): StructureAccess | null =>
+  c.scopes.includes(SCOPE.structures) ? { key: c.id, token: () => ctx.token(c.id) } : null;
+
+const DAY_MS = 86_400_000;
+
+// ---- skill_queue -------------------------------------------------------------------
+
+interface QueueEntry {
+  skill_id: number;
+  queue_position: number;
+  finished_level: number;
+  start_date?: string;
+  finish_date?: string;
+  level_start_sp?: number;
+  level_end_sp?: number;
+  training_start_sp?: number;
+}
+
+export async function skillQueue(ctx: Context, character?: string) {
+  const now = Date.now();
+  const characters = await perCharacter(ctx, character, async (c) => {
+    requireScope(c, SCOPE.skillqueue);
+    const { data } = await ctx.esi.request<QueueEntry[]>(`/characters/${c.id}/skillqueue`, authOpts(ctx, c));
+    // Entries finished in the past are done but not yet applied to /skills (applied on next login).
+    const queue = data
+      .filter((e) => !e.finish_date || Date.parse(e.finish_date) > now)
+      .sort((a, b) => a.queue_position - b.queue_position);
+    const names = await ctx.names.names(queue.map((e) => e.skill_id));
+    const paused = queue.length > 0 && !queue[0].finish_date;
+    const cur = queue[0];
+    const last = queue[queue.length - 1];
+    return {
+      empty: queue.length === 0,
+      paused,
+      current: cur
+        ? {
+            skill: names.get(cur.skill_id)!,
+            target_level: cur.finished_level,
+            finish_date: cur.finish_date ?? null,
+            hours_left: cur.finish_date ? hoursUntil(cur.finish_date, now) : null,
+          }
+        : null,
+      queue_finish_date: !paused && last?.finish_date ? last.finish_date : null,
+      queue_hours_left: !paused && last?.finish_date ? hoursUntil(last.finish_date, now) : null,
+      queue_length: queue.length,
+      queue: queue.map((e) => ({ skill: names.get(e.skill_id)!, level: e.finished_level, finish_date: e.finish_date ?? null })),
+    };
+  });
+  return {
+    note: "Skills whose finish_date has passed are omitted (ESI applies them to the skill list on the next login). A queue without finish dates is paused.",
+    characters,
+  };
+}
+
+// ---- wallet ------------------------------------------------------------------------
+
+export async function wallet(ctx: Context, character?: string) {
+  const characters = await perCharacter(ctx, character, async (c) => {
+    requireScope(c, SCOPE.wallet);
+    const { data } = await ctx.esi.request<number>(`/characters/${c.id}/wallet`, authOpts(ctx, c));
+    return { balance: data };
+  });
+  const total = characters.reduce((a, c) => a + ("balance" in c ? c.balance : 0), 0);
+  return { characters, total: round(total) };
+}
+
+// ---- market_orders -----------------------------------------------------------------
+
+interface CharacterOrder {
+  order_id: number;
+  type_id: number;
+  location_id: number;
+  region_id: number;
+  price: number;
+  is_buy_order?: boolean;
+  volume_remain: number;
+  volume_total: number;
+  issued: string;
+  duration: number;
+  range: string;
+  escrow?: number;
+  min_volume?: number;
+  is_corporation: boolean;
+}
+
+export async function marketOrders(ctx: Context, character?: string) {
+  // One Jita order-book fetch per type, shared by all characters.
+  const books = new Map<number, Promise<MarketOrder[]>>();
+  const jitaBook = (typeId: number) => {
+    let p = books.get(typeId);
+    if (!p) {
+      p = jitaOrderBook(ctx, typeId).then((b) => b.jita);
+      books.set(typeId, p);
+    }
+    return p;
+  };
+
+  const characters = await perCharacter(ctx, character, async (c) => {
+    requireScope(c, SCOPE.orders);
+    const { data } = await ctx.esi.request<CharacterOrder[]>(`/characters/${c.id}/orders`, authOpts(ctx, c));
+    const [types, locations] = await Promise.all([
+      ctx.names.names(data.map((o) => o.type_id)),
+      ctx.names.locations(
+        data.map((o) => o.location_id),
+        structureAccess(ctx, c),
+      ),
+    ]);
+    const orders = await Promise.all(
+      data.map(async (o) => {
+        const isBuy = o.is_buy_order === true;
+        const row = {
+          item: types.get(o.type_id)!,
+          side: isBuy ? ("buy" as const) : ("sell" as const),
+          price: o.price,
+          volume_remain: o.volume_remain,
+          volume_total: o.volume_total,
+          location: locations.get(o.location_id)!,
+          issued: o.issued,
+          expires: new Date(Date.parse(o.issued) + o.duration * DAY_MS).toISOString().replace(/\.000Z$/, "Z"),
+          ...(isBuy && { range: o.range, escrow: o.escrow ?? 0 }),
+          ...(o.is_corporation && { is_corporation: true }),
+        };
+        if (o.location_id !== JITA_44_STATION_ID) return row;
+        try {
+          const book = (await jitaBook(o.type_id)).filter((x) => x.is_buy_order === isBuy);
+          const prices = book.map((x) => x.price).concat(o.price);
+          const best = isBuy ? Math.max(...prices) : Math.min(...prices);
+          const outbid = book.some((x) => x.order_id !== o.order_id && (isBuy ? x.price > o.price : x.price < o.price));
+          return { ...row, best_price: best, outbid };
+        } catch (err) {
+          return { ...row, best_price: null, outbid: null, compare_error: (err as Error).message };
+        }
+      }),
+    );
+    orders.sort((a, b) => a.item.localeCompare(b.item) || a.side.localeCompare(b.side));
+    return { count: orders.length, orders };
+  });
+  return {
+    note: "best_price / outbid compare only orders at Jita 4-4 against the current Jita 4-4 order book (cached up to 5 minutes); orders elsewhere are not compared.",
+    characters,
+  };
+}
+
+// ---- assets ------------------------------------------------------------------------
+
+interface Asset {
+  item_id: number;
+  type_id: number;
+  location_id: number;
+  location_type: "station" | "solar_system" | "item" | "other";
+  location_flag: string;
+  quantity: number;
+  is_singleton: boolean;
+  is_blueprint_copy?: boolean;
+}
+
+export const ASSET_ROW_LIMIT = 200;
+
+/**
+ * Root location of an asset: follows location_id through parent items (containers,
+ * ships, ...) that are themselves in the asset list. The root is a station, solar
+ * system or a player structure (an item that is not one of the character's assets).
+ */
+export function rootLocation(asset: Asset, byItem: Map<number, Asset>): number {
+  let cur = asset;
+  for (let depth = 0; depth < 32 && cur.location_type === "item"; depth++) {
+    const parent = byItem.get(cur.location_id);
+    if (!parent) break;
+    cur = parent;
+  }
+  return cur.location_id;
+}
+
+export async function assets(ctx: Context, character?: string, search?: string) {
+  const chars = await findCharacters(ctx, character);
+  const q = search?.trim().toLowerCase() || undefined;
+
+  const loaded = await Promise.all(
+    chars.map(async (c) => {
+      try {
+        requireScope(c, SCOPE.assets);
+        return { c, items: await ctx.esi.getAllPages<Asset>(`/characters/${c.id}/assets`, authOpts(ctx, c)) };
+      } catch (err) {
+        return { c, error: (err as Error).message };
+      }
+    }),
+  );
+
+  // Rows are counted across all characters; the output never exceeds ASSET_ROW_LIMIT rows.
+  let budget = ASSET_ROW_LIMIT;
+  let totalRows = 0;
+  const characters = [];
+  for (const { c, items, error } of loaded) {
+    if (!items) {
+      characters.push({ character: c.name, error: error! });
+      continue;
+    }
+    const byItem = new Map(items.map((a) => [a.item_id, a]));
+    const roots = new Map(items.map((a) => [a.item_id, rootLocation(a, byItem)]));
+
+    if (!q) {
+      const perLoc = new Map<number, { types: Set<number>; quantity: number }>();
+      for (const a of items) {
+        const loc = roots.get(a.item_id)!;
+        const e = perLoc.get(loc) ?? { types: new Set<number>(), quantity: 0 };
+        e.types.add(a.type_id);
+        e.quantity += a.quantity;
+        perLoc.set(loc, e);
+      }
+      const rows = [...perLoc].sort((a, b) => b[1].quantity - a[1].quantity);
+      const kept = rows.slice(0, Math.max(budget, 0));
+      budget -= kept.length;
+      totalRows += rows.length;
+      const names = await ctx.names.locations(
+        kept.map(([id]) => id),
+        structureAccess(ctx, c),
+      );
+      characters.push({
+        character: c.name,
+        total_items: items.length,
+        location_count: rows.length,
+        locations: kept.map(([id, e]) => ({ location: names.get(id)!, distinct_types: e.types.size, total_quantity: e.quantity })),
+        ...(kept.length < rows.length && { truncated: true }),
+      });
+      continue;
+    }
+
+    // search: match type names, group by root location, aggregate per (type, direct container).
+    const parentTypes = items.map((a) => (a.location_type === "item" ? byItem.get(a.location_id)?.type_id : undefined));
+    const typeNames = await ctx.names.names([
+      ...items.map((a) => a.type_id),
+      ...parentTypes.filter((x): x is number => x !== undefined),
+    ]);
+    const groups = new Map<number, Map<string, { item: string; container: string | null; quantity: number }>>();
+    items.forEach((a, i) => {
+      const name = typeNames.get(a.type_id)!;
+      if (!name.toLowerCase().includes(q)) return;
+      const loc = roots.get(a.item_id)!;
+      const container = parentTypes[i] !== undefined ? typeNames.get(parentTypes[i]!)! : null;
+      const g = groups.get(loc) ?? new Map();
+      const key = `${a.type_id}|${container ?? ""}`;
+      const row = g.get(key) ?? { item: name, container, quantity: 0 };
+      row.quantity += a.quantity;
+      g.set(key, row);
+      groups.set(loc, g);
+    });
+    const ordered = [...groups]
+      .map(([loc, g]) => ({ loc, rows: [...g.values()].sort((a, b) => b.quantity - a.quantity) }))
+      .sort((a, b) => b.rows.reduce((s, r) => s + r.quantity, 0) - a.rows.reduce((s, r) => s + r.quantity, 0));
+    const matchRows = ordered.reduce((s, g) => s + g.rows.length, 0);
+    totalRows += matchRows;
+    const keptGroups: { loc: number; rows: typeof ordered[number]["rows"] }[] = [];
+    for (const g of ordered) {
+      if (budget <= 0) break;
+      const rows = g.rows.slice(0, budget);
+      budget -= rows.length;
+      keptGroups.push({ loc: g.loc, rows });
+    }
+    const keptRows = keptGroups.reduce((s, g) => s + g.rows.length, 0);
+    const names = await ctx.names.locations(
+      keptGroups.map((g) => g.loc),
+      structureAccess(ctx, c),
+    );
+    characters.push({
+      character: c.name,
+      matches: matchRows,
+      locations: keptGroups.map((g) => ({
+        location: names.get(g.loc)!,
+        total_quantity: g.rows.reduce((s, r) => s + r.quantity, 0),
+        items: g.rows.map((r) => ({ item: r.item, quantity: r.quantity, ...(r.container && { container: r.container }) })),
+      })),
+      ...(keptRows < matchRows && { truncated: true }),
+    });
+  }
+
+  const shown = ASSET_ROW_LIMIT - budget;
+  return {
+    search: search ?? null,
+    row_limit: ASSET_ROW_LIMIT,
+    rows_shown: shown,
+    total_rows: totalRows,
+    ...(shown < totalRows && {
+      truncated: true,
+      note: q ? "Output truncated; use a more specific search." : "Output truncated; pass search to find specific items.",
+    }),
+    characters,
+  };
+}
+
+// ---- industry_jobs -----------------------------------------------------------------
+
+/** activity_id → name, from the SDE ramActivities table (not described in the ESI schema). */
+export const INDUSTRY_ACTIVITIES: Record<number, string> = {
+  1: "Manufacturing",
+  3: "Time Efficiency Research",
+  4: "Material Efficiency Research",
+  5: "Copying",
+  8: "Invention",
+  9: "Reactions",
+};
+
+interface IndustryJob {
+  job_id: number;
+  activity_id: number;
+  blueprint_type_id: number;
+  product_type_id?: number;
+  station_id: number;
+  facility_id: number;
+  runs: number;
+  licensed_runs?: number;
+  status: "active" | "cancelled" | "delivered" | "paused" | "ready" | "reverted";
+  start_date: string;
+  end_date: string;
+  pause_date?: string;
+  probability?: number;
+}
+
+export async function industryJobs(ctx: Context, character?: string) {
+  const now = Date.now();
+  const characters = await perCharacter(ctx, character, async (c) => {
+    requireScope(c, SCOPE.industry);
+    const { data } = await ctx.esi.request<IndustryJob[]>(`/characters/${c.id}/industry/jobs`, authOpts(ctx, c));
+    const open = data.filter((j) => j.status === "active" || j.status === "paused" || j.status === "ready");
+    const [types, locations] = await Promise.all([
+      ctx.names.names(open.flatMap((j) => [j.blueprint_type_id, j.product_type_id ?? j.blueprint_type_id])),
+      ctx.names.locations(
+        open.map((j) => j.station_id),
+        structureAccess(ctx, c),
+      ),
+    ]);
+    const jobs = open
+      .map((j) => {
+        // ESI often keeps status "active" after end_date until the job is delivered.
+        const ready = j.status === "ready" || (j.status === "active" && Date.parse(j.end_date) <= now);
+        return {
+          activity: INDUSTRY_ACTIVITIES[j.activity_id] ?? `Activity ${j.activity_id}`,
+          product: types.get(j.product_type_id ?? j.blueprint_type_id)!,
+          blueprint: types.get(j.blueprint_type_id)!,
+          runs: j.runs,
+          status: j.status,
+          ready,
+          end_date: j.end_date,
+          hours_left: ready ? 0 : hoursUntil(j.end_date, now),
+          location: locations.get(j.station_id)!,
+          ...(j.probability !== undefined && { probability: j.probability }),
+        };
+      })
+      .sort((a, b) => Date.parse(a.end_date) - Date.parse(b.end_date));
+    return { count: jobs.length, ready_count: jobs.filter((j) => j.ready).length, jobs };
+  });
+  return { characters };
+}
