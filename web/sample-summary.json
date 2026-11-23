@@ -1,0 +1,295 @@
+{
+  "generated_at": "2026-11-23T18:00:00Z",
+  "generated_at_local": "2026-11-23T21:00:00+03:00",
+  "timezone": "Europe/Istanbul",
+  "pi": {
+    "note": "ESI only recalculates colonies when they are viewed in the game client; last_update shows when that was.",
+    "timezone": "Europe/Istanbul",
+    "within_hours": 8760,
+    "count": 8,
+    "extractors": [
+      {
+        "character": "Kestrel Moro",
+        "system": "Amamake",
+        "planet": "Amamake II",
+        "product": "Base Metals",
+        "expiry_time": "2026-11-23T16:24:00Z",
+        "expiry_time_local": "2026-11-23T19:24:00+03:00",
+        "hours_left": -1.6,
+        "expired": true
+      },
+      {
+        "character": "Aria Venn",
+        "system": "Hek",
+        "planet": "Hek VII",
+        "product": "Aqueous Liquids",
+        "expiry_time": "2026-11-23T18:45:00Z",
+        "expiry_time_local": "2026-11-23T21:45:00+03:00",
+        "hours_left": 0.8,
+        "expired": false
+      },
+      {
+        "character": "Doran Shale",
+        "system": "Rens",
+        "planet": "Rens IV",
+        "product": "Heavy Metals",
+        "expiry_time": "2026-11-23T20:24:00Z",
+        "expiry_time_local": "2026-11-23T23:24:00+03:00",
+        "hours_left": 2.4,
+        "expired": false
+      },
+      {
+        "character": "Aria Venn",
+        "system": "Hek",
+        "planet": "Hek VII",
+        "product": "Noble Metals",
+        "expiry_time": "2026-11-23T20:58:00Z",
+        "expiry_time_local": "2026-11-23T23:58:00+03:00",
+        "hours_left": 3,
+        "expired": false
+      },
+      {
+        "character": "Kestrel Moro",
+        "system": "Amamake",
+        "planet": "Amamake III",
+        "product": "Felsic Magma",
+        "expiry_time": "2026-11-24T05:30:00Z",
+        "expiry_time_local": "2026-11-24T08:30:00+03:00",
+        "hours_left": 11.5,
+        "expired": false
+      },
+      {
+        "character": "Doran Shale",
+        "system": "Rens",
+        "planet": "Rens VI",
+        "product": "Microorganisms",
+        "expiry_time": "2026-11-24T14:15:00Z",
+        "expiry_time_local": "2026-11-24T17:15:00+03:00",
+        "hours_left": 20.3,
+        "expired": false
+      },
+      {
+        "character": "Aria Venn",
+        "system": "Dodixie",
+        "planet": "Dodixie IX",
+        "product": "Carbon Compounds",
+        "expiry_time": "2026-11-25T17:06:00Z",
+        "expiry_time_local": "2026-11-25T20:06:00+03:00",
+        "hours_left": 47.1,
+        "expired": false
+      },
+      {
+        "character": "Kestrel Moro",
+        "system": "Amamake",
+        "planet": "Amamake II",
+        "product": "Non-CS Crystals",
+        "expiry_time": "2026-11-27T17:36:00Z",
+        "expiry_time_local": "2026-11-27T20:36:00+03:00",
+        "hours_left": 95.6,
+        "expired": false
+      }
+    ],
+    "idle_colonies": [
+      {
+        "character": "Doran Shale",
+        "system": "Rens",
+        "planet": "Rens VII",
+        "reason": "extractors have no expiry_time (no program running)",
+        "last_update": "2026-11-22T11:48:00Z",
+        "last_update_local": "2026-11-22T14:48:00+03:00"
+      }
+    ],
+    "errors": [
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  },
+  "skill_queue": {
+    "timezone": "Europe/Istanbul",
+    "note": "Skills whose finish_date has passed are omitted (ESI applies them to the skill list on the next login). A queue without finish dates is paused.",
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "empty": false,
+        "paused": false,
+        "current": {
+          "skill": "Planetology",
+          "target_level": 5,
+          "finish_date": "2026-11-25T01:24:00Z",
+          "finish_date_local": "2026-11-25T04:24:00+03:00",
+          "hours_left": 31.4
+        },
+        "queue_finish_date": "2026-12-04T14:30:00Z",
+        "queue_finish_date_local": "2026-12-04T17:30:00+03:00",
+        "queue_hours_left": 260.5,
+        "queue_length": 3,
+        "queue": [
+          {
+            "skill": "Planetology",
+            "level": 5,
+            "finish_date": "2026-11-25T01:24:00Z",
+            "finish_date_local": "2026-11-25T04:24:00+03:00"
+          },
+          {
+            "skill": "Advanced Planetology",
+            "level": 4,
+            "finish_date": "2026-11-28T00:48:00Z",
+            "finish_date_local": "2026-11-28T03:48:00+03:00"
+          },
+          {
+            "skill": "Command Center Upgrades",
+            "level": 5,
+            "finish_date": "2026-12-04T14:30:00Z",
+            "finish_date_local": "2026-12-04T17:30:00+03:00"
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "empty": false,
+        "paused": true,
+        "current": {
+          "skill": "Caldari Cruiser",
+          "target_level": 5,
+          "finish_date": null,
+          "finish_date_local": null,
+          "hours_left": null
+        },
+        "queue_finish_date": null,
+        "queue_finish_date_local": null,
+        "queue_hours_left": null,
+        "queue_length": 2,
+        "queue": [
+          {
+            "skill": "Caldari Cruiser",
+            "level": 5,
+            "finish_date": null,
+            "finish_date_local": null
+          },
+          {
+            "skill": "Heavy Assault Cruisers",
+            "level": 4,
+            "finish_date": null,
+            "finish_date_local": null
+          }
+        ]
+      },
+      {
+        "character": "Doran Shale",
+        "empty": true,
+        "paused": false,
+        "current": null,
+        "queue_finish_date": null,
+        "queue_finish_date_local": null,
+        "queue_hours_left": null,
+        "queue_length": 0,
+        "queue": []
+      },
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  },
+  "industry": {
+    "timezone": "Europe/Istanbul",
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "count": 2,
+        "ready_count": 1,
+        "jobs": [
+          {
+            "activity": "Manufacturing",
+            "product": "Hobgoblin II",
+            "blueprint": "Hobgoblin II Blueprint",
+            "runs": 20,
+            "status": "active",
+            "ready": true,
+            "end_date": "2026-11-23T15:42:00Z",
+            "end_date_local": "2026-11-23T18:42:00+03:00",
+            "hours_left": 0,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+          },
+          {
+            "activity": "Invention",
+            "product": "Hammerhead II Blueprint",
+            "blueprint": "Hammerhead I Blueprint",
+            "runs": 10,
+            "status": "active",
+            "ready": false,
+            "end_date": "2026-11-24T00:48:00Z",
+            "end_date_local": "2026-11-24T03:48:00+03:00",
+            "hours_left": 6.8,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "probability": 0.425
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "count": 2,
+        "ready_count": 0,
+        "jobs": [
+          {
+            "activity": "Manufacturing",
+            "product": "Caracal",
+            "blueprint": "Caracal Blueprint",
+            "runs": 5,
+            "status": "active",
+            "ready": false,
+            "end_date": "2026-11-25T08:30:00Z",
+            "end_date_local": "2026-11-25T11:30:00+03:00",
+            "hours_left": 38.5,
+            "location": "Amamake - Hidden Tower"
+          },
+          {
+            "activity": "Material Efficiency Research",
+            "product": "Rifter Blueprint",
+            "blueprint": "Rifter Blueprint",
+            "runs": 1,
+            "status": "active",
+            "ready": false,
+            "end_date": "2026-11-29T14:12:00Z",
+            "end_date_local": "2026-11-29T17:12:00+03:00",
+            "hours_left": 140.2,
+            "location": "Amamake - Hidden Tower"
+          }
+        ]
+      },
+      {
+        "character": "Doran Shale",
+        "count": 0,
+        "ready_count": 0,
+        "jobs": []
+      },
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  },
+  "wallet": {
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "balance": 1284567890.12
+      },
+      {
+        "character": "Kestrel Moro",
+        "balance": 342118004.5
+      },
+      {
+        "character": "Doran Shale",
+        "balance": 9875432.01
+      },
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ],
+    "total": 1636561326.63
+  }
+}

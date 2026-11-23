@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { promises as fs } from "node:fs";
+import { spawn } from "node:child_process";
 import { login, logout } from "./auth.js";
 import { DEFAULT_CALLBACK_PORT, SCOPES, configDir, configResolution, loadConfig, saveConfig, type AppConfig } from "./config.js";
+import { DEFAULT_DASHBOARD_PORT, startDashboard } from "./dashboard.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
 import { DEFAULT_EVERY_MINUTES, TASK_NAME, installTask, removeTask, taskStatus } from "./notifyTask.js";
 import { serveStdio } from "./server.js";
@@ -24,6 +26,9 @@ Usage:
   eve-wingman notify-task install [--every <min>] [--hours <h>]
                                   Run notify every <min> minutes (default ${DEFAULT_EVERY_MINUTES}) via Task Scheduler
   eve-wingman notify-task remove | status
+  eve-wingman dashboard [--port <n>] [--no-open]
+                                  Local read-only dashboard at http://127.0.0.1:<n>/ (default ${DEFAULT_DASHBOARD_PORT}):
+                                  PI extractors, skill queues, industry jobs, wallets
   eve-wingman doctor                  Show the config folder in use, other copies, characters, scopes
                                   and whether each has a token in the OS credential store
 
@@ -75,6 +80,33 @@ async function doctor() {
     out.push(`Other config copy (not used): ${dir}`, `  ${chars}`, same);
   }
   console.log(out.join("\n"));
+}
+
+/** Opens the default browser; failures are ignored (the URL is printed anyway). */
+function openBrowser(url: string) {
+  try {
+    const [cmd, args] =
+      process.platform === "win32" ? ["cmd", ["/c", "start", '""', url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsVerbatimArguments: process.platform === "win32" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // ignore
+  }
+}
+
+async function dashboard(args: string[]) {
+  const p = arg(args, "--port");
+  const port = p !== undefined ? Number(p) : DEFAULT_DASHBOARD_PORT;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be an integer 1-65535");
+  const d = await startDashboard({ ctx: createContext(), port });
+  console.log(`EVE Wingman dashboard: ${d.url}  (Ctrl+C to stop)`);
+  if (!args.includes("--no-open")) openBrowser(d.url);
+  const stop = () => {
+    d.close().finally(() => process.exit(0));
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
 }
 
 function arg(args: string[], flag: string): string | undefined {
@@ -155,6 +187,8 @@ async function main() {
     }
     case "doctor":
       return doctor();
+    case "dashboard":
+      return dashboard(rest);
     case "help":
     case "--help":
     case "-h":
