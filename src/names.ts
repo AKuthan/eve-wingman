@@ -129,40 +129,47 @@ export class NameResolver {
 
   /**
    * Player structure name via GET /universe/structures/{id} (esi-universe.read_structures.v1,
-   * character must be on the structure's ACL). Forbidden / not found returns
-   * "Structure #<id>" and is cached per character so repeated lookups don't burn the
-   * ESI error limit. Without `access` no request is made.
+   * character must be on the structure's ACL). `access` lists the characters to try, in
+   * order (the requesting character first, then the other logged-in characters with the
+   * scope); the first one that is allowed wins and the name is cached for everyone.
+   * Forbidden / not found is cached per character+structure pair so repeated lookups don't
+   * burn the ESI error limit. If nobody can read it, returns "Structure #<id>". With an
+   * empty `access` no request is made.
    */
-  async structure(structureId: number, access?: StructureAccess | null): Promise<string> {
+  async structure(structureId: number, access: readonly StructureAccess[] = []): Promise<string> {
     const hit = this.structureCache.get(structureId);
     if (hit) return hit;
-    const fallback = `Structure #${structureId}`;
-    if (!access) return fallback;
-    const negKey = `${access.key}:${structureId}`;
-    if (this.structureDenied.has(negKey)) return fallback;
-    try {
-      const { data } = await this.esi.request<{ name: string; solar_system_id: number }>(`/universe/structures/${structureId}`, {
-        token: access.token,
-        authKey: access.key,
-      });
-      this.structureCache.set(structureId, data.name);
-      return data.name;
-    } catch (err) {
-      if (err instanceof EsiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
-        this.structureDenied.add(negKey);
-      } else {
-        console.error(`eve-wingman: structure ${structureId} lookup failed:`, (err as Error).message);
+    const tried = new Set<number>();
+    for (const a of access) {
+      if (tried.has(a.key)) continue;
+      tried.add(a.key);
+      const negKey = `${a.key}:${structureId}`;
+      if (this.structureDenied.has(negKey)) continue;
+      try {
+        const { data } = await this.esi.request<{ name: string; solar_system_id: number }>(`/universe/structures/${structureId}`, {
+          token: a.token,
+          authKey: a.key,
+        });
+        this.structureCache.set(structureId, data.name);
+        return data.name;
+      } catch (err) {
+        if (err instanceof EsiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
+          this.structureDenied.add(negKey);
+        } else {
+          console.error(`eve-wingman: structure ${structureId} lookup failed:`, (err as Error).message);
+        }
       }
-      return fallback;
     }
+    return `Structure #${structureId}`;
   }
 
   /**
    * Names for location ids as found in orders, assets and industry jobs:
    * NPC stations / outposts and solar systems via POST /universe/names, player
-   * structures via `structure()` (needs `access`), anything else "Location #<id>".
+   * structures via `structure()` (tries the characters in `access` in order), anything
+   * else "Location #<id>".
    */
-  async locations(ids: number[], access?: StructureAccess | null): Promise<Map<number, string>> {
+  async locations(ids: number[], access: readonly StructureAccess[] = []): Promise<Map<number, string>> {
     const unique = [...new Set(ids)];
     const out = new Map<number, string>();
     const staticIds = unique.filter((id) => isStation(id) || isSolarSystem(id));
