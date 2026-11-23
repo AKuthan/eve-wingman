@@ -136,7 +136,9 @@ function formatLocal(iso) {
   if (!m) return iso;
   const [, y, mo, d, hh, mm] = m;
   const wd = new Date(Date.UTC(+y, +mo - 1, +d)).getUTCDay();
-  return `${S.weekdays[wd]} ${+d} ${S.months[+mo - 1]} ${hh}:${mm}`;
+  // Show the year when it is not this year, so an old finished job doesn't look like it is in the future.
+  const year = +y === new Date().getFullYear() ? "" : ` ${y}`;
+  return `${S.weekdays[wd]} ${+d} ${S.months[+mo - 1]}${year} ${hh}:${mm}`;
 }
 
 /** "21:45" part of a `_local` ISO string. */

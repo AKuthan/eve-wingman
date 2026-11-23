@@ -167,6 +167,36 @@ Files written to the config folder (none secret): `notify-state.json` (notified 
 
 If the project folder is moved or renamed, run `notify-task install` again (the launcher contains the full path of `dist/cli.js`).
 
+## Dashboard
+
+A local, read-only web page that shows all logged-in characters at a glance, without opening EVE or Claude:
+
+```powershell
+eve-wingman dashboard
+```
+
+Options: `--port <n>` (default 8643), `--no-open` (only print the URL instead of opening the default browser). Stop with Ctrl+C.
+
+What it shows, in this order:
+
+1. **PI extractors.** Every running extractor, with the one ending soonest at the top: character, system / planet, product, end time (local) and a live countdown. Expired extractors are red, ones with less than 3 h left are red, and ones with less than 24 h left are yellow. Colonies with no running extractor are listed separately.
+2. **Skill queues.** The current skill and level per character and time until the queue ends. Empty and paused queues are highlighted.
+3. **Industry jobs.** Jobs ready for delivery are highlighted; the rest show their remaining time.
+4. **Wallet.** Balance per character and the total.
+
+The page re-fetches every 5 minutes; there is also a Refresh button. A character's error (for example a missing scope) is shown on that character's card and does not break the rest of the page.
+
+Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs` and `wallet` in their usual shape, plus `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data.
+
+The dashboard is for this computer only:
+
+- It listens on `127.0.0.1` only.
+- Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` are refused (DNS rebinding protection).
+- Only GET / HEAD are accepted, and no CORS headers are sent.
+- Static file paths cannot leave `web/`.
+- The page loads nothing from outside (Content-Security-Policy `default-src 'self'`) and sends data nowhere.
+- Tokens never appear in responses or logs.
+
 ## Security
 
 - Refresh tokens are kept **only in the OS credential store** (Windows Credential Manager / macOS Keychain / Linux Secret Service), service name `eve-wingman`, account `character:<id>`. They are never written to the repo or a plain file.
@@ -200,7 +230,7 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
-Fixture tests (`time`, `config`, `pi`, `market`, `character`, `notify`) and the live tests that need no login (Jita station ID, prices, market history, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, orders, assets, industry) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+Fixture tests (`time`, `config`, `pi`, `market`, `character`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, orders, assets, industry) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
 Summary output (subtests hidden):
 
