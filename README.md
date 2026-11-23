@@ -86,6 +86,25 @@ eve-wingman list
 
 Bir karakteri kaldırmak: `eve-wingman logout "Karakter Adı"`
 
+### Kurulumu kontrol et: `doctor`
+
+```powershell
+eve-wingman doctor
+```
+
+Kullanılan config klasörünü (ve neden seçildiğini), varsa diğer config kopyalarını (aynı mı farklı mı), client ID'nin ayarlı olup olmadığını, her karakterin scope'larını, eksik scope'ları ve anahtar zincirinde token'ı olup olmadığını gösterir. Token değeri asla yazdırılmaz; yalnızca var/yok bilgisi verilir.
+
+### Config klasörü (Windows ve Claude Desktop)
+
+Claude Desktop paketli (MSIX) bir uygulama: içinden çalışan süreçlerin `%APPDATA%` yazmaları `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\eve-wingman` klasörüne yönlendirilir, normal bir terminal ise gerçek `%APPDATA%\eve-wingman` klasörünü görür. İki ayrı config oluşmasın diye Windows'ta klasör şöyle seçilir (her süreçte aynı fiziksel klasör):
+
+1. `EVE_WINGMAN_CONFIG_DIR` ayarlıysa her zaman o.
+2. `%APPDATA%` altında görülen `config.json` bir paket kopyasıyla birebir aynıysa o paket kopyası.
+3. `%APPDATA%` altında config yoksa ve tek bir paket kopyası varsa o paket kopyası (terminalden yapılan `login` de Claude'daki sunucunun okuduğu dosyaya yazar).
+4. `%APPDATA%` kopyası paket kopyasından **farklıysa** stderr'e iki dosyayı da adlandıran bir uyarı yazılır; tek paket kopyası varsa o kullanılır (Claude'daki sunucunun okuduğu), birden fazlaysa `%APPDATA%`. Kopyaları birleştirip birini silmek veya `EVE_WINGMAN_CONFIG_DIR` ayarlamak gerekir.
+5. Config yok ve birden fazla paket kopyası varsa biri sessizce seçilmez: uyarı verilir ve `%APPDATA%` kullanılır.
+6. Diğer durumlarda `%APPDATA%\eve-wingman`. macOS ve Linux'ta davranış değişmedi.
+
 ## Claude'a bağlama
 
 `<REPO>` yerine bu klasörün tam yolunu yaz.
@@ -169,7 +188,7 @@ Kod, <https://esi.evetech.net/meta/openapi.json> şemasına (OpenAPI 3.1, compat
 - type_id → isim ve isim → type_id çevirileri cache'lenir (bellek + diskte `name-cache.json`).
 - User-Agent: `eve-wingman/0.1.0`. CCP iletişim bilgisi önerir; eklemek istersen `EVE_WINGMAN_USER_AGENT_CONTACT` ortam değişkenini ayarla.
 
-- Oyuncu yapılarının adı `/universe/structures/{id}` ile, yapıya erişimi olan karakterin token'ıyla çözülür. Erişim yoksa (403) `Structure #<id>` döner ve bu sonuç da cache'lenir; aynı yapı için tekrar istek atılıp hata limiti harcanmaz.
+- Oyuncu yapılarının adı `/universe/structures/{id}` ile çözülür. Önce veriyi isteyen karakterin token'ı, o reddedilirse `esi-universe.read_structures.v1` scope'una sahip diğer giriş yapmış karakterler giriş sırasıyla denenir; ilk başarılı sonuç herkes için cache'lenir. Ret (401/403/404) karakter+yapı çifti bazında cache'lenir; aynı çift için tekrar istek atılıp hata limiti harcanmaz. Hiçbir karakter erişemiyorsa `Structure #<id>` döner. Sistem adı eklenmez: `/characters/{id}/orders`, `/industry/jobs` ve `/assets` yanıtlarında yapının sistemini veren bir alan yok (orders'ta yalnızca `region_id` var).
 
 Not: PLEX artık global PLEX pazarında işlem görüyor, Jita'da emri yok; araç böyle durumlarda `note` alanıyla açıklama döner. PI verisi ESI'de yalnızca koloni oyun içinde görüntülendiğinde güncellenir (`last_update`).
 
@@ -181,7 +200,7 @@ Sahte ESI yanıtlarıyla çalışan fixture testleri (ağ, giriş veya anahtar z
 npm run test:verbose
 ```
 
-Fixture testleri (`pi`, `market`, `character`) ve girişsiz canlı testler (Jita istasyon ID'si, fiyatlar, market geçmişi, cache, MCP stdio uçtan uca) her zaman çalışır. Giriş gerektiren canlı testler en az bir karakter `eve-wingman login` yapmışsa çalışır, yoksa veya karakterde ilgili scope yoksa atlanır.
+Fixture testleri (`time`, `config`, `pi`, `market`, `character`, `notify`) ve girişsiz canlı testler (Jita istasyon ID'si, fiyatlar, market geçmişi, cache, MCP stdio uçtan uca) her zaman çalışır. Giriş gerektiren canlı testler (skills, skill queue, wallet, orders, assets, industry) giriş yapmış **her** karakterde, karakter başına ayrı bir alt test olarak sırayla çalışır; alt testin adı karakter adıdır. İlgili scope'u olmayan karakter nedeni yazılarak atlanır, bir karakterin hatası diğerlerini durdurmaz. Hiç karakter yoksa bu testler atlanır.
 
 Özet çıktı (alt testler görünmez):
 
@@ -195,7 +214,7 @@ npm test
 |---|---|
 | `EVE_CLIENT_ID` | Config'teki client ID'yi geçersiz kılar |
 | `EVE_CALLBACK_PORT` | Callback portu (varsayılan 8642) |
-| `EVE_WINGMAN_CONFIG_DIR` | Config klasörü |
+| `EVE_WINGMAN_CONFIG_DIR` | Config klasörü (her zaman öncelikli; bkz. "Config klasörü") |
 | `EVE_WINGMAN_USER_AGENT_CONTACT` | User-Agent'a eklenecek iletişim bilgisi |
 | `EVE_WINGMAN_TIMEZONE` | `_local` alanlarının saat dilimi, IANA adıyla (varsayılan `Europe/Istanbul`; ör. `UTC`, `Europe/Berlin`). Geçersizse varsayılan kullanılır ve stderr'e uyarı yazılır |
 
