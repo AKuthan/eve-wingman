@@ -7,8 +7,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { SCOPES } from "../config.js";
+import { EsiClient } from "../esi.js";
+import { NameResolver } from "../names.js";
 import { toLocal } from "../time.js";
-import { type FakeReply, type FakeRequest, character, fakeContext, isoIn, namesReply } from "./fake.js";
+import { type FakeReply, type FakeRequest, character, fakeContext, fakeEsi, isoIn, namesReply } from "./fake.js";
 
 // Local-time fields below are checked against the default zone.
 delete process.env.EVE_WINGMAN_TIMEZONE;
@@ -280,9 +282,9 @@ test("market_orders: names, expiry, Jita comparison, structure names and negativ
   assert.ok(amarr && !("outbid" in amarr));
   assert.equal(find(dana, "Pyerite", "sell").location, `Structure #${LOCKED}`, "403 structure falls back");
 
-  // Eli lacks esi-universe.read_structures.v1: placeholder, no structure request with his token
-  // (the handler asserts the token on /universe/structures).
-  assert.equal(find(eli, "Tritanium", "sell").location, `Structure #${KEEPSTAR}`);
+  // Eli lacks esi-universe.read_structures.v1: no structure request with his token (the handler
+  // asserts the token on /universe/structures), but Dana's token resolves the name for him.
+  assert.equal(find(eli, "Tritanium", "sell").location, "Jita - Fake Keepstar");
   const eliBact = find(eli, "Bacteria", "sell");
   assert.equal(eliBact.best_price, 100);
   assert.equal(eliBact.outbid, false, "an equal price elsewhere in the book is not an outbid");
@@ -290,11 +292,12 @@ test("market_orders: names, expiry, Jita comparison, structure names and negativ
   const bookCalls = calls.filter((c) => c.path === "/markets/10000002/orders").map((c) => c.query.get("type_id"));
   assert.deepEqual(bookCalls.sort(), ["2393", "34"], "one order-book request per type across characters");
 
-  // The 403 structure is negatively cached: a second call does not ask again.
-  const lockedCalls = () => calls.filter((c) => c.path === `/universe/structures/${LOCKED}`).length;
-  assert.equal(lockedCalls(), 1);
+  // The 403 structure is tried once with each character that has the scope (Dana, then Gus;
+  // never Eli) and negatively cached per pair: a second call does not ask again.
+  const lockedAuth = () => calls.filter((c) => c.path === `/universe/structures/${LOCKED}`).map((c) => c.auth);
+  assert.deepEqual(lockedAuth().sort(), ["Bearer fake-token-2001", "Bearer fake-token-2004"]);
   await marketOrders(ctx, "dana");
-  assert.equal(lockedCalls(), 1);
+  assert.equal(lockedAuth().length, 2);
 });
 
 test("assets: search follows container/ship chain to the root location; summary without search", async () => {
@@ -378,4 +381,84 @@ test("industry_jobs: activity names, ready flag, sorting, delivered dropped, sco
   assert.ok(dana.jobs[2].hours_left > 2.9 && dana.jobs[2].hours_left <= 3);
   assert.equal(dana.jobs[2].location, NAMES[JITA]);
   assert.equal(dana.jobs[2].runs, 10);
+});
+
+// ---- player structure names across characters ------------------------------------------
+
+const ORE_HUB = 1_050_000_000_001; // only Bo (2102) is on the ACL
+const SECRET = 1_050_000_000_002; // nobody may read it
+const AL = character(2101, "Al Alpha", ALL);
+const BO = character(2102, "Bo Bravo", ALL);
+const CY = character(2103, "Cy Charlie", ALL.filter((s) => s !== "esi-universe.read_structures.v1"));
+const DI = character(2104, "Di Delta", ALL);
+
+function structureHandler(req: FakeRequest): FakeReply | undefined {
+  if (req.path === "/universe/names" && req.method === "POST") return namesReply(NAMES, req);
+  if (req.path.startsWith("/universe/structures/")) {
+    assert.notEqual(req.auth, "Bearer fake-token-2103", "no structure request with a token lacking the scope");
+  }
+  if (req.path === `/universe/structures/${ORE_HUB}`) {
+    return req.auth === "Bearer fake-token-2102"
+      ? { body: { name: "Ore Hub", owner_id: 1, solar_system_id: 30000142 } }
+      : { status: 403, body: { error: "Forbidden" } };
+  }
+  if (req.path === `/universe/structures/${SECRET}`) return { status: 403, body: { error: "Forbidden" } };
+  if (req.path === "/markets/10000002/orders") return { body: [] };
+  if (req.path === "/characters/2101/orders" && req.auth === "Bearer fake-token-2101") {
+    return { body: [order(950, 34, ORE_HUB, 5, false), order(951, 35, SECRET, 9, false)] };
+  }
+  return undefined;
+}
+
+const structureAuths = (calls: FakeRequest[], id: number) =>
+  calls.filter((c) => c.path === `/universe/structures/${id}`).map((c) => c.auth);
+
+test("structure names: falls back to the next character with the scope, in login order", async () => {
+  const { ctx, calls, unmatched } = fakeContext(structureHandler, [CY, AL, BO, DI]);
+  const r = await marketOrders(ctx, "al");
+  assert.deepEqual(unmatched, []);
+  const al = r.characters[0] as any;
+  assert.equal(al.orders.find((o: any) => o.item === "Tritanium").location, "Ore Hub", "resolved with Bo's token");
+  // Requester first, then the others in login order; Cy (no scope) skipped, Di not needed.
+  assert.deepEqual(structureAuths(calls, ORE_HUB), ["Bearer fake-token-2101", "Bearer fake-token-2102"]);
+
+  // The resolved name is shared: no further structure requests for it.
+  await marketOrders(ctx, "al");
+  assert.equal(structureAuths(calls, ORE_HUB).length, 2);
+});
+
+test("structure names: all characters refuse -> placeholder, each pair asked once", async () => {
+  const { ctx, calls } = fakeContext(structureHandler, [AL, BO, CY, DI]);
+  const r = await marketOrders(ctx, "al");
+  const al = r.characters[0] as any;
+  assert.equal(al.orders.find((o: any) => o.item === "Pyerite").location, `Structure #${SECRET}`);
+  assert.deepEqual(structureAuths(calls, SECRET), [
+    "Bearer fake-token-2101",
+    "Bearer fake-token-2102",
+    "Bearer fake-token-2104",
+  ]);
+  await marketOrders(ctx, "al");
+  assert.equal(structureAuths(calls, SECRET).length, 3, "every refusal is cached");
+});
+
+test("structure names: negative cache is per character+structure pair", async () => {
+  const fake = fakeEsi(structureHandler);
+  const names = new NameResolver(new EsiClient(8, fake.fetchImpl), null);
+  const acc = (id: number) => ({ key: id, token: async () => `fake-token-${id}` });
+
+  assert.equal(await names.structure(ORE_HUB, [acc(2101)]), `Structure #${ORE_HUB}`);
+  assert.equal(await names.structure(ORE_HUB, [acc(2101)]), `Structure #${ORE_HUB}`);
+  assert.deepEqual(structureAuths(fake.calls, ORE_HUB), ["Bearer fake-token-2101"], "Al's refusal cached");
+
+  // Al's refusal does not block Bo: the pair (Bo, ORE_HUB) is still asked.
+  assert.equal(await names.structure(ORE_HUB, [acc(2101), acc(2102)]), "Ore Hub");
+  assert.deepEqual(structureAuths(fake.calls, ORE_HUB), ["Bearer fake-token-2101", "Bearer fake-token-2102"]);
+
+  // A refusal for one structure does not block the same character elsewhere.
+  assert.equal(await names.structure(SECRET, [acc(2102)]), `Structure #${SECRET}`);
+  assert.deepEqual(structureAuths(fake.calls, SECRET), ["Bearer fake-token-2102"]);
+
+  // No access list: no request at all.
+  assert.equal(await names.structure(SECRET + 1), `Structure #${SECRET + 1}`);
+  assert.equal(structureAuths(fake.calls, SECRET + 1).length, 0);
 });

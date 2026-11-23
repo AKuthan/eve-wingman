@@ -34,9 +34,17 @@ export const SCOPE: Record<string, Scope> = {
   structures: "esi-universe.read_structures.v1",
 };
 
-/** Structure-name access for this character, or null when it lacks the scope (no request is made then). */
-const structureAccess = (ctx: Context, c: CharacterRecord): StructureAccess | null =>
-  c.scopes.includes(SCOPE.structures) ? { key: c.id, token: () => ctx.token(c.id) } : null;
+/**
+ * Characters whose tokens may read player-structure names for `c`'s data: `c` itself first,
+ * then the other logged-in characters, in login order. Only characters with
+ * esi-universe.read_structures.v1 are included (no request is made with the others).
+ */
+async function structureAccess(ctx: Context, c: CharacterRecord): Promise<StructureAccess[]> {
+  const others = (await ctx.characters()).filter((o) => o.id !== c.id);
+  return [c, ...others]
+    .filter((x) => x.scopes.includes(SCOPE.structures))
+    .map((x) => ({ key: x.id, token: () => ctx.token(x.id) }));
+}
 
 const DAY_MS = 86_400_000;
 
@@ -145,7 +153,7 @@ export async function marketOrders(ctx: Context, character?: string) {
       ctx.names.names(data.map((o) => o.type_id)),
       ctx.names.locations(
         data.map((o) => o.location_id),
-        structureAccess(ctx, c),
+        await structureAccess(ctx, c),
       ),
     ]);
     const orders = await Promise.all(
@@ -260,7 +268,7 @@ export async function assets(ctx: Context, character?: string, search?: string) 
       totalRows += rows.length;
       const names = await ctx.names.locations(
         kept.map(([id]) => id),
-        structureAccess(ctx, c),
+        await structureAccess(ctx, c),
       );
       characters.push({
         character: c.name,
@@ -306,7 +314,7 @@ export async function assets(ctx: Context, character?: string, search?: string) 
     const keptRows = keptGroups.reduce((s, g) => s + g.rows.length, 0);
     const names = await ctx.names.locations(
       keptGroups.map((g) => g.loc),
-      structureAccess(ctx, c),
+      await structureAccess(ctx, c),
     );
     characters.push({
       character: c.name,
@@ -372,7 +380,7 @@ export async function industryJobs(ctx: Context, character?: string) {
       ctx.names.names(open.flatMap((j) => [j.blueprint_type_id, j.product_type_id ?? j.blueprint_type_id])),
       ctx.names.locations(
         open.map((j) => j.station_id),
-        structureAccess(ctx, c),
+        await structureAccess(ctx, c),
       ),
     ]);
     const jobs = open
