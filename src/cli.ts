@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import path from "node:path";
+import { promises as fs } from "node:fs";
 import { login, logout } from "./auth.js";
-import { DEFAULT_CALLBACK_PORT, SCOPES, configDir, loadConfig, saveConfig } from "./config.js";
+import { DEFAULT_CALLBACK_PORT, SCOPES, configDir, configResolution, loadConfig, saveConfig, type AppConfig } from "./config.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
 import { DEFAULT_EVERY_MINUTES, TASK_NAME, installTask, removeTask, taskStatus } from "./notifyTask.js";
 import { serveStdio } from "./server.js";
+import { loadRefreshToken } from "./tokenStore.js";
 import { createContext } from "./tools.js";
 
 const HELP = `eve-wingman — local MCP server for EVE Online ESI
@@ -22,11 +24,58 @@ Usage:
   eve-wingman notify-task install [--every <min>] [--hours <h>]
                                   Run notify every <min> minutes (default ${DEFAULT_EVERY_MINUTES}) via Task Scheduler
   eve-wingman notify-task remove | status
+  eve-wingman doctor                  Show the config folder in use, other copies, characters, scopes
+                                  and whether each has a token in the OS credential store
 
 Config dir: ${configDir()}
 Scopes requested: ${SCOPES.join(" ")}
 Default callback URL: http://localhost:${DEFAULT_CALLBACK_PORT}/callback
 `;
+
+async function readConfigAt(dir: string): Promise<AppConfig | string> {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(dir, "config.json"), "utf8")) as Partial<AppConfig>;
+    return { ...raw, characters: raw.characters ?? [] };
+  } catch (err: any) {
+    return err?.code === "ENOENT" ? "no config.json" : `unreadable: ${err?.message ?? err}`;
+  }
+}
+
+/** Diagnostics only. Prints whether a token exists, NEVER the token itself. */
+async function doctor() {
+  const r = configResolution();
+  const why = { env: "EVE_WINGMAN_CONFIG_DIR", default: "default location", package: "MSIX package copy (Claude Desktop)" }[r.source];
+  const out: string[] = [`Config folder in use: ${r.dir}  [${why}]`];
+  if (r.source !== "env") out.push(`Default location:     ${r.defaultDir}`);
+  if (r.warning) out.push("", `WARNING: ${r.warning}`);
+  const cfg = await readConfigAt(r.dir);
+  out.push("");
+  if (typeof cfg === "string") out.push(`(${cfg})`);
+  else {
+    out.push(`Client ID: ${cfg.clientId ? "set" : "not set"}${process.env.EVE_CLIENT_ID ? " (EVE_CLIENT_ID overrides)" : ""}`);
+    out.push(`Characters (${cfg.characters.length}):`);
+    for (const c of cfg.characters) {
+      // Only presence is reported; the token value is never kept or printed.
+      const hasToken = loadRefreshToken(c.id) !== undefined;
+      const missing = SCOPES.filter((s) => !c.scopes.includes(s));
+      out.push(`  ${c.name} (${c.id})  token in credential store: ${hasToken ? "yes" : "NO - run eve-wingman login"}`);
+      out.push(`    scopes: ${c.scopes.join(", ") || "(none)"}`);
+      if (missing.length) out.push(`    missing scopes: ${missing.join(", ")} - run eve-wingman login again`);
+    }
+  }
+  out.push("");
+  if (!r.others.length) out.push("Other config copies: none");
+  for (const dir of r.others) {
+    const other = await readConfigAt(dir);
+    const chars = typeof other === "string" ? other : `characters: ${other.characters.map((c) => `${c.name} (${c.id})`).join(", ") || "none"}`;
+    const same = r.identical.includes(dir)
+      ? "  identical to the folder in use" +
+        (dir === r.defaultDir ? " (run from inside Claude Desktop this is just the virtualized view of it; otherwise a stale duplicate)" : "")
+      : "  DIFFERENT from the folder in use";
+    out.push(`Other config copy (not used): ${dir}`, `  ${chars}`, same);
+  }
+  console.log(out.join("\n"));
+}
 
 function arg(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
@@ -104,6 +153,8 @@ async function main() {
       } else throw new Error("Usage: eve-wingman notify-task install [--every <min>] [--hours <h>] | remove | status");
       return;
     }
+    case "doctor":
+      return doctor();
     case "help":
     case "--help":
     case "-h":

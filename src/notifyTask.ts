@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { configDir } from "./config.js";
+import { configDir, resolveConfigDir } from "./config.js";
 
 /**
  * Registers `eve-wingman notify` with Windows Task Scheduler for the current
@@ -13,8 +13,8 @@ import { configDir } from "./config.js";
  * MSIX-packaged apps (Claude Desktop is one) see a virtualized %APPDATA%: their
  * writes land in %LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming. A login
  * done from inside such an app leaves config.json only there, and a scheduled
- * task (which runs outside the package) cannot see it. The launcher therefore
- * pins EVE_WINGMAN_CONFIG_DIR to the physical folder.
+ * task (which runs outside the package) cannot see it. configDir() resolves
+ * the physical folder; the launcher still pins EVE_WINGMAN_CONFIG_DIR to it.
  */
 
 export const TASK_NAME = "eve-wingman extractor alert";
@@ -24,36 +24,12 @@ export const LAUNCHER_NAME = "notify-launcher.vbs";
 const cliPath = () => path.join(path.dirname(fileURLToPath(import.meta.url)), "cli.js");
 
 /**
- * Physical location of the config dir: the MSIX redirect target when the
- * config.json seen by this process is really stored there, else configDir().
+ * Physical location of the config dir. The MSIX detection lives in
+ * resolveConfigDir() (config.ts); this is kept for callers that pass an env.
+ * Task Scheduler is Windows-only, hence platform "win32".
  */
 export async function physicalConfigDir(env: NodeJS.ProcessEnv = process.env): Promise<string> {
-  const dir = configDir();
-  if (env.EVE_WINGMAN_CONFIG_DIR || !env.APPDATA || !env.LOCALAPPDATA) return dir;
-  const rel = path.relative(env.APPDATA, dir);
-  if (rel.startsWith("..") || path.isAbsolute(rel)) return dir;
-  let seen: Buffer;
-  try {
-    seen = await fs.readFile(path.join(dir, "config.json"));
-  } catch {
-    return dir;
-  }
-  const packages = path.join(env.LOCALAPPDATA, "Packages");
-  let entries: string[] = [];
-  try {
-    entries = await fs.readdir(packages);
-  } catch {
-    return dir;
-  }
-  for (const pkg of entries) {
-    const candidate = path.join(packages, pkg, "LocalCache", "Roaming", rel);
-    try {
-      if ((await fs.readFile(path.join(candidate, "config.json"))).equals(seen)) return candidate;
-    } catch {
-      /* not this package */
-    }
-  }
-  return dir;
+  return env === process.env ? configDir() : resolveConfigDir({ env, platform: "win32" }).dir;
 }
 
 /** VBScript string literal: double every quote. */
