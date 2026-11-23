@@ -1,39 +1,39 @@
 # EVE Wingman
 
-EVE Online ESI için lokal MCP sunucusu (TypeScript, resmi MCP SDK, stdio). Claude'un canlı veri çekmesini sağlar.
+A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It lets Claude fetch live game data.
 
-> EVE Wingman gayriresmî bir topluluk aracıdır; CCP Games ile bir bağlantısı yoktur. EVE Online ve ilgili tüm markalar CCP hf.'ye aittir.
+> EVE Wingman is an unofficial community tool and is not affiliated with CCP Games. EVE Online and all related marks belong to CCP hf.
 
-| Araç | Ne yapar | Giriş gerekir mi |
+| Tool | What it does | Login needed |
 |---|---|---|
-| `jita_prices(names[])` | Jita IV - Moon 4 (60003760) istasyonundaki en düşük sell / en yüksek buy, The Forge (10000002) emirlerinden | Hayır |
-| `market_history(names[], days?, include_daily?)` | The Forge bölgesinin günlük market geçmişinden özet (son gün ortalaması, dönem ortalaması, en düşük / en yüksek, günlük ortalama hacim ve emir sayısı, yüzde değişim). Veri bölge geneli, yalnızca Jita 4-4 değil. `days` 1–365, varsayılan 30; günlük satırlar `include_daily` ile | Hayır |
-| `pi_colonies(character?, with_value?)` | Koloniler: sistem, gezegen, tip, extractor ürünü + bitiş zamanı, fabrikaların ürettiği şey, launchpad / storage / command center içeriği (`storage`). `with_value` ile depodakiler Jita sell / buy fiyatıyla değerlenir, koloni ve karakter toplamları döner. Karakter verilmezse hepsi | Evet |
-| `pi_expiring(within_hours?, character?)` | Süresi dolmuş veya `within_hours` (varsayılan 24) içinde dolacak extractor'lar tek listede, bitişe göre sıralı; extractor'ı çalışmayan koloniler `idle_colonies` altında | Evet |
-| `character_skills(character, filter?)` | Skill adı ve seviyesi, isteğe bağlı ada göre süzme | Evet |
-| `skill_queue(character?)` | Eğitilen skill + hedef seviye + bitiş, kuyruğun bitişi, kuyruktaki skill sayısı, `paused` / `empty` | Evet |
-| `wallet(character?)` | Karakter başına ISK bakiyesi ve toplam | Evet |
-| `market_orders(character?)` | Açık alış / satış emirleri: öğe, fiyat, kalan / toplam miktar, konum, bitiş tarihi. Jita 4-4'teki emirler için `best_price` ve `outbid` | Evet |
-| `assets(character?, search?)` | `search` ile: adı eşleşen kalemler konuma göre gruplu (konteyner / gemi içindekiler bulundukları istasyona / yapıya bağlanır). `search` olmadan: konum başına özet. En fazla 200 satır, kesilirse `truncated` | Evet |
-| `industry_jobs(character?)` | Aktif sanayi işleri: aktivite, ürün, run, bitiş, kalan saat, durum; teslim almaya hazır olanlar `ready` | Evet |
+| `jita_prices(names[])` | Lowest sell / highest buy at Jita IV - Moon 4 (60003760), from The Forge (10000002) orders | No |
+| `market_history(names[], days?, include_daily?)` | Summary of The Forge region's daily market history (last day average, period average, low / high, average daily volume and order count, percent change). Region-wide data, not just Jita 4-4. `days` 1–365, default 30; daily rows with `include_daily` | No |
+| `pi_colonies(character?, with_value?)` | Colonies: system, planet, type, extractor product + expiry, what the factories produce, launchpad / storage / command center contents (`storage`). With `with_value`, stored goods are valued at Jita sell / buy and colony and character totals are returned. All characters if none given | Yes |
+| `pi_expiring(within_hours?, character?)` | Extractors that have expired or will expire within `within_hours` (default 24) in one list, sorted by expiry; colonies with no running extractor under `idle_colonies` | Yes |
+| `character_skills(character, filter?)` | Skill names and levels, optionally filtered by name | Yes |
+| `skill_queue(character?)` | Skill in training + target level + finish, queue end, number of queued skills, `paused` / `empty` | Yes |
+| `wallet(character?)` | ISK balance per character and total | Yes |
+| `market_orders(character?)` | Open buy / sell orders: item, price, remaining / total volume, location, expiry. `best_price` and `outbid` for orders at Jita 4-4 | Yes |
+| `assets(character?, search?)` | With `search`: matching items grouped by location (items inside containers / ships are attributed to their station / structure). Without `search`: a per-location summary. At most 200 rows, `truncated` if cut | Yes |
+| `industry_jobs(character?)` | Active industry jobs: activity, product, runs, end date, hours left, status; jobs ready for delivery are flagged `ready` | Yes |
 
-Zaman alanları (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`) UTC kalır; her birinin yanında aynı anı yerel saatle veren `_local` ikizi döner (ör. `"2026-11-24T01:30:00+03:00"`). Kullanılan dilim çıktının üst düzeyindeki `timezone` alanında.
+Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
 
-Karakter adı büyük/küçük harf duyarsızdır; benzersizse adın bir parçası da yeterli. Çok karakterli araçlarda bir karakterin hatası (ör. eksik scope) diğerlerini etkilemez; o karakter için `error` alanı döner.
+Character names are case-insensitive; part of a name is enough if it is unique. In multi-character tools one character's error (e.g. a missing scope) does not affect the others; that character gets an `error` field.
 
-## Gereksinimler
+## Requirements
 
-- Node.js 18.12+ (Node 18 artık EOL; 20/22 önerilir)
-- Bir EVE geliştirici uygulaması (client ID)
+- Node.js 18.12+ (Node 18 is EOL; 20/22 recommended)
+- An EVE developer application (client ID)
 
-## Kurulum
+## Setup
 
-### 1. EVE uygulaması oluştur
+### 1. Create an EVE application
 
 <https://developers.eveonline.com/applications> → **Create New Application**
 
 - Connection type: **Authentication & API Access**
-- Scopes (hepsi yalnızca okuma):
+- Scopes (all read-only):
   - `esi-planets.manage_planets.v1`
   - `esi-skills.read_skills.v1`
   - `esi-skills.read_skillqueue.v1`
@@ -41,14 +41,14 @@ Karakter adı büyük/küçük harf duyarsızdır; benzersizse adın bir parças
   - `esi-markets.read_character_orders.v1`
   - `esi-assets.read_assets.v1`
   - `esi-industry.read_character_jobs.v1`
-  - `esi-universe.read_structures.v1` (oyuncu yapılarının adı için)
+  - `esi-universe.read_structures.v1` (for player structure names)
 - Callback URL: `http://localhost:8642/callback`
 
-Client secret'e ihtiyaç yok; PKCE akışı kullanılıyor. Sadece **Client ID**'yi kopyala.
+No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
 
-> **Scope listesi değişti (v2).** Uygulaman eski iki scope ile kayıtlıysa, geliştirici sayfasında yukarıdaki listenin tamamını ekle. Daha önce giriş yapmış her karakter `eve-wingman login` ile **yeniden** giriş yapmalı; eski token'da yeni scope'lar yok ve ilgili araçlar o karakter için "scope eksik" hatası döner. `eve-wingman list` her karakterin scope'larını gösterir.
+> **Scope list changed (v2).** If your application was registered with the old two scopes, add the full list above on the developer page. Every character that logged in before must log in **again** with `eve-wingman login`; the old token lacks the new scopes and the related tools return a "missing scope" error for that character. `eve-wingman list` shows each character's scopes.
 
-### 2. Derle ve kaydet
+### 2. Build and register
 
 ```powershell
 npm install
@@ -62,56 +62,56 @@ npm run build
 npm link
 ```
 
-(`npm link` istemezsen aşağıdaki her `eve-wingman` yerine `node dist/cli.js` kullan.)
+(If you don't want `npm link`, use `node dist/cli.js` in place of every `eve-wingman` below.)
 
 ```powershell
 eve-wingman setup --client-id <CLIENT_ID>
 ```
 
-Farklı port: `--port 9000` (callback URL'yi de ona göre kaydet).
+Different port: `--port 9000` (register the callback URL to match).
 
-### 3. Karakterleri bağla
+### 3. Link characters
 
-Her karakter için bir kez (4 hesap → 4 kez). Tarayıcı açılır; EVE'ye o hesapla giriş yap ve karakteri seç:
+Once per character (4 accounts → 4 times). A browser opens; log in to EVE with that account and pick the character:
 
 ```powershell
 eve-wingman login
 ```
 
-Hesaplar arasında geçiş için tarayıcıda EVE oturumundan çıkış yapman veya gizli pencere kullanman gerekebilir (giriş linki terminale de yazılır).
+To switch between accounts you may need to log out of EVE in the browser or use a private window (the login link is also printed to the terminal).
 
 ```powershell
 eve-wingman list
 ```
 
-Bir karakteri kaldırmak: `eve-wingman logout "Karakter Adı"`
+To remove a character: `eve-wingman logout "Character Name"`
 
-### Kurulumu kontrol et: `doctor`
+### Check the setup: `doctor`
 
 ```powershell
 eve-wingman doctor
 ```
 
-Kullanılan config klasörünü (ve neden seçildiğini), varsa diğer config kopyalarını (aynı mı farklı mı), client ID'nin ayarlı olup olmadığını, her karakterin scope'larını, eksik scope'ları ve anahtar zincirinde token'ı olup olmadığını gösterir. Token değeri asla yazdırılmaz; yalnızca var/yok bilgisi verilir.
+Shows the config folder in use (and why it was chosen), any other config copies (identical or different), whether the client ID is set, each character's scopes, missing scopes, and whether it has a token in the OS credential store. Token values are never printed; only present / missing is reported.
 
-### Config klasörü (Windows ve Claude Desktop)
+### Config folder (Windows and Claude Desktop)
 
-Claude Desktop paketli (MSIX) bir uygulama: içinden çalışan süreçlerin `%APPDATA%` yazmaları `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\eve-wingman` klasörüne yönlendirilir, normal bir terminal ise gerçek `%APPDATA%\eve-wingman` klasörünü görür. İki ayrı config oluşmasın diye Windows'ta klasör şöyle seçilir (her süreçte aynı fiziksel klasör):
+Claude Desktop is a packaged (MSIX) app: `%APPDATA%` writes from processes running inside it are redirected to `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\eve-wingman`, while a normal terminal sees the real `%APPDATA%\eve-wingman`. To avoid two separate configs, the folder is chosen like this on Windows (the same physical folder in every process):
 
-1. `EVE_WINGMAN_CONFIG_DIR` ayarlıysa her zaman o.
-2. `%APPDATA%` altında görülen `config.json` bir paket kopyasıyla birebir aynıysa o paket kopyası.
-3. `%APPDATA%` altında config yoksa ve tek bir paket kopyası varsa o paket kopyası (terminalden yapılan `login` de Claude'daki sunucunun okuduğu dosyaya yazar).
-4. `%APPDATA%` kopyası paket kopyasından **farklıysa** stderr'e iki dosyayı da adlandıran bir uyarı yazılır; tek paket kopyası varsa o kullanılır (Claude'daki sunucunun okuduğu), birden fazlaysa `%APPDATA%`. Kopyaları birleştirip birini silmek veya `EVE_WINGMAN_CONFIG_DIR` ayarlamak gerekir.
-5. Config yok ve birden fazla paket kopyası varsa biri sessizce seçilmez: uyarı verilir ve `%APPDATA%` kullanılır.
-6. Diğer durumlarda `%APPDATA%\eve-wingman`. macOS ve Linux'ta davranış değişmedi.
+1. `EVE_WINGMAN_CONFIG_DIR`, if set, always wins.
+2. If the `config.json` seen under `%APPDATA%` is byte-identical to a package copy, that package copy.
+3. If there is no config under `%APPDATA%` and exactly one package copy, that package copy (so a `login` from a terminal writes to the file the server inside Claude reads).
+4. If the `%APPDATA%` copy **differs** from the package copy, a warning naming both files is written to stderr; with a single package copy that one is used (it is what the server inside Claude reads), with several, `%APPDATA%`. Merge the copies and delete one, or set `EVE_WINGMAN_CONFIG_DIR`.
+5. If there is no config and several package copies, none is picked silently: a warning is printed and `%APPDATA%` is used.
+6. Otherwise `%APPDATA%\eve-wingman`. Behaviour on macOS and Linux is unchanged.
 
-## Claude'a bağlama
+## Connecting to Claude
 
-`<REPO>` yerine bu klasörün tam yolunu yaz.
+Replace `<REPO>` with the full path of this folder.
 
 ### Claude Desktop
 
-`claude_desktop_config.json` dosyasına ekle (Windows: `%APPDATA%\Claude\claude_desktop_config.json`, macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`), sonra Claude Desktop'ı yeniden başlat:
+Add to `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\claude_desktop_config.json`, macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`), then restart Claude Desktop:
 
 ```json
 {
@@ -130,7 +130,7 @@ Claude Desktop paketli (MSIX) bir uygulama: içinden çalışan süreçlerin `%A
 claude mcp add eve-wingman --scope user -- node "C:\<REPO>\dist\cli.js"
 ```
 
-veya proje kökündeki `.mcp.json`:
+or `.mcp.json` in the project root:
 
 ```json
 {
@@ -143,87 +143,87 @@ veya proje kökündeki `.mcp.json`:
 }
 ```
 
-`claude mcp list` ile bağlı olduğunu kontrol et.
+Check that it is connected with `claude mcp list`.
 
-## Extractor uyarısı (Windows)
+## Extractor alerts (Windows)
 
-`eve-wingman notify`, `pi_expiring` ile süresi dolmuş veya 2 saat (`--hours`) içinde dolacak extractor'ları bulur ve hepsi için tek bir Windows bildirimi gösterir (saatler yerel saatle). Her extractor programı yalnızca bir kez bildirilir; extractor yeniden kurulunca (yeni bitiş zamanı) yeni program sayılır. Bir karakter hata verirse (ör. token iptal) bu da bildirilir, en fazla günde bir kez.
+`eve-wingman notify` uses `pi_expiring` to find extractors that have expired or will expire within 2 hours (`--hours`) and shows a single Windows notification for all of them (times in local time). Each extractor program is notified only once; reinstalling an extractor (new expiry time) counts as a new program. If a character fails (e.g. revoked token) that is notified too, at most once a day.
 
-Elle deneme (bildirim göstermez, durum yazmaz):
+Manual try (shows no notification, writes no state):
 
 ```powershell
 eve-wingman notify --dry-run
 ```
 
-Görev Zamanlayıcı'ya kaydetme (her 30 dakikada bir, yalnızca oturum açıkken; konsol penceresi açılmaz):
+Register with Task Scheduler (every 30 minutes, only while logged on; no console window opens):
 
 ```powershell
 eve-wingman notify-task install
 ```
 
-Seçenekler: `--every <dakika>` (varsayılan 30), `--hours <saat>` (varsayılan 2). Durum: `eve-wingman notify-task status`, kaldırma: `eve-wingman notify-task remove`.
+Options: `--every <minutes>` (default 30), `--hours <hours>` (default 2). Status: `eve-wingman notify-task status`, removal: `eve-wingman notify-task remove`.
 
-Config klasörüne yazılan dosyalar (hiçbiri gizli değil): `notify-state.json` (bildirilen programlar), `notify.log` (görev çalışmalarının özeti), `notify-launcher.vbs` (görevin çalıştırdığı gizli pencere başlatıcı). Bildirim başarısız olursa durum kaydedilmez, sonraki çalışmada tekrar denenir. Claude masaüstü uygulaması paketli (MSIX) bir uygulama: içinden çalışan süreçlerin `%APPDATA%` yazmaları `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming` altına yönlendirilir, Görev Zamanlayıcı ise bu klasörü görmez. `notify-task install` config'in fiziksel konumunu bulur, başlatıcıyı oraya yazar ve görevde `EVE_WINGMAN_CONFIG_DIR`'i ona ayarlar; kurulum çıktısı kullanılan klasörü gösterir.
+Files written to the config folder (none secret): `notify-state.json` (notified programs), `notify.log` (summary of task runs), `notify-launcher.vbs` (the hidden-window launcher the task runs). If a notification fails, state is not saved and it is retried on the next run. The Claude desktop app is a packaged (MSIX) app: `%APPDATA%` writes from processes inside it are redirected under `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming`, which Task Scheduler does not see. `notify-task install` finds the config's physical location, writes the launcher there and sets `EVE_WINGMAN_CONFIG_DIR` to it in the task; the install output shows the folder used.
 
-Proje klasörü taşınırsa veya yeniden adlandırılırsa `notify-task install` tekrar çalıştırılmalı (başlatıcı `dist/cli.js`'in tam yolunu içerir).
+If the project folder is moved or renamed, run `notify-task install` again (the launcher contains the full path of `dist/cli.js`).
 
-## Güvenlik
+## Security
 
-- Refresh token'lar **yalnızca işletim sisteminin anahtar zincirinde** tutulur (Windows Credential Manager / macOS Keychain / Linux Secret Service), servis adı `eve-wingman`, hesap `character:<id>`. Repoya veya düz dosyaya yazılmaz.
-- Config klasöründe (Windows: `%APPDATA%\eve-wingman`) yalnızca gizli olmayan veriler var: client ID, karakter adı/ID listesi, statik isim cache'i (`name-cache.json`).
-- Access token'lar sadece bellekte tutulur, süresi dolmadan 60 sn önce otomatik yenilenir; SSO yeni refresh token verirse anahtar zincirindeki güncellenir.
-- Access token'lar SSO'nun JWKS anahtarlarıyla doğrulanır (issuer, audience, client ID).
-- Callback sunucusu yalnızca loopback'te (127.0.0.1 / ::1) dinler; `state` ve PKCE `S256` doğrulanır.
-- Yalnızca okuma scope'ları istenir (liste yukarıda); yazma yetkisi yok.
+- Refresh tokens are kept **only in the OS credential store** (Windows Credential Manager / macOS Keychain / Linux Secret Service), service name `eve-wingman`, account `character:<id>`. They are never written to the repo or a plain file.
+- The config folder (Windows: `%APPDATA%\eve-wingman`) holds only non-secret data: client ID, character name/ID list, static name cache (`name-cache.json`).
+- Access tokens are kept in memory only and refreshed automatically 60 s before expiry; if SSO issues a new refresh token, the one in the credential store is updated.
+- Access tokens are verified against the SSO's JWKS keys (issuer, audience, client ID).
+- The callback server listens on loopback only (127.0.0.1 / ::1); `state` and PKCE `S256` are verified.
+- Only read scopes are requested (list above); there is no write access.
 
-## ESI uyumu
+## ESI compliance
 
-Kod, <https://esi.evetech.net/meta/openapi.json> şemasına (OpenAPI 3.1, compatibility date `2020-01-01`) ve <https://developers.eveonline.com/docs/> dokümanlarına göre yazıldı:
+The code follows the <https://esi.evetech.net/meta/openapi.json> schema (OpenAPI 3.1, compatibility date `2020-01-01`) and the <https://developers.eveonline.com/docs/> documentation:
 
-- Yollar versiyonsuz (`/markets/{region_id}/orders`, `/characters/{id}/planets` ...), her istekte `X-Compatibility-Date: 2020-01-01`.
-- Yanıtlar `Expires` / `Cache-Control` süresince bellekte cache'lenir; süre dolunca `If-None-Match` ile koşullu istek atılır (304 daha az token harcar).
-- Eski hata limiti (`X-ESI-Error-Limit-Remain/Reset`, 420) ve yeni kayan pencere limiti (`X-Ratelimit-*`, 429 + `Retry-After`) izlenir; limite yaklaşınca yavaşlar.
-- Aynı anda giden aynı istekler birleştirilir, eşzamanlılık 8 ile sınırlı.
-- `X-Pages` ile sayfalanan uçlarda tüm sayfalar çekilir, `Last-Modified` tutarlılığı kontrol edilir.
-- type_id → isim ve isim → type_id çevirileri cache'lenir (bellek + diskte `name-cache.json`).
-- User-Agent: `eve-wingman/0.1.0`. CCP iletişim bilgisi önerir; eklemek istersen `EVE_WINGMAN_USER_AGENT_CONTACT` ortam değişkenini ayarla.
+- Paths are unversioned (`/markets/{region_id}/orders`, `/characters/{id}/planets` ...), with `X-Compatibility-Date: 2020-01-01` on every request.
+- Responses are cached in memory for their `Expires` / `Cache-Control` lifetime; after that a conditional request with `If-None-Match` is sent (a 304 costs fewer tokens).
+- The legacy error limit (`X-ESI-Error-Limit-Remain/Reset`, 420) and the new sliding-window limit (`X-Ratelimit-*`, 429 + `Retry-After`) are tracked; requests slow down near the limit.
+- Identical concurrent requests are merged; concurrency is capped at 8.
+- For endpoints paginated with `X-Pages`, all pages are fetched and `Last-Modified` consistency is checked.
+- type_id → name and name → type_id lookups are cached (memory + `name-cache.json` on disk).
+- User-Agent: `eve-wingman/0.1.0`. CCP recommends contact information; set the `EVE_WINGMAN_USER_AGENT_CONTACT` environment variable to add it.
 
-- Oyuncu yapılarının adı `/universe/structures/{id}` ile çözülür. Önce veriyi isteyen karakterin token'ı, o reddedilirse `esi-universe.read_structures.v1` scope'una sahip diğer giriş yapmış karakterler giriş sırasıyla denenir; ilk başarılı sonuç herkes için cache'lenir. Ret (401/403/404) karakter+yapı çifti bazında cache'lenir; aynı çift için tekrar istek atılıp hata limiti harcanmaz. Hiçbir karakter erişemiyorsa `Structure #<id>` döner. Sistem adı eklenmez: `/characters/{id}/orders`, `/industry/jobs` ve `/assets` yanıtlarında yapının sistemini veren bir alan yok (orders'ta yalnızca `region_id` var).
+- Player structure names are resolved via `/universe/structures/{id}`. The token of the character that requested the data is tried first; if refused, the other logged-in characters with the `esi-universe.read_structures.v1` scope are tried in login order, and the first success is cached for everyone. Refusals (401/403/404) are cached per character+structure pair, so the same pair is not requested again and the error limit is not spent. If no character has access, `Structure #<id>` is returned. No system name is appended: the `/characters/{id}/orders`, `/industry/jobs` and `/assets` responses have no field giving the structure's system (orders only has `region_id`).
 
-Not: PLEX artık global PLEX pazarında işlem görüyor, Jita'da emri yok; araç böyle durumlarda `note` alanıyla açıklama döner. PI verisi ESI'de yalnızca koloni oyun içinde görüntülendiğinde güncellenir (`last_update`).
+Note: PLEX now trades on the global PLEX market and has no orders in Jita; the tool returns an explanation in a `note` field in such cases. PI data in ESI only updates when the colony is viewed in game (`last_update`).
 
-## Testler
+## Tests
 
-Sahte ESI yanıtlarıyla çalışan fixture testleri (ağ, giriş veya anahtar zinciri gerekmez) ve canlı ESI'ye karşı smoke testler:
+Fixture tests running on fake ESI responses (no network, login or credential store needed) and smoke tests against live ESI:
 
 ```powershell
 npm run test:verbose
 ```
 
-Fixture testleri (`time`, `config`, `pi`, `market`, `character`, `notify`) ve girişsiz canlı testler (Jita istasyon ID'si, fiyatlar, market geçmişi, cache, MCP stdio uçtan uca) her zaman çalışır. Giriş gerektiren canlı testler (skills, skill queue, wallet, orders, assets, industry) giriş yapmış **her** karakterde, karakter başına ayrı bir alt test olarak sırayla çalışır; alt testin adı karakter adıdır. İlgili scope'u olmayan karakter nedeni yazılarak atlanır, bir karakterin hatası diğerlerini durdurmaz. Hiç karakter yoksa bu testler atlanır.
+Fixture tests (`time`, `config`, `pi`, `market`, `character`, `notify`) and the live tests that need no login (Jita station ID, prices, market history, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, orders, assets, industry) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
-Özet çıktı (alt testler görünmez):
+Summary output (subtests hidden):
 
 ```powershell
 npm test
 ```
 
-## Ortam değişkenleri
+## Environment variables
 
-| Değişken | Anlamı |
+| Variable | Meaning |
 |---|---|
-| `EVE_CLIENT_ID` | Config'teki client ID'yi geçersiz kılar |
-| `EVE_CALLBACK_PORT` | Callback portu (varsayılan 8642) |
-| `EVE_WINGMAN_CONFIG_DIR` | Config klasörü (her zaman öncelikli; bkz. "Config klasörü") |
-| `EVE_WINGMAN_USER_AGENT_CONTACT` | User-Agent'a eklenecek iletişim bilgisi |
-| `EVE_WINGMAN_TIMEZONE` | `_local` alanlarının saat dilimi, IANA adıyla (varsayılan `Europe/Istanbul`; ör. `UTC`, `Europe/Berlin`). Geçersizse varsayılan kullanılır ve stderr'e uyarı yazılır |
+| `EVE_CLIENT_ID` | Overrides the client ID in the config |
+| `EVE_CALLBACK_PORT` | Callback port (default 8642) |
+| `EVE_WINGMAN_CONFIG_DIR` | Config folder (always takes priority; see "Config folder") |
+| `EVE_WINGMAN_USER_AGENT_CONTACT` | Contact information added to the User-Agent |
+| `EVE_WINGMAN_TIMEZONE` | Time zone for `_local` fields, as an IANA name (default `Europe/Istanbul`; e.g. `UTC`, `Europe/Berlin`). If invalid, the default is used and a warning is written to stderr |
 
-## Başka bir bilgisayara kurulum
+## Installing on another computer
 
-Token'lar yalnızca login yapılan bilgisayarın anahtar zincirinde durur; depoyla taşınmaz. Yeni bilgisayarda:
+Tokens live only in the credential store of the computer where you logged in; they don't travel with the repo. On the new computer:
 
 ```powershell
-git clone <DEPO_URL> eve-wingman
+git clone <REPO_URL> eve-wingman
 ```
 
 ```powershell
@@ -242,6 +242,6 @@ npm run build
 node dist/cli.js setup --client-id <CLIENT_ID>
 ```
 
-Sonra her karakter için bir kez `node dist/cli.js login` (hesaplar arasında tarayıcıda EVE oturumundan çıkış yap) ve
-"Claude'a bağlama" bölümündeki ayarı o bilgisayardaki klasör yoluyla ekle. Client ID aynı kalır; EVE uygulamasını yeniden
-oluşturmak gerekmez.
+Then run `node dist/cli.js login` once per character (log out of EVE in the browser between accounts) and add the setting from
+"Connecting to Claude" with that computer's folder path. The client ID stays the same; there is no need to recreate the EVE
+application.
