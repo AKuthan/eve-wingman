@@ -16,7 +16,13 @@ function failure(err: unknown) {
 }
 
 export function buildServer(ctx: Context = createContext()): McpServer {
-  const server = new McpServer({ name: APP_NAME, version: APP_VERSION });
+  const server = new McpServer(
+    { name: APP_NAME, version: APP_VERSION },
+    {
+      instructions:
+        "Timestamps: every UTC time field (expiry_time, finish_date, end_date, issued, expires, last_update ...) has a twin with a _local suffix in the user's time zone, named by the top-level timezone field. Quote the _local times to the user.",
+    },
+  );
 
   server.registerTool(
     "jita_prices",

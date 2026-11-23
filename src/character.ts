@@ -1,5 +1,6 @@
 import type { CharacterRecord, Scope } from "./config.js";
 import type { StructureAccess } from "./names.js";
+import { localTimeZone, toLocal } from "./time.js";
 import {
   type Context,
   type MarketOrder,
@@ -73,16 +74,22 @@ export async function skillQueue(ctx: Context, character?: string) {
             skill: names.get(cur.skill_id)!,
             target_level: cur.finished_level,
             finish_date: cur.finish_date ?? null,
+            finish_date_local: toLocal(cur.finish_date),
             hours_left: cur.finish_date ? hoursUntil(cur.finish_date, now) : null,
           }
         : null,
       queue_finish_date: !paused && last?.finish_date ? last.finish_date : null,
+      queue_finish_date_local: !paused ? toLocal(last?.finish_date) : null,
       queue_hours_left: !paused && last?.finish_date ? hoursUntil(last.finish_date, now) : null,
       queue_length: queue.length,
-      queue: queue.map((e) => ({ skill: names.get(e.skill_id)!, level: e.finished_level, finish_date: e.finish_date ?? null })),
+      queue: queue.map((e) => ({ skill: names.get(e.skill_id)!, level: e.finished_level,
+        finish_date: e.finish_date ?? null,
+        finish_date_local: toLocal(e.finish_date),
+      })),
     };
   });
   return {
+    timezone: localTimeZone(),
     note: "Skills whose finish_date has passed are omitted (ESI applies them to the skill list on the next login). A queue without finish dates is paused.",
     characters,
   };
@@ -144,6 +151,7 @@ export async function marketOrders(ctx: Context, character?: string) {
     const orders = await Promise.all(
       data.map(async (o) => {
         const isBuy = o.is_buy_order === true;
+        const expires = new Date(Date.parse(o.issued) + o.duration * DAY_MS).toISOString().replace(/\.000Z$/, "Z");
         const row = {
           item: types.get(o.type_id)!,
           side: isBuy ? ("buy" as const) : ("sell" as const),
@@ -152,7 +160,9 @@ export async function marketOrders(ctx: Context, character?: string) {
           volume_total: o.volume_total,
           location: locations.get(o.location_id)!,
           issued: o.issued,
-          expires: new Date(Date.parse(o.issued) + o.duration * DAY_MS).toISOString().replace(/\.000Z$/, "Z"),
+          issued_local: toLocal(o.issued),
+          expires,
+          expires_local: toLocal(expires),
           ...(isBuy && { range: o.range, escrow: o.escrow ?? 0 }),
           ...(o.is_corporation && { is_corporation: true }),
         };
@@ -172,6 +182,7 @@ export async function marketOrders(ctx: Context, character?: string) {
     return { count: orders.length, orders };
   });
   return {
+    timezone: localTimeZone(),
     note: "best_price / outbid compare only orders at Jita 4-4 against the current Jita 4-4 order book (cached up to 5 minutes); orders elsewhere are not compared.",
     characters,
   };
@@ -376,6 +387,7 @@ export async function industryJobs(ctx: Context, character?: string) {
           status: j.status,
           ready,
           end_date: j.end_date,
+          end_date_local: toLocal(j.end_date),
           hours_left: ready ? 0 : hoursUntil(j.end_date, now),
           location: locations.get(j.station_id)!,
           ...(j.probability !== undefined && { probability: j.probability }),
@@ -384,5 +396,5 @@ export async function industryJobs(ctx: Context, character?: string) {
       .sort((a, b) => Date.parse(a.end_date) - Date.parse(b.end_date));
     return { count: jobs.length, ready_count: jobs.filter((j) => j.ready).length, jobs };
   });
-  return { characters };
+  return { timezone: localTimeZone(), characters };
 }

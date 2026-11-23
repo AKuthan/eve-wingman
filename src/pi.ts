@@ -1,4 +1,5 @@
 import type { CharacterRecord } from "./config.js";
+import { localTimeZone, toLocal } from "./time.js";
 import { type Context, type JitaQuote, authOpts, findCharacters, hoursUntil, jitaQuotes, round } from "./tools.js";
 
 /**
@@ -110,6 +111,7 @@ export async function piColonies(ctx: Context, character?: string, withValue = f
             return {
               product: d.product_type_id ? typeNames.get(d.product_type_id) : null,
               expiry_time: p.expiry_time ?? null,
+              expiry_time_local: toLocal(p.expiry_time),
               expired: expiry !== null ? expiry <= now : null,
               hours_left: p.expiry_time ? hoursUntil(p.expiry_time, now) : null,
               heads: d.heads?.length ?? 0,
@@ -153,6 +155,7 @@ export async function piColonies(ctx: Context, character?: string, withValue = f
             planet_type: col.planet_type,
             upgrade_level: col.upgrade_level,
             last_update: col.last_update,
+            last_update_local: toLocal(col.last_update),
             extractors,
             factories,
             storage,
@@ -170,6 +173,7 @@ export async function piColonies(ctx: Context, character?: string, withValue = f
 
   return {
     note: PI_NOTE,
+    timezone: localTimeZone(),
     ...(withValue && {
       price_note: "Values use Jita 4-4 unit prices (lowest sell / highest buy); null when there is no order on that side.",
       ...(priceErrors.length > 0 && { price_errors: priceErrors }),
@@ -201,10 +205,18 @@ export async function piExpiring(ctx: Context, withinHours = 24, character?: str
     planet: string;
     product: string | null;
     expiry_time: string;
+    expiry_time_local: string;
     hours_left: number;
     expired: boolean;
   }[] = [];
-  const idle: { character: string; system: string; planet: string; reason: string; last_update: string }[] = [];
+  const idle: {
+    character: string;
+    system: string;
+    planet: string;
+    reason: string;
+    last_update: string;
+    last_update_local: string | null;
+  }[] = [];
 
   for (const { c, cols } of loaded) {
     for (const { colony, system, planet, pins } of cols ?? []) {
@@ -217,6 +229,7 @@ export async function piExpiring(ctx: Context, withinHours = 24, character?: str
           planet,
           reason: ex.length ? "extractors have no expiry_time (no program running)" : "no extractors installed",
           last_update: colony.last_update,
+          last_update_local: toLocal(colony.last_update),
         });
         continue;
       }
@@ -230,6 +243,7 @@ export async function piExpiring(ctx: Context, withinHours = 24, character?: str
           planet,
           product: pid ? typeNames.get(pid)! : null,
           expiry_time: p.expiry_time!,
+          expiry_time_local: toLocal(p.expiry_time)!,
           hours_left: hoursLeft,
           expired: Date.parse(p.expiry_time!) <= now,
         });
@@ -241,6 +255,7 @@ export async function piExpiring(ctx: Context, withinHours = 24, character?: str
   const errors = loaded.filter((l) => l.error).map((l) => ({ character: l.c.name, error: l.error! }));
   return {
     note: PI_NOTE,
+    timezone: localTimeZone(),
     within_hours: withinHours,
     count: extractors.length,
     extractors,

@@ -5,7 +5,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { piColonies, piExpiring } from "../pi.js";
+import { toLocal } from "../time.js";
 import { type FakeRequest, type FakeReply, character, fakeContext, isoIn, namesReply } from "./fake.js";
+
+// Local-time fields below are checked against the default zone.
+delete process.env.EVE_WINGMAN_TIMEZONE;
 
 const PLANETS = "esi-planets.manage_planets.v1";
 const ALICE = character(1001, "Alice Alpha", [PLANETS]);
@@ -116,6 +120,13 @@ test("pi_colonies aggregates storage pins (not factories) by type, largest first
   assert.deepEqual(a1.factories, [{ product: "Bacteria", count: 1, cycle_time_s: 1800 }]);
   assert.equal(a1.extractors.length, 2);
   assert.ok(!("storage_sell_value" in a1), "no value fields without with_value");
+  assert.equal(r.timezone, "Europe/Istanbul");
+  assert.equal(a1.last_update_local, toLocal(a1.last_update, "Europe/Istanbul"));
+  for (const e of a1.extractors) {
+    assert.ok(e.expiry_time, "fixture extractors are running");
+    assert.equal(e.expiry_time_local, toLocal(e.expiry_time, "Europe/Istanbul"));
+    assert.match(e.expiry_time_local!, /\+03:00$/);
+  }
   assert.ok(!calls.some((c) => c.path.startsWith("/markets/")), "no market requests without with_value");
 });
 
@@ -167,6 +178,9 @@ test("pi_expiring returns one list sorted by expiry, filtered by within_hours, w
     ],
   );
   assert.ok(r.extractors[0].hours_left < 0 && r.extractors[1].hours_left > 0);
+  assert.equal(r.timezone, "Europe/Istanbul");
+  for (const e of r.extractors) assert.equal(e.expiry_time_local, toLocal(e.expiry_time, "Europe/Istanbul"));
+  for (const c of r.idle_colonies) assert.equal(c.last_update_local, toLocal(c.last_update, "Europe/Istanbul"));
   assert.equal(r.extractors[0].system, "Jita");
   assert.deepEqual(
     r.idle_colonies.map((c) => [c.character, c.planet, c.reason]),
@@ -191,4 +205,21 @@ test("pi_expiring returns one list sorted by expiry, filtered by within_hours, w
     [T.a1micro],
     "within_hours 0 keeps only already-expired programs",
   );
+});
+
+test("pi_expiring follows EVE_WINGMAN_TIMEZONE for _local fields, UTC fields unchanged", async () => {
+  const { ctx } = fakeContext(handler, [ALICE]);
+  process.env.EVE_WINGMAN_TIMEZONE = "Asia/Tokyo";
+  try {
+    const r = await piExpiring(ctx, 48);
+    assert.equal(r.timezone, "Asia/Tokyo");
+    assert.ok(r.extractors.length > 0);
+    for (const e of r.extractors) {
+      assert.match(e.expiry_time, /Z$/);
+      assert.match(e.expiry_time_local, /\+09:00$/);
+      assert.equal(Date.parse(e.expiry_time_local), Date.parse(e.expiry_time), "same instant");
+    }
+  } finally {
+    delete process.env.EVE_WINGMAN_TIMEZONE;
+  }
 });

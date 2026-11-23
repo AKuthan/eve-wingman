@@ -17,6 +17,8 @@ EVE Online ESI için lokal MCP sunucusu (TypeScript, resmi MCP SDK, stdio). Clau
 | `assets(character?, search?)` | `search` ile: adı eşleşen kalemler konuma göre gruplu (konteyner / gemi içindekiler bulundukları istasyona / yapıya bağlanır). `search` olmadan: konum başına özet. En fazla 200 satır, kesilirse `truncated` | Evet |
 | `industry_jobs(character?)` | Aktif sanayi işleri: aktivite, ürün, run, bitiş, kalan saat, durum; teslim almaya hazır olanlar `ready` | Evet |
 
+Zaman alanları (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`) UTC kalır; her birinin yanında aynı anı yerel saatle veren `_local` ikizi döner (ör. `"2026-11-24T01:30:00+03:00"`). Kullanılan dilim çıktının üst düzeyindeki `timezone` alanında.
+
 Karakter adı büyük/küçük harf duyarsızdır; benzersizse adın bir parçası da yeterli. Çok karakterli araçlarda bir karakterin hatası (ör. eksik scope) diğerlerini etkilemez; o karakter için `error` alanı döner.
 
 ## Gereksinimler
@@ -124,6 +126,28 @@ veya proje kökündeki `.mcp.json`:
 
 `claude mcp list` ile bağlı olduğunu kontrol et.
 
+## Extractor uyarısı (Windows)
+
+`eve-wingman notify`, `pi_expiring` ile süresi dolmuş veya 2 saat (`--hours`) içinde dolacak extractor'ları bulur ve hepsi için tek bir Windows bildirimi gösterir (saatler yerel saatle). Her extractor programı yalnızca bir kez bildirilir; extractor yeniden kurulunca (yeni bitiş zamanı) yeni program sayılır. Bir karakter hata verirse (ör. token iptal) bu da bildirilir, en fazla günde bir kez.
+
+Elle deneme (bildirim göstermez, durum yazmaz):
+
+```powershell
+eve-wingman notify --dry-run
+```
+
+Görev Zamanlayıcı'ya kaydetme (her 30 dakikada bir, yalnızca oturum açıkken; konsol penceresi açılmaz):
+
+```powershell
+eve-wingman notify-task install
+```
+
+Seçenekler: `--every <dakika>` (varsayılan 30), `--hours <saat>` (varsayılan 2). Durum: `eve-wingman notify-task status`, kaldırma: `eve-wingman notify-task remove`.
+
+Config klasörüne yazılan dosyalar (hiçbiri gizli değil): `notify-state.json` (bildirilen programlar), `notify.log` (görev çalışmalarının özeti), `notify-launcher.vbs` (görevin çalıştırdığı gizli pencere başlatıcı). Bildirim başarısız olursa durum kaydedilmez, sonraki çalışmada tekrar denenir. Claude masaüstü uygulaması paketli (MSIX) bir uygulama: içinden çalışan süreçlerin `%APPDATA%` yazmaları `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming` altına yönlendirilir, Görev Zamanlayıcı ise bu klasörü görmez. `notify-task install` config'in fiziksel konumunu bulur, başlatıcıyı oraya yazar ve görevde `EVE_WINGMAN_CONFIG_DIR`'i ona ayarlar; kurulum çıktısı kullanılan klasörü gösterir.
+
+Proje klasörü taşınırsa veya yeniden adlandırılırsa `notify-task install` tekrar çalıştırılmalı (başlatıcı `dist/cli.js`'in tam yolunu içerir).
+
 ## Güvenlik
 
 - Refresh token'lar **yalnızca işletim sisteminin anahtar zincirinde** tutulur (Windows Credential Manager / macOS Keychain / Linux Secret Service), servis adı `eve-wingman`, hesap `character:<id>`. Repoya veya düz dosyaya yazılmaz.
@@ -173,6 +197,7 @@ npm test
 | `EVE_CALLBACK_PORT` | Callback portu (varsayılan 8642) |
 | `EVE_WINGMAN_CONFIG_DIR` | Config klasörü |
 | `EVE_WINGMAN_USER_AGENT_CONTACT` | User-Agent'a eklenecek iletişim bilgisi |
+| `EVE_WINGMAN_TIMEZONE` | `_local` alanlarının saat dilimi, IANA adıyla (varsayılan `Europe/Istanbul`; ör. `UTC`, `Europe/Berlin`). Geçersizse varsayılan kullanılır ve stderr'e uyarı yazılır |
 
 ## Başka bir bilgisayara kurulum
 
