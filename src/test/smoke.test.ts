@@ -45,6 +45,12 @@ const withScope = (scope: string) => {
   const c = characters.find((x) => x.scopes.includes(scope));
   return { name: c?.name ?? "", skip: noChars || (c ? false : `no logged-in character has ${scope} (run \`eve-wingman login\` again)`) };
 };
+/** A `_local` twin must be null exactly when the UTC field is, and denote the same instant. */
+const sameInstant = (utc: string | null | undefined, local: string | null | undefined, what: string) => {
+  if (!utc) return assert.equal(local, null, what);
+  assert.match(local!, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/, what);
+  assert.equal(Date.parse(local!), Date.parse(utc), what);
+};
 const okResult = <T extends { character: string }>(rows: T[]) => {
   for (const r of rows) assert.ok(!("error" in r), `${r.character}: ${(r as { error?: string }).error}`);
   return rows as Exclude<T, { error: string }>[];
@@ -110,7 +116,11 @@ test("pi_colonies lists colonies for every logged-in character", { skip: noChars
     assert.ok(!("error" in c), `${c.character}: ${"error" in c ? c.error : ""}`);
     for (const col of c.colonies!) {
       assert.ok(col.system && col.planet && col.planet_type);
-      for (const e of col.extractors) assert.ok(e.product === null || typeof e.product === "string");
+      for (const e of col.extractors) {
+        assert.ok(e.product === null || typeof e.product === "string");
+        sameInstant(e.expiry_time, e.expiry_time_local, "extractor expiry");
+      }
+      sameInstant(col.last_update, col.last_update_local, "colony last_update");
     }
     console.log(`  ${c.character}: ${c.colonies!.length} colonies`);
   }
@@ -122,6 +132,8 @@ test("pi_expiring returns a sorted list for every logged-in character", { skip: 
   const times = r.extractors.map((e) => Date.parse(e.expiry_time));
   assert.deepEqual(times, [...times].sort((a, b) => a - b));
   assert.ok(r.extractors.every((e) => e.hours_left <= 24 * 7 && (!e.expired || e.hours_left <= 0)));
+  assert.ok(r.timezone);
+  for (const e of r.extractors) sameInstant(e.expiry_time, e.expiry_time_local, "pi_expiring expiry");
   console.log(`  ${r.count} extractors within 7 days, ${r.idle_colonies.length} idle colonies`);
 });
 
@@ -140,7 +152,11 @@ test("skill_queue returns queue state", { skip: sq.skip }, async () => {
   const [c] = okResult((await skillQueue(ctx, sq.name)).characters) as any[];
   assert.equal(typeof c.paused, "boolean");
   assert.equal(c.empty, c.queue_length === 0);
-  if (c.current) assert.ok(!c.current.skill.startsWith("#"));
+  if (c.current) {
+    assert.ok(!c.current.skill.startsWith("#"));
+    sameInstant(c.current.finish_date, c.current.finish_date_local, "skill finish");
+  }
+  sameInstant(c.queue_finish_date, c.queue_finish_date_local, "queue finish");
   console.log(`  ${sq.name}: ${c.queue_length} queued, paused=${c.paused}`);
 });
 
@@ -158,6 +174,8 @@ test("market_orders lists open orders with names", { skip: mo.skip }, async () =
   for (const o of c.orders) {
     assert.ok(!o.item.startsWith("#") && o.location && (o.side === "buy" || o.side === "sell"));
     if (o.location.startsWith("Jita IV - Moon 4")) assert.ok("outbid" in o);
+    sameInstant(o.expires, o.expires_local, "order expires");
+    sameInstant(o.issued, o.issued_local, "order issued");
   }
   console.log(`  ${mo.name}: ${c.count} open orders`);
 });
@@ -176,7 +194,10 @@ test("assets summary and search stay within the row limit", { skip: as.skip }, a
 const ij = withScope(SCOPE.industry);
 test("industry_jobs lists active jobs", { skip: ij.skip }, async () => {
   const [c] = okResult((await industryJobs(ctx, ij.name)).characters) as any[];
-  for (const j of c.jobs) assert.ok(j.activity && j.product && typeof j.ready === "boolean");
+  for (const j of c.jobs) {
+    assert.ok(j.activity && j.product && typeof j.ready === "boolean");
+    sameInstant(j.end_date, j.end_date_local, "job end");
+  }
   console.log(`  ${ij.name}: ${c.count} jobs, ${c.ready_count} ready`);
 });
 
@@ -185,6 +206,7 @@ test("MCP server over stdio exposes all tools and answers jita_prices", async ()
   const client = new Client({ name: "smoke-test", version: "0.0.0" });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli], stderr: "ignore" }));
   try {
+    assert.match(client.getInstructions() ?? "", /_local/, "server instructions mention local times");
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL_TOOLS].sort());
     const res = await client.callTool({ name: "jita_prices", arguments: { names: ["Pyerite"] } });

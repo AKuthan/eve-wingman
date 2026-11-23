@@ -7,7 +7,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { SCOPES } from "../config.js";
+import { toLocal } from "../time.js";
 import { type FakeReply, type FakeRequest, character, fakeContext, isoIn, namesReply } from "./fake.js";
+
+// Local-time fields below are checked against the default zone.
+delete process.env.EVE_WINGMAN_TIMEZONE;
 
 const ALL = [...SCOPES];
 const DANA = character(2001, "Dana Delta", ALL);
@@ -202,7 +206,16 @@ test("skill_queue: current skill, queue end, finished entries dropped, paused an
   const [dana, eli, hugo] = r.characters as any[];
   assert.equal(dana.paused, false);
   assert.equal(dana.empty, false);
-  assert.deepEqual(dana.current, { skill: "Gunnery", target_level: 4, finish_date: T.s1, hours_left: dana.current.hours_left });
+  assert.equal(r.timezone, "Europe/Istanbul");
+  assert.deepEqual(dana.current, {
+    skill: "Gunnery",
+    target_level: 4,
+    finish_date: T.s1,
+    finish_date_local: toLocal(T.s1, "Europe/Istanbul"),
+    hours_left: dana.current.hours_left,
+  });
+  assert.equal(dana.queue_finish_date_local, toLocal(T.s2, "Europe/Istanbul"));
+  assert.match(dana.queue[0].finish_date_local, /\+03:00$/);
   assert.ok(dana.current.hours_left > 1.9 && dana.current.hours_left <= 2);
   assert.equal(dana.queue_finish_date, T.s2);
   assert.equal(dana.queue_length, 2, "entry finished in the past is dropped");
@@ -213,6 +226,8 @@ test("skill_queue: current skill, queue end, finished entries dropped, paused an
   assert.equal(eli.paused, true);
   assert.equal(eli.queue_finish_date, null);
   assert.equal(eli.current.finish_date, null);
+  assert.equal(eli.current.finish_date_local, null, "paused: no local time either");
+  assert.equal(eli.queue_finish_date_local, null);
   assert.equal(hugo.empty, true);
   assert.equal(hugo.current, null);
   assert.match(errorOf(r.characters, GUS.name)!, /403/);
@@ -246,6 +261,10 @@ test("market_orders: names, expiry, Jita comparison, structure names and negativ
   assert.equal(bactSell.best_price, 100);
   assert.equal(bactSell.outbid, true);
   assert.equal(bactSell.expires, "2027-02-18T12:00:00Z", "issued + 90 days");
+  assert.equal(bactSell.expires_local, "2027-02-18T15:00:00+03:00");
+  assert.equal(bactSell.issued, "2026-11-20T12:00:00Z", "UTC field kept");
+  assert.equal(bactSell.issued_local, "2026-11-20T15:00:00+03:00");
+  assert.equal(r.timezone, "Europe/Istanbul");
   assert.equal(bactSell.volume_remain, 10);
   assert.equal(bactSell.volume_total, 20);
 
@@ -344,6 +363,8 @@ test("industry_jobs: activity names, ready flag, sorting, delivered dropped, sco
   assert.match(errorOf(r.characters, ELI.name)!, /esi-industry.read_character_jobs.v1/);
   assert.equal(dana.count, 4, "delivered job dropped");
   assert.equal(dana.ready_count, 2);
+  assert.equal(r.timezone, "Europe/Istanbul");
+  for (const j of dana.jobs) assert.equal(j.end_date_local, toLocal(j.end_date, "Europe/Istanbul"));
   assert.deepEqual(
     dana.jobs.map((j: any) => [j.activity, j.product, j.status, j.ready, j.end_date]),
     [

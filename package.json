@@ -18,7 +18,7 @@
     "start": "node dist/cli.js",
     "login": "node dist/cli.js login",
     "test": "npm run build && node --test dist/test/",
-    "test:verbose": "npm run build && node dist/test/pi.test.js && node dist/test/market.test.js && node dist/test/character.test.js && node dist/test/smoke.test.js"
+    "test:verbose": "npm run build && node dist/test/time.test.js && node dist/test/pi.test.js && node dist/test/market.test.js && node dist/test/character.test.js && node dist/test/notify.test.js && node dist/test/smoke.test.js"
   },
   "license": "MIT",
   "dependencies": {
