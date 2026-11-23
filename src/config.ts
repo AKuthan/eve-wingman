@@ -1,4 +1,4 @@
-import { promises as fs } from "node:fs";
+import { promises as fs, readFileSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -37,15 +37,150 @@ export const SCOPES = [
 
 export type Scope = (typeof SCOPES)[number];
 
+export interface ConfigDirOptions {
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  homedir?: string;
+}
+
+export interface ConfigDirResolution {
+  /** The physical folder to read and write. */
+  dir: string;
+  /**
+   * env: EVE_WINGMAN_CONFIG_DIR; default: the platform's normal folder;
+   * package: an MSIX redirect copy under %LOCALAPPDATA%\Packages\*\LocalCache\Roaming.
+   */
+  source: "env" | "default" | "package";
+  /** The platform's normal folder (%APPDATA%\eve-wingman on Windows). */
+  defaultDir: string;
+  /** Every MSIX package copy that holds a config.json (Windows only). */
+  packageDirs: string[];
+  /** Folders holding a config.json that is NOT the one in use. */
+  others: string[];
+  /**
+   * Subset of `others` whose config.json is byte-identical to the one in use.
+   * Inside Claude Desktop, %APPDATA%\eve-wingman shows up here: it is the
+   * virtualized view of the package copy, not a second file.
+   */
+  identical: string[];
+  /** Set when copies conflict and a choice had to be made; also printed via console.error by configDir(). */
+  warning?: string;
+}
+
+function defaultConfigDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, home: string): string {
+  if (platform === "win32") return path.join(env.APPDATA ?? path.join(home, "AppData", "Roaming"), APP_NAME);
+  if (platform === "darwin") return path.join(home, "Library", "Application Support", APP_NAME);
+  return path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"), APP_NAME);
+}
+
+const readOrUndefined = (file: string): Buffer | undefined => {
+  try {
+    return readFileSync(file);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Picks the same physical config folder no matter which process asks.
+ *
+ * MSIX-packaged apps (Claude Desktop is one) see a virtualized %APPDATA%: their
+ * writes land in %LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming, and
+ * their reads of %APPDATA% show that copy when it exists. A terminal sees only
+ * the real %APPDATA%. So on Windows (unless EVE_WINGMAN_CONFIG_DIR is set):
+ * - the config.json seen under %APPDATA% matches a package copy byte for byte
+ *   (inside the package it IS that copy) -> use the package copy;
+ * - nothing under %APPDATA% and exactly one package copy -> use it;
+ * - %APPDATA% copy differs from the package copy -> warn; use the single
+ *   package copy (it is what the server inside Claude reads), else %APPDATA%;
+ * - otherwise -> %APPDATA%.
+ */
+export function resolveConfigDir(opts: ConfigDirOptions = {}): ConfigDirResolution {
+  const env = opts.env ?? process.env;
+  const platform = opts.platform ?? process.platform;
+  const defaultDir = defaultConfigDir(env, platform, opts.homedir ?? os.homedir());
+  if (env.EVE_WINGMAN_CONFIG_DIR) {
+    return { dir: env.EVE_WINGMAN_CONFIG_DIR, source: "env", defaultDir, packageDirs: [], others: [], identical: [] };
+  }
+  const plain = (): ConfigDirResolution => ({ dir: defaultDir, source: "default", defaultDir, packageDirs: [], others: [], identical: [] });
+  if (platform !== "win32" || !env.APPDATA || !env.LOCALAPPDATA) return plain();
+  const rel = path.relative(env.APPDATA, defaultDir);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) return plain();
+
+  const packages = path.join(env.LOCALAPPDATA, "Packages");
+  let entries: string[] = [];
+  try {
+    entries = readdirSync(packages).sort();
+  } catch {
+    /* no Packages folder */
+  }
+  const copies: { dir: string; bytes: Buffer }[] = [];
+  for (const pkg of entries) {
+    const dir = path.join(packages, pkg, "LocalCache", "Roaming", rel);
+    const bytes = readOrUndefined(path.join(dir, "config.json"));
+    if (bytes) copies.push({ dir, bytes });
+  }
+  const packageDirs = copies.map((c) => c.dir);
+  const seen = readOrUndefined(path.join(defaultDir, "config.json"));
+  const all = [...(seen ? [{ dir: defaultDir, bytes: seen }] : []), ...copies];
+  const result = (dir: string, source: ConfigDirResolution["source"], warning?: string): ConfigDirResolution => {
+    const inUse = all.find((c) => c.dir === dir)?.bytes;
+    const others = all.filter((c) => c.dir !== dir);
+    return {
+      dir,
+      source,
+      defaultDir,
+      packageDirs,
+      others: others.map((c) => c.dir),
+      identical: others.filter((c) => inUse && c.bytes.equals(inUse)).map((c) => c.dir),
+      ...(warning ? { warning } : {}),
+    };
+  };
+
+  if (seen) {
+    const match = copies.find((c) => c.bytes.equals(seen));
+    // Identical bytes: inside the package this is the copy we see; outside, both are the same anyway.
+    if (match) return result(match.dir, "package");
+    if (!copies.length) return result(defaultDir, "default");
+    const chosen = copies.length === 1 ? copies[0].dir : defaultDir;
+    return result(
+      chosen,
+      chosen === defaultDir ? "default" : "package",
+      `[${APP_NAME}] Config conflict: ${path.join(defaultDir, "config.json")} differs from ${packageDirs
+        .map((d) => path.join(d, "config.json"))
+        .join(", ")}. ` +
+        `Claude Desktop (MSIX) only sees its package copy, a terminal only sees %APPDATA%. Using ${chosen}. ` +
+        `Merge the copies into one folder and delete the other, or set EVE_WINGMAN_CONFIG_DIR. Run \`eve-wingman doctor\` for details.`,
+    );
+  }
+  if (copies.length === 1) return result(copies[0].dir, "package");
+  if (copies.length > 1) {
+    return result(
+      defaultDir,
+      "default",
+      `[${APP_NAME}] Several MSIX package copies of the config exist (${packageDirs.join(", ")}) and none in ${defaultDir}; ` +
+        `not picking one. Using ${defaultDir}. Set EVE_WINGMAN_CONFIG_DIR to the right folder. Run \`eve-wingman doctor\` for details.`,
+    );
+  }
+  return result(defaultDir, "default");
+}
+
+let cached: { key: string; res: ConfigDirResolution } | undefined;
+
+/** resolveConfigDir() for this process, cached; prints any conflict warning once to stderr. */
+export function configResolution(): ConfigDirResolution {
+  const e = process.env;
+  const key = [e.EVE_WINGMAN_CONFIG_DIR, e.APPDATA, e.LOCALAPPDATA, e.XDG_CONFIG_HOME].join("\0");
+  if (cached?.key !== key) {
+    const res = resolveConfigDir();
+    if (res.warning) console.error(res.warning);
+    cached = { key, res };
+  }
+  return cached.res;
+}
+
 export function configDir(): string {
-  if (process.env.EVE_WINGMAN_CONFIG_DIR) return process.env.EVE_WINGMAN_CONFIG_DIR;
-  if (process.platform === "win32") {
-    return path.join(process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"), APP_NAME);
-  }
-  if (process.platform === "darwin") {
-    return path.join(os.homedir(), "Library", "Application Support", APP_NAME);
-  }
-  return path.join(process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"), APP_NAME);
+  return configResolution().dir;
 }
 
 const configFile = () => path.join(configDir(), "config.json");
