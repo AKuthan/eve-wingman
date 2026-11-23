@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>EVE Wingman</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1 id="title">EVE Wingman</h1>
+      <span id="sample-badge" class="badge badge-sample" hidden></span>
+    </div>
+    <div class="status">
+      <span id="last-updated" class="muted" aria-live="polite"></span>
+      <button id="refresh" type="button" class="btn"></button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <main class="layout">
+    <section id="pi" class="panel panel-wide" aria-labelledby="pi-title">
+      <h2 id="pi-title"></h2>
+      <div class="panel-body"></div>
+    </section>
+    <section id="skills" class="panel" aria-labelledby="skills-title">
+      <h2 id="skills-title"></h2>
+      <div class="panel-body"></div>
+    </section>
+    <section id="industry" class="panel" aria-labelledby="industry-title">
+      <h2 id="industry-title"></h2>
+      <div class="panel-body"></div>
+    </section>
+    <section id="wallet" class="panel" aria-labelledby="wallet-title">
+      <h2 id="wallet-title"></h2>
+      <div class="panel-body"></div>
+    </section>
+  </main>
+
+  <footer class="footer muted" id="footer"></footer>
+</body>
+</html>
