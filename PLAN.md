@@ -1,123 +1,123 @@
-# eve-mcp v2 geliştirme planı
+# eve-mcp v2 development plan
 
-Sıra: Faz 1 → Faz 2 → Faz 3. Her fazın sonunda `npm run test:verbose` yeşil olmalı.
+Order: Phase 1 → Phase 2 → Phase 3. `npm run test:verbose` must be green at the end of each phase.
 
-## Genel kurallar
+## General rules
 
-- Endpoint yolu, parametre ve yanıt alanlarını hafızadan yazma. Önce
-  `https://esi.evetech.net/meta/openapi.json` şemasını indir ve ilgili yolu oradan oku.
-  Aşağıdaki endpoint notları şemadan 2026-11-22'de alındı; yine de doğrula.
-- Tüm ESI çağrıları mevcut `EsiClient` (`src/esi.ts`) üzerinden gider; cache, limit ve
-  sayfalama mantığı orada. Doğrudan `fetch` kullanma.
-- id → isim çevirileri `NameResolver` (`src/names.ts`) üzerinden; yeni statik aramalar
-  (ör. structure adı) oraya cache'li metod olarak eklenir.
-- Node 18.12 uyumu korunur: `typescript@5.9` ve `jose@5` sürümlerini yükseltme.
-- MCP modunda stdout protokole ayrılmıştır; log için yalnızca `console.error`.
-- `eve-mcp login` komutunu ÇALIŞTIRMA (tarayıcı açar). Auth gerektiren kod, sahte
-  `fetchImpl` ile fixture testleriyle doğrulanır.
-- Refresh token'lar yalnızca keychain'de kalır; dosyaya token yazan kod ekleme.
-- Git commit atma.
-- Araç çıktıları mevcut stildedir: `snake_case` alanlı JSON, hata durumunda `isError`.
-- `node_modules` taşınmadı: önce `npm install`.
+- Don't write endpoint paths, parameters or response fields from memory. First download the
+  `https://esi.evetech.net/meta/openapi.json` schema and read the relevant path from it.
+  The endpoint notes below were taken from the schema on 2026-11-22; verify them anyway.
+- All ESI calls go through the existing `EsiClient` (`src/esi.ts`); caching, rate limiting and
+  pagination logic live there. Don't use `fetch` directly.
+- id → name lookups go through `NameResolver` (`src/names.ts`); new static lookups
+  (e.g. structure names) are added there as cached methods.
+- Keep Node 18.12 compatibility: don't upgrade `typescript@5.9` or `jose@5`.
+- In MCP mode stdout is reserved for the protocol; log only via `console.error`.
+- Do NOT run `eve-mcp login` (it opens a browser). Code that needs auth is verified with
+  fixture tests using a fake `fetchImpl`.
+- Refresh tokens stay in the keychain only; don't add code that writes a token to a file.
+- Don't make git commits.
+- Tool outputs follow the existing style: JSON with `snake_case` fields, `isError` on errors.
+- `node_modules` was not carried over: run `npm install` first.
 
-## Faz 1 — PI zenginleştirme (yeni scope yok)
+## Phase 1 — PI enrichment (no new scopes)
 
-Kaynak: `GET /characters/{character_id}/planets/{planet_id}` yanıtındaki `pins[].contents`
-(`type_id`, `amount`) zaten geliyor ama kullanılmıyor.
+Source: `pins[].contents` (`type_id`, `amount`) in the `GET /characters/{character_id}/planets/{planet_id}`
+response is already returned but not used.
 
-1. `pi_colonies` çıktısına koloni başına `storage` ekle: extractor ve fabrika OLMAYAN
-   pin'lerin (launchpad, storage, command center) `contents` alanları type'a göre
-   toplanır → `[{ item, amount }]`, miktara göre azalan.
-2. `pi_colonies` için isteğe bağlı `with_value: boolean` parametresi. Verilirse her storage
-   satırına `jita_sell` ve `jita_buy` birim fiyatı ile `sell_value` / `buy_value` eklenir;
-   koloni ve karakter başına toplamlar da döner.
-   - `tools.ts` içindeki fiyat mantığını type_id ile çalışan bir iç fonksiyona ayır
-     (`jitaPrices` isim → id çevirip onu çağırsın); PI tarafı isim turu atmadan aynı
-     fonksiyonu kullansın. Aynı type için tek istek (cache zaten birleştirir).
-3. Yeni araç `pi_expiring(within_hours?: number = 24, character?: string)`:
-   tüm karakterlerin extractor'larından süresi dolmuş veya `within_hours` içinde dolacak
-   olanları tek düz listede, bitiş zamanına göre artan sırada döner:
+1. Add a per-colony `storage` to the `pi_colonies` output: the `contents` of pins that are NOT
+   extractors or factories (launchpad, storage, command center) are summed by type
+   → `[{ item, amount }]`, sorted by amount descending.
+2. Optional `with_value: boolean` parameter for `pi_colonies`. If given, each storage row gets
+   `jita_sell` and `jita_buy` unit prices plus `sell_value` / `buy_value`; per-colony and
+   per-character totals are returned too.
+   - Split the price logic in `tools.ts` into an internal function that works with type_id
+     (`jitaPrices` converts names → ids and calls it); the PI side uses the same function
+     without a name round trip. One request per type (the cache already merges them).
+3. New tool `pi_expiring(within_hours?: number = 24, character?: string)`:
+   returns, from all characters' extractors, those that have expired or will expire within
+   `within_hours`, as one flat list sorted by expiry ascending:
    `{ character, system, planet, product, expiry_time, hours_left, expired }`.
-   Ayrıca extractor'ı hiç kurulu olmayan / `expiry_time`'ı olmayan koloniler
-   `idle_colonies` altında listelenir. Bir karakter hata verirse diğerleri yine döner.
-   - Koloni çekme + ayrıştırma kodunu `pi_colonies` ile ortak bir fonksiyona çıkar.
+   Colonies with no extractor installed / no `expiry_time` are also listed under
+   `idle_colonies`. If one character fails, the others are still returned.
+   - Extract the colony fetch + parse code into a function shared with `pi_colonies`.
 
-Testler:
-- Sahte `fetchImpl` ile fixture testi (`src/test/pi.test.ts`): 2 karakter, birkaç koloni;
-  storage toplama, `with_value` toplamları, `pi_expiring` sıralaması ve `within_hours`
-  filtresi, bir karakterin 403 vermesi durumu.
-- Canlı smoke testlere `pi_expiring` eklenir (karakter yoksa atlanır).
+Tests:
+- Fixture test with a fake `fetchImpl` (`src/test/pi.test.ts`): 2 characters, a few colonies;
+  storage aggregation, `with_value` totals, `pi_expiring` ordering and the `within_hours`
+  filter, the case where one character gets 403.
+- Add `pi_expiring` to the live smoke tests (skipped if there are no characters).
 
-## Faz 2 — Market geçmişi (giriş gerektirmez)
+## Phase 2 — Market history (no login needed)
 
-Endpoint: `GET /markets/{region_id}/history?type_id=` (type_id zorunlu, scope yok).
-Yanıt satırı: `date, average, highest, lowest, order_count, volume`.
+Endpoint: `GET /markets/{region_id}/history?type_id=` (type_id required, no scope).
+Response row: `date, average, highest, lowest, order_count, volume`.
 
-Yeni araç `market_history(names: string[], days?: number = 30, include_daily?: boolean)`:
-- Bölge The Forge (10000002). Veri bölge geneli, Jita istasyonuna özel DEĞİL; çıktıda
-  bunu belirten bir alan olsun.
-- Öğe başına özet: son günün ortalaması, `days` günlük ortalama fiyat, en düşük / en
-  yüksek, günlük ortalama hacim, günlük ortalama emir sayısı, dönem başı → sonu yüzde
-  değişim, veri olan gün sayısı.
-- `include_daily` true ise günlük satırlar da döner; varsayılan kapalı (çıktı kısa kalsın).
-- `days` 1–365 arası sınırlanır. Geçmişi olmayan öğe (boş dizi veya 404) hata değil,
-  `note` ile döner. Çözülemeyen isimler `unresolved` altında.
+New tool `market_history(names: string[], days?: number = 30, include_daily?: boolean)`:
+- Region The Forge (10000002). The data is region-wide, NOT specific to the Jita station; the
+  output should have a field saying so.
+- Per-item summary: last day's average, `days`-day average price, low / high, average daily
+  volume, average daily order count, percent change from start to end of the period, number
+  of days with data.
+- If `include_daily` is true, daily rows are returned too; off by default (keep output short).
+- `days` is clamped to 1–365. An item with no history (empty array or 404) is not an error;
+  it comes back with a `note`. Unresolved names go under `unresolved`.
 
-Testler: canlı smoke — Tritanium için 30 gün, hacim > 0, fiyat > 0; bilinmeyen isim
-`unresolved`'da; ikinci çağrı ağa çıkmıyor.
+Tests: live smoke — 30 days for Tritanium, volume > 0, price > 0; an unknown name lands in
+`unresolved`; the second call doesn't hit the network.
 
-## Faz 3 — Yeni scope'lar (tek seferde)
+## Phase 3 — New scopes (all at once)
 
-Henüz hiçbir karakter login olmadı; bu yüzden scope listesini şimdi genişletmek bedelsiz.
+No character has logged in yet, so widening the scope list now costs nothing.
 
-`SCOPES` (`src/config.ts`) şunlarla genişler (hepsi salt okuma):
+`SCOPES` (`src/config.ts`) is extended with these (all read-only):
 
 | Scope | Endpoint |
 |---|---|
 | `esi-skills.read_skillqueue.v1` | `GET /characters/{id}/skillqueue` |
-| `esi-wallet.read_character_wallet.v1` | `GET /characters/{id}/wallet` (yanıt düz sayı) |
+| `esi-wallet.read_character_wallet.v1` | `GET /characters/{id}/wallet` (response is a plain number) |
 | `esi-markets.read_character_orders.v1` | `GET /characters/{id}/orders` |
-| `esi-assets.read_assets.v1` | `GET /characters/{id}/assets` (sayfalı, `X-Pages`) |
+| `esi-assets.read_assets.v1` | `GET /characters/{id}/assets` (paginated, `X-Pages`) |
 | `esi-industry.read_character_jobs.v1` | `GET /characters/{id}/industry/jobs` |
-| `esi-universe.read_structures.v1` | `GET /universe/structures/{structure_id}` (oyuncu yapılarının adı) |
+| `esi-universe.read_structures.v1` | `GET /universe/structures/{structure_id}` (player structure names) |
 
-Ortak altyapı:
-- `requireScope(character, scope)`: `CharacterRecord.scopes` içinde yoksa ağa çıkmadan
-  "X karakterinde Y scope'u yok, `eve-mcp login` ile yeniden giriş yap" hatası.
-- Çok karakterli araçlarda karakter başına hata izole edilir (`pi_colonies`'taki gibi).
-- Konum adı çözümü (`NameResolver`): istasyon ve sistem → `POST /universe/names`;
-  oyuncu yapısı → `/universe/structures/{id}` (token gerekir; 403 = erişim yok →
-  `"Structure #<id>"` döner ve negatif sonuç da cache'lenir ki hata limiti yanmasın).
+Shared infrastructure:
+- `requireScope(character, scope)`: if missing from `CharacterRecord.scopes`, fail without
+  touching the network with "character X lacks scope Y, log in again with `eve-mcp login`".
+- In multi-character tools errors are isolated per character (as in `pi_colonies`).
+- Location name resolution (`NameResolver`): stations and systems → `POST /universe/names`;
+  player structures → `/universe/structures/{id}` (needs a token; 403 = no access →
+  returns `"Structure #<id>"` and the negative result is cached too, so the error limit isn't burned).
 
-Araçlar:
-1. `skill_queue(character?)` — karakter başına: şu an eğitilen skill + hedef seviye +
-   bitiş, kuyruğun toplam bitiş zamanı, kuyruktaki skill sayısı, `paused` / `empty`
-   bayrağı. `finish_date`'i geçmiş girdiler elenir; `finish_date` yoksa kuyruk duraklamış.
-2. `wallet(character?)` — karakter başına bakiye + toplam.
-3. `market_orders(character?)` — açık emirler: öğe adı, alış/satış, fiyat, kalan/toplam
-   miktar, konum adı, bitiş tarihi (`issued` + `duration` gün). Jita 4-4'teki emirler
-   için mevcut emir defteriyle karşılaştır: `best_price` ve `outbid: boolean`.
-   Başka konumlardaki emirlerde karşılaştırma yapılmaz.
-4. `assets(character?, search?: string)` — varlıklar binlerce satır olabilir:
-   - `search` verilirse: type adı eşleşen kalemler, konuma göre gruplu, miktarlarıyla.
-   - verilmezse: konum başına özet (farklı type sayısı, toplam adet).
-   - Konteyner/gemi içindeki kalemler (`location_type: item`) üst `item_id` zinciri
-     izlenerek kök konuma bağlanır.
-   - Çıktı en fazla 200 satır; kesildiyse `truncated: true` ve toplam sayı.
-5. `industry_jobs(character?)` — aktif işler: aktivite adı (`activity_id` eşlemesini
-   şemadan/dokümandan doğrula), ürün adı, run sayısı, bitiş, kalan saat, durum.
-   `status: ready` olanlar ayrıca işaretlenir.
+Tools:
+1. `skill_queue(character?)` — per character: skill currently training + target level +
+   finish, total queue finish time, number of queued skills, `paused` / `empty` flags.
+   Entries whose `finish_date` has passed are dropped; no `finish_date` means the queue is paused.
+2. `wallet(character?)` — balance per character + total.
+3. `market_orders(character?)` — open orders: item name, buy/sell, price, remaining/total
+   volume, location name, expiry (`issued` + `duration` days). For orders at Jita 4-4,
+   compare with the current order book: `best_price` and `outbid: boolean`.
+   Orders at other locations are not compared.
+4. `assets(character?, search?: string)` — assets can be thousands of rows:
+   - with `search`: items whose type name matches, grouped by location, with quantities.
+   - without it: a per-location summary (number of distinct types, total quantity).
+   - Items inside containers/ships (`location_type: item`) are attributed to the root
+     location by following the parent `item_id` chain.
+   - At most 200 rows of output; if cut, `truncated: true` and the total count.
+5. `industry_jobs(character?)` — active jobs: activity name (verify the `activity_id` mapping
+   from the schema/docs), product name, runs, end date, hours left, status.
+   Jobs with `status: ready` are flagged separately.
 
-Testler: her araç için sahte `fetchImpl` ile fixture testi (ayrıştırma, scope eksikliği
-hatası, karakter izolasyonu, assets üst zincir çözümü ve kesme) + canlı smoke testi
-(karakter yoksa ya da scope eksikse atlanır).
+Tests: a fixture test with a fake `fetchImpl` for each tool (parsing, missing-scope error,
+character isolation, assets parent-chain resolution and truncation) + a live smoke test
+(skipped if there are no characters or the scope is missing).
 
-## Bitirirken
+## When finishing
 
-- `README.md`: araç tablosu, uygulama kaydındaki scope listesi, "scope listesi değişti,
-  her karakter yeniden login olmalı" notu.
-- `src/cli.ts` yardım metnindeki scope listesi `SCOPES`'tan geldiği için kendiliğinden
-  güncellenir; kontrol et.
-- `package.json` test betikleri tüm test dosyalarını çalıştırmalı.
-- Son rapor: fazlara göre ne eklendi, test sonuçları (geçen / atlanan / kalan), canlı
-  doğrulanamayan kısımlar, plandan sapılan yerler ve nedeni.
+- `README.md`: tool table, scope list for the application registration, and a note that the
+  scope list changed and every character must log in again.
+- The scope list in the `src/cli.ts` help text comes from `SCOPES`, so it updates by itself;
+  check it.
+- The `package.json` test scripts must run all test files.
+- Final report: what was added per phase, test results (passed / skipped / remaining), parts
+  that couldn't be verified live, deviations from the plan and why.
