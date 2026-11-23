@@ -40,11 +40,6 @@ const ALL_TOOLS = [
 ];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
-/** First logged-in character holding `scope`, and a skip reason when there is none. */
-const withScope = (scope: string) => {
-  const c = characters.find((x) => x.scopes.includes(scope));
-  return { name: c?.name ?? "", skip: noChars || (c ? false : `no logged-in character has ${scope} (run \`eve-wingman login\` again)`) };
-};
 /** A `_local` twin must be null exactly when the UTC field is, and denote the same instant. */
 const sameInstant = (utc: string | null | undefined, local: string | null | undefined, what: string) => {
   if (!utc) return assert.equal(local, null, what);
@@ -137,69 +132,110 @@ test("pi_expiring returns a sorted list for every logged-in character", { skip: 
   console.log(`  ${r.count} extractors within 7 days, ${r.idle_colonies.length} idle colonies`);
 });
 
-test("character_skills returns named skills and filters", { skip: noChars }, async () => {
-  const name = characters[0].name;
-  const all = await characterSkills(ctx, name);
-  assert.ok(all.total_sp > 0 && all.count > 0);
-  assert.ok(all.skills.every((s) => !s.name.startsWith("#") && s.level >= 0 && s.level <= 5));
-  const filtered = await characterSkills(ctx, name, "planet");
-  assert.ok(filtered.skills.every((s) => s.name.toLowerCase().includes("planet")));
-  console.log(`  ${name}: ${all.count} skills, ${filtered.count} matching "planet"`);
-});
+const SKILLS_SCOPE = "esi-skills.read_skills.v1" as const;
+type CharacterRecord = (typeof characters)[number];
+/**
+ * Runs `fn` as one subtest per logged-in character, sequentially (protects the
+ * ESI error limit). Characters without `scope` are skipped with the reason; a
+ * failing character does not stop the others.
+ */
+const forEachCharacter =
+  (scope: string, fn: (c: CharacterRecord) => Promise<void>) =>
+  async (t: import("node:test").TestContext) => {
+    for (const c of characters) {
+      await t.test(c.name, async (st) => {
+        if (!c.scopes.includes(scope)) return st.skip(`missing scope ${scope} (run \`eve-wingman login\` again)`);
+        await fn(c);
+      });
+    }
+  };
 
-const sq = withScope(SCOPE.skillqueue);
-test("skill_queue returns queue state", { skip: sq.skip }, async () => {
-  const [c] = okResult((await skillQueue(ctx, sq.name)).characters) as any[];
-  assert.equal(typeof c.paused, "boolean");
-  assert.equal(c.empty, c.queue_length === 0);
-  if (c.current) {
-    assert.ok(!c.current.skill.startsWith("#"));
-    sameInstant(c.current.finish_date, c.current.finish_date_local, "skill finish");
-  }
-  sameInstant(c.queue_finish_date, c.queue_finish_date_local, "queue finish");
-  console.log(`  ${sq.name}: ${c.queue_length} queued, paused=${c.paused}`);
-});
+test(
+  "character_skills returns named skills and filters",
+  { skip: noChars },
+  forEachCharacter(SKILLS_SCOPE, async ({ name }) => {
+    const all = await characterSkills(ctx, name);
+    assert.equal(all.character, name);
+    assert.ok(all.total_sp > 0 && all.count > 0);
+    assert.ok(all.skills.every((s) => !s.name.startsWith("#") && s.level >= 0 && s.level <= 5));
+    const filtered = await characterSkills(ctx, name, "planet");
+    assert.ok(filtered.skills.every((s) => s.name.toLowerCase().includes("planet")));
+    console.log(`  ${name}: ${all.count} skills, ${filtered.count} matching "planet"`);
+  }),
+);
 
-const wl = withScope(SCOPE.wallet);
-test("wallet returns a numeric balance", { skip: wl.skip }, async () => {
-  const r = await wallet(ctx, wl.name);
-  const [c] = okResult(r.characters) as any[];
-  assert.equal(typeof c.balance, "number");
-  assert.equal(r.total, Math.round(c.balance * 100) / 100);
-});
+test(
+  "skill_queue returns queue state",
+  { skip: noChars },
+  forEachCharacter(SCOPE.skillqueue, async ({ name }) => {
+    const [c] = okResult((await skillQueue(ctx, name)).characters) as any[];
+    assert.equal(c.character, name);
+    assert.equal(typeof c.paused, "boolean");
+    assert.equal(c.empty, c.queue_length === 0);
+    if (c.current) {
+      assert.ok(!c.current.skill.startsWith("#"));
+      sameInstant(c.current.finish_date, c.current.finish_date_local, "skill finish");
+    }
+    sameInstant(c.queue_finish_date, c.queue_finish_date_local, "queue finish");
+    console.log(`  ${name}: ${c.queue_length} queued, paused=${c.paused}`);
+  }),
+);
 
-const mo = withScope(SCOPE.orders);
-test("market_orders lists open orders with names", { skip: mo.skip }, async () => {
-  const [c] = okResult((await marketOrders(ctx, mo.name)).characters) as any[];
-  for (const o of c.orders) {
-    assert.ok(!o.item.startsWith("#") && o.location && (o.side === "buy" || o.side === "sell"));
-    if (o.location.startsWith("Jita IV - Moon 4")) assert.ok("outbid" in o);
-    sameInstant(o.expires, o.expires_local, "order expires");
-    sameInstant(o.issued, o.issued_local, "order issued");
-  }
-  console.log(`  ${mo.name}: ${c.count} open orders`);
-});
+test(
+  "wallet returns a numeric balance",
+  { skip: noChars },
+  forEachCharacter(SCOPE.wallet, async ({ name }) => {
+    const r = await wallet(ctx, name);
+    const [c] = okResult(r.characters) as any[];
+    assert.equal(c.character, name);
+    assert.equal(typeof c.balance, "number");
+    assert.equal(r.total, Math.round(c.balance * 100) / 100);
+  }),
+);
 
-const as = withScope(SCOPE.assets);
-test("assets summary and search stay within the row limit", { skip: as.skip }, async () => {
-  const summary = await assets(ctx, as.name);
-  okResult(summary.characters);
-  assert.ok(summary.rows_shown <= 200);
-  const found = await assets(ctx, as.name, "a");
-  okResult(found.characters);
-  assert.ok(found.rows_shown <= 200);
-  console.log(`  ${as.name}: ${summary.total_rows} locations, ${found.total_rows} rows matching "a"`);
-});
+test(
+  "market_orders lists open orders with names",
+  { skip: noChars },
+  forEachCharacter(SCOPE.orders, async ({ name }) => {
+    const [c] = okResult((await marketOrders(ctx, name)).characters) as any[];
+    assert.equal(c.character, name);
+    for (const o of c.orders) {
+      assert.ok(!o.item.startsWith("#") && o.location && (o.side === "buy" || o.side === "sell"));
+      if (o.location.startsWith("Jita IV - Moon 4")) assert.ok("outbid" in o);
+      sameInstant(o.expires, o.expires_local, "order expires");
+      sameInstant(o.issued, o.issued_local, "order issued");
+    }
+    console.log(`  ${name}: ${c.count} open orders`);
+  }),
+);
 
-const ij = withScope(SCOPE.industry);
-test("industry_jobs lists active jobs", { skip: ij.skip }, async () => {
-  const [c] = okResult((await industryJobs(ctx, ij.name)).characters) as any[];
-  for (const j of c.jobs) {
-    assert.ok(j.activity && j.product && typeof j.ready === "boolean");
-    sameInstant(j.end_date, j.end_date_local, "job end");
-  }
-  console.log(`  ${ij.name}: ${c.count} jobs, ${c.ready_count} ready`);
-});
+test(
+  "assets summary and search stay within the row limit",
+  { skip: noChars },
+  forEachCharacter(SCOPE.assets, async ({ name }) => {
+    const summary = await assets(ctx, name);
+    assert.deepEqual(okResult(summary.characters).map((c) => c.character), [name]);
+    assert.ok(summary.rows_shown <= 200);
+    const found = await assets(ctx, name, "a");
+    okResult(found.characters);
+    assert.ok(found.rows_shown <= 200);
+    console.log(`  ${name}: ${summary.total_rows} locations, ${found.total_rows} rows matching "a"`);
+  }),
+);
+
+test(
+  "industry_jobs lists active jobs",
+  { skip: noChars },
+  forEachCharacter(SCOPE.industry, async ({ name }) => {
+    const [c] = okResult((await industryJobs(ctx, name)).characters) as any[];
+    assert.equal(c.character, name);
+    for (const j of c.jobs) {
+      assert.ok(j.activity && j.product && typeof j.ready === "boolean");
+      sameInstant(j.end_date, j.end_date_local, "job end");
+    }
+    console.log(`  ${name}: ${c.count} jobs, ${c.ready_count} ready`);
+  }),
+);
 
 test("MCP server over stdio exposes all tools and answers jita_prices", async () => {
   const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "cli.js");
