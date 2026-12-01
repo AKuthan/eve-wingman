@@ -5,6 +5,7 @@ import { APP_NAME, APP_VERSION } from "./config.js";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
+import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
 import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
 import { DEFAULT_FORECAST_HOURS, MAX_FORECAST_HOURS, piColonies, piExpiring, piForecast, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
@@ -39,6 +40,27 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ names }) => {
       try {
         return result(await jitaPrices(ctx, names));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "appraise",
+    {
+      title: "Appraise an item list",
+      description:
+        'Prices a pasted item list (inventory copy, "Name x10", "10 Name", EFT fit ...) at one or more trade hubs: value when listed at the lowest sell price, value when sold at once into the buy orders (walking the order book), packaged volume, ISK per m3, and totals after market fees. Ore, ice and gas also get the value of their compressed / uncompressed form.',
+      inputSchema: {
+        text: z.string().min(1).max(50_000).describe(`The list, one item per line, at most ${MAX_APPRAISE_LINES} lines; pass the user's paste unchanged, including tabs`),
+        hubs: z.array(z.enum(HUB_NAMES)).min(1).max(HUB_NAMES.length).optional().describe("Trade hubs to compare (default jita); the first one is used for the compression comparison"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ text, hubs }) => {
+      try {
+        return result(await appraise(ctx, text, hubs));
       } catch (err) {
         return failure(err);
       }

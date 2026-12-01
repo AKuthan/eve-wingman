@@ -37,7 +37,7 @@ export class NameResolver {
   private idToName = new Map<number, string>();
   private typeByName = new Map<string, { id: number; name: string } | null>();
   private planetCache = new Map<number, { name: string; systemId: number }>();
-  private typeInfoCache = new Map<number, { volume: number; capacity: number }>();
+  private typeInfoCache = new Map<number, { volume: number; packagedVolume: number; capacity: number }>();
   private schematicCache = new Map<number, { name: string; cycleTime: number }>();
   /** Player structure names (in memory only: they can be renamed). */
   private structureCache = new Map<number, string>();
@@ -217,12 +217,15 @@ export class NameResolver {
     return v;
   }
 
-  /** Unit volume and (for containers / PI structures) capacity of a type, in m3; 0 when ESI gives none. */
-  async typeInfo(typeId: number): Promise<{ volume: number; capacity: number }> {
+  /** Unit volume, packaged volume (smaller for ships) and (for containers / PI structures) capacity of a type, in m3; 0 when ESI gives none. */
+  async typeInfo(typeId: number): Promise<{ volume: number; packagedVolume: number; capacity: number }> {
     const hit = this.typeInfoCache.get(typeId);
     if (hit) return hit;
-    const { data } = await this.esi.request<{ volume?: number; capacity?: number }>(`/universe/types/${typeId}`);
-    const v = { volume: data.volume ?? 0, capacity: data.capacity ?? 0 };
+    const { data } = await this.esi.request<{ volume?: number; packaged_volume?: number; capacity?: number }>(
+      `/universe/types/${typeId}`,
+    );
+    const volume = data.volume ?? 0;
+    const v = { volume, packagedVolume: data.packaged_volume ?? volume, capacity: data.capacity ?? 0 };
     this.typeInfoCache.set(typeId, v);
     return v;
   }

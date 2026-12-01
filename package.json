@@ -19,7 +19,7 @@
     "start": "node dist/cli.js",
     "login": "node dist/cli.js login",
     "test": "npm run build && node --test dist/test/",
-    "test:verbose": "npm run build && node dist/test/time.test.js && node dist/test/config.test.js && node dist/test/pi.test.js && node dist/test/piSim.test.js && node dist/test/market.test.js && node dist/test/character.test.js && node dist/test/activity.test.js && node dist/test/standings.test.js && node dist/test/lp.test.js && node dist/test/notify.test.js && node dist/test/dashboard.test.js && node dist/test/smoke.test.js"
+    "test:verbose": "npm run build && node dist/test/time.test.js && node dist/test/config.test.js && node dist/test/pi.test.js && node dist/test/piSim.test.js && node dist/test/market.test.js && node dist/test/character.test.js && node dist/test/activity.test.js && node dist/test/standings.test.js && node dist/test/lp.test.js && node dist/test/appraise.test.js && node dist/test/notify.test.js && node dist/test/dashboard.test.js && node dist/test/smoke.test.js"
   },
   "license": "AGPL-3.0-only",
   "dependencies": {

@@ -9,6 +9,7 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | Tool | What it does | Login needed |
 |---|---|---|
 | `jita_prices(names[])` | Lowest sell / highest buy at Jita IV - Moon 4 (60003760), from The Forge (10000002) orders. PLEX: best orders on the global PLEX market | No |
+| `appraise(text, hubs?)` | Prices a pasted item list (inventory copy, `Name x10`, `10 Name`, EFT fit; up to 500 lines) at Jita (default), Amarr, Dodixie, Rens and / or Hek: value listed at the lowest sell price, value sold at once into the buy orders at the hub station (walking the order book), packaged volume, ISK per m3, totals after sales tax and broker fee (logged-in character with the lowest fees). Ore, ice and gas also get their compressed / uncompressed form at the first hub. Names it does not know are in `unresolved` | Only for own fees |
 | `market_history(names[], days?, include_daily?)` | Summary of The Forge region's daily market history (last day average, period average, low / high, average daily volume and order count, percent change). Region-wide data, not just Jita 4-4; PLEX uses the global PLEX market. `days` 1–365, default 30; daily rows with `include_daily` | No |
 | `pi_colonies(character?, with_value?)` | Colonies: system, planet, type, extractor product + expiry, what the factories produce, launchpad / storage / command center contents (`storage`). With `with_value`, stored goods are valued at Jita sell / buy and colony and character totals are returned. All characters if none given | Yes |
 | `pi_expiring(within_hours?, character?)` | Extractors that have expired or will expire within `within_hours` (default 24) in one list, sorted by expiry; colonies with no running extractor under `idle_colonies` | Yes |
@@ -261,7 +262,7 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
-Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `activity`, `standings`, `lp`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, LP store value, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `activity`, `standings`, `lp`, `appraise`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
 Summary output (subtests hidden):
 

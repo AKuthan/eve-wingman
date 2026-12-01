@@ -42,6 +42,8 @@ export interface MarketOrder {
   price: number;
   is_buy_order: boolean;
   volume_remain: number;
+  /** Smallest amount the order trades at once. */
+  min_volume?: number;
 }
 
 export interface JitaQuote {
