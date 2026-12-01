@@ -7,6 +7,7 @@ import {
   type CharacterRecord,
   SCOPES,
   loadConfig,
+  missingScopes,
   resolveCallbackPort,
   resolveClientId,
   saveConfig,
@@ -93,7 +94,7 @@ async function verifyAccessToken(token: string, clientId: string): Promise<{ cha
   return { characterId: Number(m[1]), name: payload.name ?? m[1], scopes, exp: (payload.exp ?? 0) * 1000 };
 }
 
-function openBrowser(url: string): void {
+export function openBrowser(url: string): void {
   const [cmd, args] =
     process.platform === "win32"
       ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
@@ -105,10 +106,34 @@ function openBrowser(url: string): void {
   child.unref();
 }
 
-/** Interactive login for one character. Used by `eve-wingman login`. */
-export async function login(log: (msg: string) => void = console.log): Promise<CharacterRecord> {
+export type LoginErrorCode = "no_client_id" | "port_in_use" | "timeout" | "sso_refused";
+
+/** A login failure with a stable code, so callers can show their own text instead of the raw message. */
+export class LoginError extends Error {
+  constructor(
+    public readonly code: LoginErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "LoginError";
+  }
+}
+
+/**
+ * Interactive login for one character. Used by `eve-wingman login` and the dashboard.
+ * `log` receives the authorization URL (it contains `state`); `open` shows it to the user.
+ */
+export async function login(
+  log: (msg: string) => void = console.log,
+  open: (url: string) => void = openBrowser,
+): Promise<CharacterRecord> {
   const cfg = await loadConfig();
-  const clientId = resolveClientId(cfg);
+  let clientId: string;
+  try {
+    clientId = resolveClientId(cfg);
+  } catch (err) {
+    throw new LoginError("no_client_id", (err as Error).message);
+  }
   const port = resolveCallbackPort(cfg);
   const redirectUri = `http://localhost:${port}/callback`;
   const { authorization_endpoint } = await metadata();
@@ -133,7 +158,7 @@ export async function login(log: (msg: string) => void = console.log): Promise<C
     const close = () => servers.forEach((s) => s.close());
     const timer = setTimeout(() => {
       close();
-      reject(new Error("Timed out waiting for the SSO callback (5 minutes)."));
+      reject(new LoginError("timeout", "Timed out waiting for the SSO callback (5 minutes)."));
     }, 5 * 60_000);
 
     const handler: http.RequestListener = (req, res) => {
@@ -155,7 +180,7 @@ export async function login(log: (msg: string) => void = console.log): Promise<C
         finish(false, `Login failed: ${u.searchParams.get("error") ?? "no code"}`);
         clearTimeout(timer);
         close();
-        reject(new Error(`SSO returned no code: ${u.searchParams.get("error_description") ?? u.searchParams.get("error")}`));
+        reject(new LoginError("sso_refused", `SSO returned no code: ${u.searchParams.get("error_description") ?? u.searchParams.get("error")}`));
         return;
       }
       finish(true, "Login successful.");
@@ -174,13 +199,13 @@ export async function login(log: (msg: string) => void = console.log): Promise<C
         failures++;
         if (failures === 2) {
           clearTimeout(timer);
-          reject(new Error(`Could not listen on port ${port}: ${(err as Error).message}`));
+          reject(new LoginError("port_in_use", `Could not listen on port ${port}: ${(err as Error).message}`));
         }
       });
       s.listen(port, host, () => {
         if (++listening === 1) {
           log(`Opening browser for EVE SSO login...\nIf it does not open, visit:\n${authUrl.toString()}\n`);
-          openBrowser(authUrl.toString());
+          open(authUrl.toString());
         }
       });
     }
@@ -193,9 +218,12 @@ export async function login(log: (msg: string) => void = console.log): Promise<C
     code_verifier: verifier,
   });
   const info = await verifyAccessToken(tokens.access_token, clientId);
-  const missing = SCOPES.filter((s) => !info.scopes.includes(s));
+  const missing = missingScopes(info);
   if (missing.length) log(`Warning: token is missing scopes: ${missing.join(", ")}`);
 
+  // A refresh of the old token still in flight (dashboard) must not finish after us and put the
+  // old-scoped tokens back. From here to accessCache.set() nothing yields, so none can start.
+  while (refreshing.has(info.characterId)) await refreshing.get(info.characterId)?.catch(() => {});
   saveRefreshToken(info.characterId, tokens.refresh_token);
   accessCache.set(info.characterId, { token: tokens.access_token, exp: info.exp });
 

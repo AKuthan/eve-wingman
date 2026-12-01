@@ -8,7 +8,9 @@ import os from "node:os";
 import path from "node:path";
 import { promises as fs, rmSync } from "node:fs";
 import { test } from "node:test";
-import { type Dashboard, SECTIONS, resolveStatic, startDashboard } from "../dashboard.js";
+import { LoginError } from "../auth.js";
+import { type CharacterRecord, SCOPES } from "../config.js";
+import { type Dashboard, type LoginFn, SECTIONS, resolveStatic, startDashboard } from "../dashboard.js";
 import { localTimeZone } from "../time.js";
 import { type FakeRequest, type FakeReply, character, fakeContext, namesReply } from "./fake.js";
 
@@ -103,7 +105,7 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
     assert.equal(r.headers["cache-control"], "no-store");
     assert.equal(r.headers["access-control-allow-origin"], undefined, "no CORS");
     const s = JSON.parse(r.body);
-    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "pi", "pi_storage", "skill_queue", "timezone", "wallet", "wallet_activity"]);
+    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "logins", "pi", "pi_storage", "skill_queue", "timezone", "wallet", "wallet_activity"]);
     assert.equal(s.timezone, localTimeZone());
     assert.match(s.generated_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.match(s.generated_at_local, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
@@ -264,6 +266,311 @@ test("resolveStatic stays inside webDir", () => {
   assert.equal(resolveStatic(root, "/"), path.join(root, "index.html"));
   assert.equal(resolveStatic(root, "/a/b.js"), path.join(root, "a", "b.js"));
   for (const p of ["/..", "/a/../../x", "/%2e%2e/x", "/a\\b", "/C:/x", "x", "/%"]) assert.equal(resolveStatic(root, p), null, p);
+});
+
+// ---- login --------------------------------------------------------------------------
+
+const SECRET_URL = "https://login.example/authorize?state=SECRET-STATE&code_challenge=SECRET-CHALLENGE";
+
+/** A login the test finishes by hand; opens SECRET_URL like the real one. */
+function fakeLogin() {
+  const runs: { resolve: (c: CharacterRecord) => void; reject: (err: unknown) => void }[] = [];
+  const opened: string[] = [];
+  const login: LoginFn = (open) =>
+    new Promise((resolve, reject) => {
+      runs.push({ resolve, reject });
+      open(SECRET_URL);
+    });
+  return { login, openUrl: (u: string) => void opened.push(u), runs, opened };
+}
+
+interface PostOpts {
+  path?: string;
+  method?: string;
+  host?: string;
+  body?: string;
+  /** undefined removes a header. */
+  headers?: Record<string, string | undefined>;
+}
+
+/** POST /api/login as the dashboard page sends it, unless overridden. */
+async function post(d: Dashboard, opts: PostOpts = {}): Promise<Res> {
+  const { csrf_token } = JSON.parse((await get(d, "/api/login/status")).body);
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries({
+    Host: opts.host ?? `127.0.0.1:${d.port}`,
+    Origin: `http://127.0.0.1:${d.port}`,
+    "Content-Type": "application/json",
+    "X-Eve-Wingman-Csrf": csrf_token as string,
+    ...opts.headers,
+  })) {
+    if (v !== undefined) headers[k] = v;
+  }
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port: d.port, path: opts.path ?? "/api/login", method: opts.method ?? "POST", headers }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject);
+    req.end(opts.body ?? "{}");
+  });
+}
+
+const status = async (d: Dashboard) => JSON.parse((await get(d, "/api/login/status")).body);
+/** Lets the promise chain after runs[i].resolve() / reject() settle. */
+const settle = () => new Promise((r) => setTimeout(r, 10));
+const ANN_FULL = character(ANN.id, ANN.name, [...SCOPES]);
+
+/** Runs fn with console.error / console.log captured. */
+async function captureLog(fn: () => Promise<void>): Promise<string> {
+  const { error, log } = console;
+  const lines: string[] = [];
+  console.error = console.log = (...a: unknown[]) => void lines.push(a.map(String).join(" "));
+  try {
+    await fn();
+  } finally {
+    console.error = error;
+    console.log = log;
+  }
+  return lines.join("\n");
+}
+
+test("/api/summary: logins lists each character's missing scopes", async () => {
+  await withDashboard({}, async (d) => {
+    const s = JSON.parse((await get(d, "/api/summary")).body);
+    const want = SCOPES.filter((x) => !ALL.includes(x));
+    assert.ok(want.length > 0);
+    assert.deepEqual(s.logins.characters, [
+      { character: ANN.name, character_id: ANN.id, missing_scopes: want },
+      { character: BEN.name, character_id: BEN.id, missing_scopes: want },
+    ]);
+  });
+});
+
+test("login: success, then the cached summary is dropped", async () => {
+  const f = fakeLogin();
+  const chars = [ANN, BEN];
+  const fake = fakeContext(handler, chars);
+  const d = await startDashboard({ ctx: fake.ctx, port: 0, webDir, now: () => 1_000_000, ...f });
+  try {
+    assert.equal((await status(d)).state, "idle");
+    const before = await get(d, "/api/summary");
+    assert.equal((await get(d, "/api/summary")).body, before.body, "cached");
+
+    const r = await post(d, { body: JSON.stringify({ character_id: ANN.id }) });
+    assert.equal(r.status, 202);
+    const started = JSON.parse(r.body);
+    assert.equal(started.state, "pending");
+    assert.equal(started.joined, false);
+    assert.deepEqual(started.requested, { id: ANN.id, name: ANN.name });
+    assert.deepEqual(f.opened, [SECRET_URL], "the server opens the sign-in page");
+    assert.equal((await get(d, "/api/summary")).body, before.body, "still cached while pending");
+
+    chars[0] = ANN_FULL;
+    f.runs[0].resolve(ANN_FULL);
+    await settle();
+    const st = await status(d);
+    assert.equal(st.state, "success");
+    assert.equal(st.attempt, started.attempt);
+    assert.deepEqual(st.character, { id: ANN.id, name: ANN.name });
+    assert.equal(st.mismatch, false);
+    assert.deepEqual(st.missing_scopes, []);
+
+    const after = JSON.parse((await get(d, "/api/summary")).body);
+    assert.deepEqual(after.logins.characters[0].missing_scopes, [], "recomputed although the clock did not move");
+
+    assert.equal((await post(d)).status, 202, "a finished login does not block the next one");
+    assert.equal(f.runs.length, 2);
+  } finally {
+    await d.close();
+  }
+});
+
+test("login: a summary being computed when the login ends is neither cached nor reused", async () => {
+  const f = fakeLogin();
+  const releases: (() => void)[] = [];
+  const empty = async () => ({});
+  const pi = async () => {
+    const run = releases.length + 1;
+    await new Promise<void>((r) => releases.push(r));
+    return { run };
+  };
+  const sections = { pi, pi_storage: empty, skill_queue: empty, industry: empty, wallet: empty, wallet_activity: empty, clones: empty };
+  await withDashboard({ sections, ...f }, async (d) => {
+    const old = get(d, "/api/summary");
+    await post(d);
+    await settle();
+    f.runs[0].resolve(ANN_FULL);
+    await settle();
+    const fresh = get(d, "/api/summary");
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(releases.length, 2, "the new request started its own computation");
+    releases[1]();
+    assert.equal(JSON.parse((await fresh).body).pi.run, 2);
+    releases[0]();
+    assert.equal(JSON.parse((await old).body).pi.run, 1);
+    assert.equal(JSON.parse((await get(d, "/api/summary")).body).pi.run, 2, "the late old result did not overwrite the cache");
+  });
+});
+
+test("login: another character than requested, and scopes still missing, are reported", async () => {
+  const f = fakeLogin();
+  await withDashboard(f, async (d) => {
+    await post(d, { body: JSON.stringify({ character_id: ANN.id }) });
+    f.runs[0].resolve(BEN);
+    await settle();
+    const st = await status(d);
+    assert.equal(st.state, "success");
+    assert.equal(st.mismatch, true);
+    assert.deepEqual(st.requested, { id: ANN.id, name: ANN.name });
+    assert.deepEqual(st.character, { id: BEN.id, name: BEN.name });
+    assert.deepEqual(st.missing_scopes, SCOPES.filter((x) => !BEN.scopes.includes(x)));
+  });
+});
+
+test("login: failures become codes; raw messages reach neither the API nor the log", async () => {
+  const f = fakeLogin();
+  await withDashboard(f, async (d) => {
+    const cases: [unknown, string][] = [
+      [new LoginError("timeout", "SECRET-MESSAGE"), "timeout"],
+      [new LoginError("port_in_use", "SECRET-MESSAGE"), "port_in_use"],
+      [new LoginError("sso_refused", "SECRET-MESSAGE"), "sso_refused"],
+      [new LoginError("no_client_id", "SECRET-MESSAGE"), "no_client_id"],
+      [new Error("SSO token request failed: HTTP 400 SECRET-MESSAGE"), "failed"],
+      ["SECRET-MESSAGE", "failed"],
+    ];
+    const log = await captureLog(async () => {
+      for (const [err, code] of cases) {
+        assert.equal((await post(d)).status, 202);
+        f.runs[f.runs.length - 1].reject(err);
+        await settle();
+        const body = (await get(d, "/api/login/status")).body;
+        assert.equal(JSON.parse(body).state, "error");
+        assert.equal(JSON.parse(body).error, code);
+        assert.ok(!body.includes("SECRET"), body);
+      }
+    });
+    assert.match(log, /login failed \(timeout\)/);
+    assert.ok(!log.includes("SECRET"), log);
+    assert.equal(f.runs.length, cases.length);
+  });
+});
+
+test("login: a synchronous throw and a failing browser launch do not crash the server", async () => {
+  await captureLog(async () => {
+    const boom: LoginFn = () => {
+      throw new Error("boom");
+    };
+    await withDashboard({ login: boom }, async (d) => {
+      assert.equal((await post(d)).status, 202);
+      await settle();
+      assert.equal((await status(d)).error, "failed");
+    });
+    const f = fakeLogin();
+    const openUrl = () => {
+      throw new Error(SECRET_URL);
+    };
+    await withDashboard({ login: f.login, openUrl }, async (d) => {
+      assert.equal((await post(d)).status, 202);
+      assert.equal((await status(d)).state, "pending");
+    });
+  });
+});
+
+test("login: a second request joins the one in progress and reopens its sign-in page", async () => {
+  const f = fakeLogin();
+  await withDashboard(f, async (d) => {
+    const rs = await Promise.all([post(d, { body: JSON.stringify({ character_id: ANN.id }) }), post(d), post(d)]);
+    const bodies = rs.map((r) => JSON.parse(r.body));
+    assert.deepEqual(rs.map((r) => r.status), [202, 202, 202]);
+    assert.equal(f.runs.length, 1, "one login");
+    assert.equal(bodies.filter((b) => b.joined).length, 2);
+    assert.equal(new Set(bodies.map((b) => b.attempt)).size, 1);
+    assert.deepEqual(f.opened, [SECRET_URL, SECRET_URL, SECRET_URL]);
+  });
+});
+
+test("login: nothing secret in any response or log", async () => {
+  const f = fakeLogin();
+  await withDashboard(f, async (d) => {
+    const bodies: string[] = [];
+    let csrf = "";
+    const log = await captureLog(async () => {
+      bodies.push((await post(d)).body, (await post(d)).body);
+      bodies.push((await get(d, "/api/login/status")).body);
+      f.runs[0].resolve({ ...ANN_FULL, refresh_token: "SECRET-TOKEN" } as CharacterRecord);
+      await settle();
+      const last = (await get(d, "/api/login/status")).body;
+      csrf = JSON.parse(last).csrf_token;
+      bodies.push(last, (await get(d, "/api/summary")).body);
+    });
+    for (const b of bodies) {
+      assert.ok(!b.includes("SECRET"), b);
+      assert.ok(!b.includes("login.example"), b);
+      assert.ok(!b.includes("fake-token"), b);
+    }
+    assert.ok(csrf.length >= 43);
+    assert.ok(!log.includes("SECRET") && !log.includes(csrf), log);
+  });
+  const other = fakeLogin();
+  await withDashboard(other, async (a) => {
+    await withDashboard(other, async (b) => {
+      assert.notEqual((await status(a)).csrf_token, (await status(b)).csrf_token, "token is per server");
+    });
+  });
+});
+
+test("login security: Host, Origin, CSRF token, content type, body, method", async () => {
+  const f = fakeLogin();
+  await withDashboard(f, async (d) => {
+    const own = `http://127.0.0.1:${d.port}`;
+    for (const host of ["evil.example.com", `evil.example.com:${d.port}`, "127.0.0.1", `127.0.0.1:${d.port + 1}`]) {
+      const r = await post(d, { host, headers: { Origin: `http://${host}` } });
+      assert.equal(r.status, 403, host);
+    }
+    for (const origin of [undefined, "null", "", "https://evil.example.com", `https://127.0.0.1:${d.port}`, `http://127.0.0.1:${d.port + 1}`, "http://127.0.0.1", `${own}/`, `${own}.evil.example.com`, `http://localhost:${d.port}`]) {
+      const r = await post(d, { headers: { Origin: origin } });
+      assert.equal(r.status, 403, String(origin));
+      assert.equal(r.headers["access-control-allow-origin"], undefined);
+    }
+    const { csrf_token: good } = await status(d);
+    for (const token of [undefined, "", "wrong", good.slice(0, -1), `${good}x`, "A".repeat(good.length)]) {
+      assert.equal((await post(d, { headers: { "X-Eve-Wingman-Csrf": token } })).status, 403, String(token));
+    }
+    assert.equal((await post(d, { path: `/api/login?csrf_token=${good}`, headers: { "X-Eve-Wingman-Csrf": undefined } })).status, 403, "token only from the header");
+    for (const type of [undefined, "text/plain", "application/x-www-form-urlencoded", "application/jsonp"]) {
+      assert.equal((await post(d, { headers: { "Content-Type": type } })).status, 415, String(type));
+    }
+    assert.equal((await post(d, { body: "x".repeat(5000) })).status, 413);
+    assert.equal((await post(d, { body: "{" })).status, 400);
+    for (const id of [1, "3001", null, {}]) assert.equal((await post(d, { body: JSON.stringify({ character_id: id }) })).status, 400, String(id));
+
+    for (const method of ["GET", "HEAD", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
+      const r = await get(d, "/api/login", { method });
+      assert.equal(r.status, 405, method);
+      assert.equal(r.headers.allow, "POST");
+      assert.equal(r.headers["access-control-allow-origin"], undefined);
+      assert.equal(r.headers["access-control-allow-headers"], undefined);
+    }
+    for (const p of ["/", "/api/summary", "/api/health", "/api/login/status", "/api/login/", "/app.js"]) {
+      const r = await post(d, { path: p });
+      assert.equal(r.status, 405, p);
+      assert.equal(r.headers.allow, "GET, HEAD");
+    }
+    assert.equal(f.runs.length, 0, "no rejected request started a login");
+    assert.equal((await status(d)).state, "idle");
+
+    const page = await get(d, "/");
+    assert.equal(page.headers["x-frame-options"], "DENY");
+    assert.match(String(page.headers["content-security-policy"]), /frame-ancestors 'none'/);
+
+    const viaLocalhost = await post(d, { host: `localhost:${d.port}`, headers: { Origin: `http://localhost:${d.port}` } });
+    assert.equal(viaLocalhost.status, 202, "localhost with its own Origin works");
+  });
+  await withDashboard({}, async (d) => {
+    assert.equal((await post(d)).status, 501, "no login implementation");
+  });
 });
 
 test("binding: only 127.0.0.1", async () => {

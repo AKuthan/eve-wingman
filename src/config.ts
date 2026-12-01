@@ -41,6 +41,9 @@ export const SCOPES = [
 
 export type Scope = (typeof SCOPES)[number];
 
+/** Scopes this version asks for that the character's last login did not grant. */
+export const missingScopes = (c: Pick<CharacterRecord, "scopes">): Scope[] => SCOPES.filter((s) => !c.scopes.includes(s));
+
 export interface ConfigDirOptions {
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
