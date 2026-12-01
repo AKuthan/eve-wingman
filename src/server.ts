@@ -5,7 +5,7 @@ import { APP_NAME, APP_VERSION } from "./config.js";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
-import { piColonies, piExpiring } from "./pi.js";
+import { piColonies, piExpiring, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
 
@@ -102,6 +102,27 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ within_hours, character }) => {
       try {
         return result(await piExpiring(ctx, within_hours ?? 24, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "pi_storage",
+    {
+      title: "PI storage fill levels",
+      description:
+        "Fill level of every non-empty PI launchpad, storage facility and command center (all or one character), fullest first: used and total m3, fill_percent and contents per structure. Use it to find storage that is full or nearly full. Amounts are as of each colony's last_update, not projected to now, so a colony not viewed recently may be fuller. A failing character does not hide the others.",
+      inputSchema: {
+        character: z.string().optional().describe("Character name; omit for all logged-in characters"),
+        min_fill_percent: z.number().min(0).max(100).optional().describe("Only structures at least this full, e.g. 80 (default 0: all non-empty ones)"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, min_fill_percent }) => {
+      try {
+        return result(await piStorage(ctx, character, min_fill_percent ?? 0));
       } catch (err) {
         return failure(err);
       }

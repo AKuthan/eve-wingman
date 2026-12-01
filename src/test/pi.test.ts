@@ -1,5 +1,5 @@
 /**
- * Offline fixture tests for pi_colonies (storage, with_value) and pi_expiring.
+ * Offline fixture tests for pi_colonies (storage, with_value), pi_storage and pi_expiring.
  * Uses a fake ESI (no network, no keychain, no login).
  */
 import assert from "node:assert/strict";
@@ -174,7 +174,7 @@ test("pi_colonies isolates a character that gets 403", async () => {
   assert.ok("colonies" in alice && alice.colonies.length === 2);
 });
 
-test("piStorage: one row per structure, fullest first, factories excluded, errors isolated", async () => {
+test("pi_storage: one row per structure, fullest first, factories excluded, errors isolated", async () => {
   const { ctx, unmatched } = fakeContext(handler, [ALICE, BOB, CAROL]);
   const r = await piStorage(ctx);
   assert.deepEqual(unmatched, []);
@@ -196,6 +196,27 @@ test("piStorage: one row per structure, fullest first, factories excluded, error
   ]);
   assert.equal(top.last_update_local, toLocal(top.last_update, "Europe/Istanbul"));
   assert.deepEqual(r.errors?.map((e) => e.character), [CAROL.name]);
+  assert.equal(r.min_fill_percent, 0);
+  assert.equal(r.count, 5);
+  assert.equal(r.timezone, "Europe/Istanbul");
+});
+
+test("pi_storage: min_fill_percent is inclusive, character narrows the list", async () => {
+  const { ctx, calls } = fakeContext(handler, [ALICE, BOB]);
+  const r = await piStorage(ctx, "alice", 25);
+  assert.deepEqual(r.structures.map((s) => s.fill_percent), [50.3, 25]);
+  assert.equal(r.count, 2);
+  assert.equal(r.min_fill_percent, 25);
+  assert.ok(!r.errors);
+  assert.ok(!calls.some((c) => c.path.startsWith(`/characters/${BOB.id}/`)), "other characters are not requested");
+  assert.deepEqual((await piStorage(ctx, "alice", 100)).structures, []);
+});
+
+test("pi_storage: a structure with unknown capacity is kept, last, with a null fill level", async () => {
+  const noCapacity = (req: FakeRequest) => (req.path === "/universe/types/2544" ? { body: { volume: 0 } } : handler(req));
+  const { ctx } = fakeContext(noCapacity, [BOB]);
+  const r = await piStorage(ctx, undefined, 80);
+  assert.deepEqual(r.structures.map((s) => [s.used_m3, s.capacity_m3, s.fill_percent]), [[20, null, null]]);
 });
 
 test("pi_expiring returns one list sorted by expiry, filtered by within_hours, with idle colonies", async () => {

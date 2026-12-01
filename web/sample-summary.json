@@ -138,6 +138,8 @@
   "pi_storage": {
     "note": "ESI only recalculates colonies when they are viewed in the game client; last_update shows when that was.",
     "timezone": "Europe/Istanbul",
+    "min_fill_percent": 0,
+    "count": 4,
     "structures": [
       {
         "character": "Aria Venn",
