@@ -43,7 +43,7 @@ Character names are case-insensitive; part of a name is enough if it is unique. 
 <https://developers.eveonline.com/applications> → **Create New Application**
 
 - Connection type: **Authentication & API Access**
-- Scopes (all read-only):
+- Scopes: for the dashboard's PI view and extractor alerts only `esi-planets.manage_planets.v1` is needed (the `pi` profile). EVE names it "manage planets", but EVE Wingman only reads. The other tools need the rest of this list (the `full` profile); every use is read-only:
   - `esi-planets.manage_planets.v1`
   - `esi-skills.read_skills.v1`
   - `esi-skills.read_skillqueue.v1`
@@ -87,6 +87,19 @@ eve-wingman setup --client-id <CLIENT_ID>
 ```
 
 Different port: `--port 9000` (register the callback URL to match).
+
+The **profile** decides which scopes a login asks for. `setup` saves it in the config:
+
+| Profile | Scopes | What works |
+|---|---|---|
+| `pi` (default for new installations) | `esi-planets.manage_planets.v1` | PI tools, extractor alerts, and a dashboard with only the PI tab |
+| `full` (installations from before profiles) | the whole list above | Everything |
+
+```powershell
+eve-wingman setup --profile full
+```
+
+After switching to `full`, log in again for every character. Switching to `pi` does not reduce the access of a character that is already logged in: a login that would do so is refused, so log that character out first (`eve-wingman logout <character>`). `logout` removes the token from this computer only; revoke it at EVE under <https://developers.eveonline.com/authorized-apps>.
 
 ### 3. Link characters
 

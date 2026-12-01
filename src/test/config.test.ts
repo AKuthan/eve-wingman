@@ -8,8 +8,13 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { resolveConfigDir } from "../config.js";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { type AppConfig, PROFILE_SCOPES, SCOPES, droppedScopes, missingScopes, resolveConfigDir, resolveProfile } from "../config.js";
 import { physicalConfigDir } from "../notifyTask.js";
+import { requireScope } from "../tools.js";
+import { character } from "./fake.js";
 
 async function fixture(fn: (f: { root: string; env: NodeJS.ProcessEnv; real: string; pkg: (name: string) => string }) => Promise<void>) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "ew-config-"));
@@ -157,4 +162,71 @@ test("physicalConfigDir delegates to the same resolver", async () => {
     assert.equal(await physicalConfigDir(env), win(env).dir);
     assert.equal(await physicalConfigDir(env), pkg("Claude_abc"));
   });
+});
+
+const PI = "esi-planets.manage_planets.v1";
+const WALLET = "esi-wallet.read_character_wallet.v1";
+
+test("profile: new installations get pi, existing ones stay on full, a saved one wins", () => {
+  const ann = character(1, "Ann", [PI]);
+  assert.equal(resolveProfile({ characters: [] }), "pi");
+  assert.equal(resolveProfile({ characters: [], clientId: "abc" }), "full");
+  assert.equal(resolveProfile({ characters: [ann] }), "full");
+  assert.equal(resolveProfile({ characters: [ann], clientId: "abc", profile: "pi" }), "pi");
+  assert.equal(resolveProfile({ characters: [], profile: "full" }), "full");
+  assert.throws(() => resolveProfile({ characters: [], profile: "all" } as unknown as AppConfig), /Unknown profile "all"/);
+});
+
+test("profile: pi asks for planets only, and missing scopes follow the profile", () => {
+  assert.deepEqual([...PROFILE_SCOPES.pi], [PI]);
+  assert.deepEqual([...PROFILE_SCOPES.full], [...SCOPES]);
+  assert.deepEqual(missingScopes({ scopes: [PI] }, "pi"), []);
+  assert.deepEqual(missingScopes({ scopes: [] }, "pi"), [PI]);
+  assert.deepEqual(missingScopes({ scopes: [PI] }, "full"), SCOPES.filter((s) => s !== PI));
+});
+
+test("profile: a login must not silently drop access the profile did not ask for", () => {
+  assert.deepEqual(droppedScopes({ scopes: [PI, WALLET] }, [PI], "pi"), [WALLET]);
+  assert.deepEqual(droppedScopes(undefined, [PI], "pi"), [], "new character");
+  assert.deepEqual(droppedScopes({ scopes: [PI] }, [PI], "pi"), []);
+  assert.deepEqual(droppedScopes({ scopes: [PI, "esi-old.removed.v1"] }, [PI], "pi"), [], "scopes this version no longer uses");
+  assert.deepEqual(droppedScopes({ scopes: [PI, WALLET] }, [PI], "full"), [], "asked for but not granted: reported as missing instead");
+});
+
+test("requireScope: a PI-only login is told about the profile, others are not", () => {
+  assert.throws(() => requireScope(character(1, "Ann", [PI]), WALLET), /setup --profile full/);
+  assert.throws(
+    () => requireScope(character(1, "Ann", [PI, "esi-skills.read_skills.v1"]), WALLET),
+    (err: Error) => /missing the .*wallet.* scope/.test(err.message) && !/profile/.test(err.message),
+  );
+  assert.throws(() => requireScope(character(1, "Ann", []), PI), (err: Error) => !/profile/.test(err.message));
+});
+
+test("cli setup: --profile, its default for new and existing installations, and bad values", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ew-setup-"));
+  const file = path.join(dir, "config.json");
+  const cli = fileURLToPath(new URL("../cli.js", import.meta.url));
+  const setup = (...args: string[]) =>
+    promisify(execFile)(process.execPath, [cli, "setup", ...args], { env: { ...process.env, EVE_WINGMAN_CONFIG_DIR: dir } });
+  const saved = async () => JSON.parse(await fs.readFile(file, "utf8")) as AppConfig;
+  try {
+    await setup("--client-id", "abc");
+    assert.equal((await saved()).profile, "pi", "saving a client ID does not turn a new installation into full");
+    await setup("--profile", "full");
+    assert.deepEqual(await saved(), { characters: [], profile: "full", clientId: "abc" });
+    await setup("--client-id", "def");
+    assert.deepEqual(await saved(), { characters: [], profile: "full", clientId: "def" }, "a saved profile is kept");
+
+    await fs.writeFile(file, JSON.stringify({ clientId: "old", characters: [character(1, "Ann", [PI])] }));
+    await setup("--client-id", "new");
+    assert.equal((await saved()).profile, "full", "existing installation");
+
+    const before = await fs.readFile(file, "utf8");
+    await assert.rejects(setup("--profile", "everything"), /--profile must be pi or full/);
+    await assert.rejects(setup("--profile"), /--profile must be pi or full/);
+    await assert.rejects(setup(), /Usage:/);
+    assert.equal(await fs.readFile(file, "utf8"), before, "nothing written on errors");
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });

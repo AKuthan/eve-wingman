@@ -5,11 +5,13 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import {
   type AppConfig,
   type CharacterRecord,
-  SCOPES,
+  PROFILE_SCOPES,
+  droppedScopes,
   loadConfig,
   missingScopes,
   resolveCallbackPort,
   resolveClientId,
+  resolveProfile,
   saveConfig,
   userAgent,
 } from "./config.js";
@@ -106,7 +108,7 @@ export function openBrowser(url: string): void {
   child.unref();
 }
 
-export type LoginErrorCode = "no_client_id" | "port_in_use" | "timeout" | "sso_refused";
+export type LoginErrorCode = "no_client_id" | "port_in_use" | "timeout" | "sso_refused" | "would_narrow";
 
 /** A login failure with a stable code, so callers can show their own text instead of the raw message. */
 export class LoginError extends Error {
@@ -134,6 +136,7 @@ export async function login(
   } catch (err) {
     throw new LoginError("no_client_id", (err as Error).message);
   }
+  const profile = resolveProfile(cfg);
   const port = resolveCallbackPort(cfg);
   const redirectUri = `http://localhost:${port}/callback`;
   const { authorization_endpoint } = await metadata();
@@ -147,7 +150,7 @@ export async function login(
     response_type: "code",
     redirect_uri: redirectUri,
     client_id: clientId,
-    scope: SCOPES.join(" "),
+    scope: PROFILE_SCOPES[profile].join(" "),
     code_challenge: challenge,
     code_challenge_method: "S256",
     state,
@@ -218,7 +221,15 @@ export async function login(
     code_verifier: verifier,
   });
   const info = await verifyAccessToken(tokens.access_token, clientId);
-  const missing = missingScopes(info);
+  const dropped = droppedScopes((await loadConfig()).characters.find((c) => c.id === info.characterId), info.scopes, profile);
+  if (dropped.length) {
+    throw new LoginError(
+      "would_narrow",
+      `${info.name} is already logged in with more access than the ${profile} profile asks for (${dropped.join(", ")}). ` +
+        "Nothing was changed. Log the character out first to reduce its access, or run `eve-wingman setup --profile full`.",
+    );
+  }
+  const missing = missingScopes(info, profile);
   if (missing.length) log(`Warning: token is missing scopes: ${missing.join(", ")}`);
 
   // A refresh of the old token still in flight (dashboard) must not finish after us and put the
@@ -234,6 +245,8 @@ export async function login(
     addedAt: new Date().toISOString(),
   };
   const fresh = await loadConfig();
+  // Saved with the first character: from then on the config alone no longer looks new.
+  fresh.profile ??= profile;
   fresh.characters = fresh.characters.filter((c) => c.id !== record.id).concat(record);
   await saveConfig(fresh);
   return record;
