@@ -229,6 +229,10 @@ The dashboard is for this computer only:
 - The page loads nothing from outside (Content-Security-Policy `default-src 'self'`) and sends data nowhere.
 - EVE tokens, the authorization URL and code, `state` and the PKCE verifier never appear in responses or logs; login failures are reported as fixed codes.
 
+## Public demo
+
+`node scripts/build-demo.mjs` builds a static copy of the dashboard in `_site/` that shows only the made-up sample data and has no login. The **Publish demo** workflow deploys it to GitHub Pages; it runs only when started by hand, and Pages must be enabled in the repository settings with **GitHub Actions** as the source.
+
 ## Security
 
 - Refresh tokens are kept **only in the OS credential store** (Windows Credential Manager / macOS Keychain / Linux Secret Service), service name `eve-wingman`, account `character:<id>`. They are never written to the repo or a plain file.
