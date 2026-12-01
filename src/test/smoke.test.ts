@@ -16,6 +16,7 @@ import { EsiClient } from "../esi.js";
 import { NameResolver } from "../names.js";
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
+import { HUB_NAMES, HUBS, appraise } from "../appraise.js";
 import { lpOffers } from "../lp.js";
 import { marketHistory } from "../market.js";
 import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
@@ -30,6 +31,7 @@ const ctx: Context = {
 };
 const ALL_TOOLS = [
   "jita_prices",
+  "appraise",
   "market_history",
   "pi_colonies",
   "pi_expiring",
@@ -86,6 +88,28 @@ test("market_history of PLEX uses the global PLEX market", async () => {
   assert.ok("average_price" in plex, JSON.stringify(plex));
   assert.equal(plex.region_id, 19000001);
   assert.ok(plex.average_price > 0 && plex.avg_daily_volume > 0);
+});
+
+test("appraise prices a list at every hub, with the compressed form", async () => {
+  const r = await appraise({ ...ctx, characters: async () => [] }, "Tritanium\t1.000\nFullerite-C32 x10\nnot an item", [...HUB_NAMES]);
+  assert.deepEqual(r.unresolved, ["not an item"]);
+  assert.equal(r.failed, undefined, JSON.stringify(r.failed));
+  assert.equal(r.totals.length, HUB_NAMES.length);
+  const trit = r.items.find((i) => i.item === "Tritanium")!;
+  assert.equal(trit.quantity, 1000);
+  assert.ok(trit.prices[0].sell_total! >= trit.prices[0].instant_total! && trit.prices[0].instant_total! > 0);
+  assert.ok(!("if_compressed" in trit));
+  const gas = r.items.find((i) => i.item === "Fullerite-C32")!;
+  const c = (gas as { if_compressed?: { item: string; volume_m3: number; sell_total: number | null } }).if_compressed!;
+  assert.equal(c.item, "Compressed Fullerite-C32");
+  assert.ok(c.volume_m3 < gas.volume_m3 && c.sell_total! > 0);
+});
+
+test("hub stations have the expected names", async () => {
+  for (const h of Object.values(HUBS)) {
+    const { data } = await esi.request<{ name: string }>(`/universe/stations/${h.station}`);
+    assert.ok(data.name.startsWith(h.name), data.name);
+  }
 });
 
 test("lp_offers values a public LP store without a login", async () => {

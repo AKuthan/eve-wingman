@@ -61,8 +61,8 @@ export const marketFees = (accounting: number, brokerRelations: number) => ({
   broker_fee_percent: round(3 - 0.3 * brokerRelations, 4),
 });
 
-/** Fees of the character (among those given) with the lowest sales tax; untrained fees if none can be read. */
-async function bestFees(ctx: Context, characters: CharacterRecord[]): Promise<Fees> {
+/** Fees of the character (among those given) with the lowest fees; untrained fees if none can be read. */
+export async function bestFees(ctx: Context, characters: CharacterRecord[]): Promise<Fees> {
   let best: Fees = { ...marketFees(0, 0), source: "no skills (no character's skills could be read)" };
   let found = false;
   for (const c of characters) {
