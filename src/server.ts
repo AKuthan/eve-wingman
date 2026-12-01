@@ -6,7 +6,7 @@ import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
 import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
-import { piColonies, piExpiring, piStorage } from "./pi.js";
+import { DEFAULT_FORECAST_HOURS, MAX_FORECAST_HOURS, piColonies, piExpiring, piForecast, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
 
@@ -124,6 +124,27 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character, min_fill_percent }) => {
       try {
         return result(await piStorage(ctx, character, min_fill_percent ?? 0));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "pi_forecast",
+    {
+      title: "PI storage and production forecast",
+      description:
+        "Estimated state of every PI colony (all or one character), simulated forward from the last ESI snapshot: storage fill now, when each launchpad / storage gets full (full_at), when extraction and production end, and what is lost because it does not fit. Soonest full first. Use it for questions about the present or future; pi_storage only has the snapshot.",
+      inputSchema: {
+        character: z.string().optional().describe("Character name; omit for all logged-in characters"),
+        hours: z.number().optional().describe(`How far to look ahead, clamped to 1-${MAX_FORECAST_HOURS} (default ${DEFAULT_FORECAST_HOURS})`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, hours }) => {
+      try {
+        return result(await piForecast(ctx, character, hours));
       } catch (err) {
         return failure(err);
       }

@@ -25,7 +25,7 @@ import { jumpClones, walletActivity } from "./activity.js";
 import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
 import { type CharacterRecord, missingScopes } from "./config.js";
-import { piExpiring, piStorage } from "./pi.js";
+import { piExpiring, piForecast, piStorage } from "./pi.js";
 import { localTimeZone, toLocal } from "./time.js";
 import type { Context } from "./tools.js";
 
@@ -35,12 +35,13 @@ export const SUMMARY_TTL_MS = 60_000;
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 
-export type SectionName = "pi" | "pi_storage" | "skill_queue" | "industry" | "wallet" | "wallet_activity" | "clones";
+export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "skill_queue" | "industry" | "wallet" | "wallet_activity" | "clones";
 export type Section = (ctx: Context) => Promise<unknown>;
 
 export const SECTIONS: Record<SectionName, Section> = {
   pi: (ctx) => piExpiring(ctx, 24 * 365),
   pi_storage: (ctx) => piStorage(ctx),
+  pi_forecast: (ctx) => piForecast(ctx),
   skill_queue: (ctx) => skillQueue(ctx),
   industry: (ctx) => industryJobs(ctx),
   wallet: (ctx) => wallet(ctx),

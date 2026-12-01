@@ -8,7 +8,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { MAX_BODY_LINES, type ExtractorAlert, checkExtractors, emptyState, formatMessage, loadState, runNotify } from "../notify.js";
+import { MAX_BODY_LINES, type ExtractorAlert, type StorageAlert, checkExtractors, emptyState, formatMessage, loadState, runNotify } from "../notify.js";
 import { launcherScript, physicalConfigDir, taskXml } from "../notifyTask.js";
 import { type FakeReply, type FakeRequest, character, fakeContext, isoIn, namesReply } from "./fake.js";
 
@@ -18,9 +18,9 @@ const PLANETS = "esi-planets.manage_planets.v1";
 const IVY = character(3001, "Ivy India", [PLANETS]);
 const JAY = character(3002, "Jay Juliet", [PLANETS]); // 403 on planets
 
-const NAMES: Record<number, string> = { 30000142: "Jita", 2268: "Aqueous Liquids", 2073: "Microorganisms", 2267: "Base Metals" };
+const NAMES: Record<number, string> = { 30000142: "Jita", 2268: "Aqueous Liquids", 2073: "Microorganisms", 2267: "Base Metals", 3645: "Water", 2544: "Barren Launchpad" };
 
-const T = { soon: isoIn(1), later: isoIn(5), gone: isoIn(-1) };
+const T = { soon: isoIn(1), later: isoIn(5), gone: isoIn(-1), viewed: isoIn(-3) };
 
 const extractor = (pin_id: number, product_type_id: number, expiry_time: string) => ({
   pin_id,
@@ -30,7 +30,9 @@ const extractor = (pin_id: number, product_type_id: number, expiry_time: string)
 });
 
 let layouts: Record<number, unknown[]> = {};
+let routes: Record<number, unknown[]> = {};
 const resetLayouts = () => {
+  routes = {};
   layouts = {
     40000101: [extractor(1, 2268, T.soon), extractor(2, 2073, T.later)],
     40000102: [extractor(3, 2267, T.gone)],
@@ -48,16 +50,57 @@ function handler(req: FakeRequest): FakeReply | undefined {
         upgrade_level: 5,
         num_pins: 3,
         owner_id: 3001,
-        last_update: isoIn(-3),
+        last_update: T.viewed,
       })),
     };
   if (req.path === "/characters/3002/planets") return { status: 403, body: { error: "token is revoked" } };
   const m = /^\/characters\/3001\/planets\/(\d+)$/.exec(req.path);
-  if (m) return { body: { links: [], routes: [], pins: layouts[Number(m[1])] } };
+  if (m) return { body: { links: [], routes: routes[Number(m[1])] ?? [], pins: layouts[Number(m[1])] } };
   const p = /^\/universe\/planets\/(\d+)$/.exec(req.path);
   if (p) return { body: { name: `Planet ${p[1]}`, planet_id: Number(p[1]), system_id: 30000142, type_id: 11, position: {} } };
+  const t = /^\/universe\/types\/(\d+)$/.exec(req.path);
+  if (t) return { body: t[1] === "2544" ? { volume: 0, capacity: 10_000 } : { volume: 0.5 } };
   return undefined;
 }
+
+test("checkExtractors reports storage that gets full within the window, once per colony snapshot", async () => {
+  // Viewed 3 h ago; about 1 m3 free, so the first extractor cycle after that overflows.
+  const full = (pin_id: number) => ({ pin_id, type_id: 2544, contents: [{ type_id: 3645, amount: 19_998 }] });
+  const running = { ...extractor(1, 2268, isoIn(20)), install_time: T.viewed, last_cycle_start: T.viewed };
+  layouts = { 40000201: [running, full(2)], 40000202: [full(3)] }; // the second one is full but nothing flows in
+  routes = { 40000201: [{ route_id: 1, source_pin_id: 1, destination_pin_id: 2, content_type_id: 2268, quantity: 1000 }] };
+  const { ctx, unmatched } = fakeContext(handler, [IVY, JAY]);
+  const first = await checkExtractors(ctx, 2, emptyState());
+  assert.deepEqual(unmatched, []);
+  assert.deepEqual(first.storage.map((s) => [s.planet, s.structure]), [["Planet 40000201", "Barren Launchpad"]]);
+  assert.ok(first.storage[0].hours_until_full < 0, "already full by now");
+  assert.equal(first.errors.length, 1, "the failing character is reported once, not twice");
+  const second = await checkExtractors(ctx, 2, first.state);
+  assert.equal(second.storage.length, 0);
+
+  // Emptier, so it gets full later than the window.
+  layouts[40000201] = [running, { ...full(2), contents: [{ type_id: 3645, amount: 17_000 }] }];
+  const later = await checkExtractors(fakeContext(handler, [IVY]).ctx, 2, emptyState());
+  assert.equal(later.storage.length, 0);
+});
+
+test("formatMessage lists storage first, full and filling", () => {
+  const s = (over: Partial<StorageAlert>): StorageAlert => ({
+    character: "Ivy India",
+    planet: "Jita V",
+    structure: "Barren Launchpad",
+    full_at: "2026-11-23T10:00:00Z",
+    full_at_local: "2026-11-23T13:00:00+03:00",
+    hours_until_full: 1.5,
+    ...over,
+  });
+  const m = formatMessage([], [], 2, [s({}), s({ hours_until_full: -0.5 })]);
+  assert.equal(m.title, "EVE PI: 1 depo 2 saat içinde doluyor (tahmini), 1 depo doldu (tahmini)");
+  assert.deepEqual(m.body, [
+    "Ivy India · Jita V · Barren Launchpad — 13:00 dolar (1 sa 30 dk)",
+    "Ivy India · Jita V · Barren Launchpad — doldu 13:00",
+  ]);
+});
 
 test("checkExtractors reports programs within the window once, and errors once a day", async () => {
   resetLayouts();
