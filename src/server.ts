@@ -3,8 +3,10 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { APP_NAME, APP_VERSION } from "./config.js";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
+import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
 import { piColonies, piExpiring } from "./pi.js";
+import { loyaltyPoints, standings } from "./standings.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
 
 function result(value: unknown) {
@@ -213,6 +215,80 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character }) => {
       try {
         return result(await industryJobs(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "wallet_activity",
+    {
+      title: "Wallet activity and sales",
+      description: `Where ISK came from and went over the last N days (max ${MAX_ACTIVITY_DAYS}), from the wallet journal and market transactions: income, expenses, net, fees and taxes, totals per journal ref_type, and market sales / purchases per item (quantity, ISK, average price). top_sold ranks items sold across all characters.`,
+      inputSchema: {
+        character: characterArg,
+        days: z.number().int().optional().describe(`Window in days, clamped to 1-${MAX_ACTIVITY_DAYS} (default ${MAX_ACTIVITY_DAYS})`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, days }) => {
+      try {
+        return result(await walletActivity(ctx, character, days ?? MAX_ACTIVITY_DAYS));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "jump_clones",
+    {
+      title: "Jump clones and implants",
+      description:
+        "Per character: home station, jump clones (location and implants), implants of the active clone, when the last clone jump happened and when the next one is possible (cooldown reduced by Infomorph Synchronizing).",
+      inputSchema: { character: characterArg },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character }) => {
+      try {
+        return result(await jumpClones(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "loyalty_points",
+    {
+      title: "Loyalty points",
+      description:
+        "Loyalty points (LP) per character and NPC corporation, largest first, plus the per-corporation sum across characters (LP itself stays with each character).",
+      inputSchema: { character: characterArg },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character }) => {
+      try {
+        return result(await loyaltyPoints(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "standings",
+    {
+      title: "NPC standings",
+      description:
+        "NPC standings per character toward factions, corporations and agents: raw standing, effective standing after Connections / Diplomacy, and the highest security-mission agent level that standing unlocks (L2 1.0, L3 3.0, L4 5.0, L5 7.0).",
+      inputSchema: { character: characterArg },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character }) => {
+      try {
+        return result(await standings(ctx, character));
       } catch (err) {
         return failure(err);
       }

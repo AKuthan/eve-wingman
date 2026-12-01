@@ -106,6 +106,63 @@
       }
     ]
   },
+  "pi_storage": {
+    "note": "ESI only recalculates colonies when they are viewed in the game client; last_update shows when that was.",
+    "timezone": "Europe/Istanbul",
+    "structures": [
+      {
+        "character": "Aria Venn",
+        "system": "Hek",
+        "planet": "Hek VII",
+        "structure": "Gas Storage Facility",
+        "used_m3": 10450,
+        "capacity_m3": 12000,
+        "fill_percent": 87.1,
+        "contents": [
+          {
+            "item": "Water",
+            "amount": 55000
+          }
+        ],
+        "last_update": "2026-11-23T16:00:00Z",
+        "last_update_local": "2026-11-23T19:00:00+03:00"
+      },
+      {
+        "character": "Doran Shale",
+        "system": "Rens",
+        "planet": "Rens IV",
+        "structure": "Lava Launchpad",
+        "used_m3": 6650,
+        "capacity_m3": 10000,
+        "fill_percent": 66.5,
+        "contents": [
+          {
+            "item": "Toxic Metals",
+            "amount": 35000
+          }
+        ],
+        "last_update": "2026-11-23T14:00:00Z",
+        "last_update_local": "2026-11-23T17:00:00+03:00"
+      },
+      {
+        "character": "Kestrel Moro",
+        "system": "Amamake",
+        "planet": "Amamake II",
+        "structure": "Barren Launchpad",
+        "used_m3": 1900,
+        "capacity_m3": 10000,
+        "fill_percent": 19,
+        "contents": [
+          {
+            "item": "Reactive Metals",
+            "amount": 10000
+          }
+        ],
+        "last_update": "2026-11-23T12:00:00Z",
+        "last_update_local": "2026-11-23T15:00:00+03:00"
+      }
+    ]
+  },
   "skill_queue": {
     "timezone": "Europe/Istanbul",
     "note": "Skills whose finish_date has passed are omitted (ESI applies them to the skill list on the next login). A queue without finish dates is paused.",
@@ -291,5 +348,176 @@
       }
     ],
     "total": 1636561326.63
+  },
+  "clones": {
+    "timezone": "Europe/Istanbul",
+    "note": "Next jump = last_clone_jump_date + (24 h - 1 h per Infomorph Synchronizing level). Implants of the active clone are in active_implants.",
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "home_station": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+        "jump_available": false,
+        "next_jump_date": "2026-11-24T01:30:00Z",
+        "next_jump_date_local": "2026-11-24T04:30:00+03:00",
+        "hours_until_jump": 7.5,
+        "cooldown_hours": 19,
+        "last_clone_jump_date": "2026-11-23T06:30:00Z",
+        "last_clone_jump_date_local": "2026-11-23T09:30:00+03:00",
+        "last_station_change_date": null,
+        "last_station_change_date_local": null,
+        "active_implants": [
+          "Zainou 'Beancounter' Industry BX-804",
+          "Inherent Implants 'Highwall' Mining MX-1005"
+        ],
+        "jump_clone_count": 2,
+        "jump_clones": [
+          {
+            "name": "PvP",
+            "location": "Amarr VIII (Oris) - Emperor Family Academy",
+            "implants": [
+              "High-grade Snake Alpha",
+              "High-grade Snake Beta",
+              "High-grade Snake Gamma"
+            ]
+          },
+          {
+            "location": "Dodixie IX - Moon 20 - Federation Navy Assembly Plant",
+            "implants": []
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "home_station": "Amarr VIII (Oris) - Emperor Family Academy",
+        "jump_available": true,
+        "next_jump_date": null,
+        "next_jump_date_local": null,
+        "hours_until_jump": 0,
+        "cooldown_hours": 24,
+        "last_clone_jump_date": "2026-10-02T11:00:00Z",
+        "last_clone_jump_date_local": "2026-10-02T14:00:00+03:00",
+        "last_station_change_date": null,
+        "last_station_change_date_local": null,
+        "active_implants": [],
+        "jump_clone_count": 1,
+        "jump_clones": [
+          {
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "implants": [
+              "Zainou 'Gnome' Shield Management SM-705"
+            ]
+          }
+        ]
+      },
+      {
+        "character": "Doran Shale",
+        "error": "Character Doran Shale is missing the esi-clones.read_clones.v1 scope. Run `eve-wingman login` again for this character."
+      },
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  },
+  "wallet_activity": {
+    "timezone": "Europe/Istanbul",
+    "days": 30,
+    "since": "2026-10-24T18:00:00Z",
+    "since_local": "2026-10-24T21:00:00+03:00",
+    "note": "sample",
+    "totals": {
+      "income": 3120400000,
+      "expenses": -2460150000,
+      "net": 660250000,
+      "fees_and_taxes": -118400000,
+      "sales_isk": 2840500000,
+      "purchases_isk": 1930200000
+    },
+    "top_sold": [
+      {
+        "item": "Coolant",
+        "quantity": 41200,
+        "isk": 812300000,
+        "avg_price": 19716.02
+      },
+      {
+        "item": "Robotics",
+        "quantity": 1650,
+        "isk": 701900000,
+        "avg_price": 425393.94
+      },
+      {
+        "item": "Enriched Uranium",
+        "quantity": 52000,
+        "isk": 498400000,
+        "avg_price": 9584.62
+      },
+      {
+        "item": "Mechanical Parts",
+        "quantity": 61000,
+        "isk": 401100000,
+        "avg_price": 6575.41
+      },
+      {
+        "item": "Bacteria",
+        "quantity": 900000,
+        "isk": 210300000,
+        "avg_price": 233.67
+      }
+    ],
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "income": 1910000000,
+        "expenses": -1302000000,
+        "net": 608000000,
+        "transfers_between_own_characters": -200000000,
+        "fees_and_taxes": -71200000,
+        "by_type": [],
+        "sales_isk": 1820100000,
+        "purchases_isk": 1250300000,
+        "transactions": 412,
+        "last_transaction_date": "2026-11-23T16:40:00Z",
+        "last_transaction_date_local": "2026-11-23T19:40:00+03:00",
+        "sold": [],
+        "bought": []
+      },
+      {
+        "character": "Kestrel Moro",
+        "income": 1180400000,
+        "expenses": -1129150000,
+        "net": 51250000,
+        "transfers_between_own_characters": 200000000,
+        "fees_and_taxes": -46900000,
+        "by_type": [],
+        "sales_isk": 1020400000,
+        "purchases_isk": 679900000,
+        "transactions": 188,
+        "last_transaction_date": "2026-11-23T12:05:00Z",
+        "last_transaction_date_local": "2026-11-23T15:05:00+03:00",
+        "sold": [],
+        "bought": []
+      },
+      {
+        "character": "Doran Shale",
+        "income": 30000000,
+        "expenses": -29000000,
+        "net": 1000000,
+        "transfers_between_own_characters": 0,
+        "fees_and_taxes": -300000,
+        "by_type": [],
+        "sales_isk": 0,
+        "purchases_isk": 0,
+        "transactions": 0,
+        "last_transaction_date": null,
+        "last_transaction_date_local": null,
+        "sold": [],
+        "bought": []
+      },
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
   }
 }

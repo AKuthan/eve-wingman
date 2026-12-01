@@ -39,7 +39,7 @@ export const SCOPE: Record<string, Scope> = {
  * then the other logged-in characters, in login order. Only characters with
  * esi-universe.read_structures.v1 are included (no request is made with the others).
  */
-async function structureAccess(ctx: Context, c: CharacterRecord): Promise<StructureAccess[]> {
+export async function structureAccess(ctx: Context, c: CharacterRecord): Promise<StructureAccess[]> {
   const others = (await ctx.characters()).filter((o) => o.id !== c.id);
   return [c, ...others]
     .filter((x) => x.scopes.includes(SCOPE.structures))

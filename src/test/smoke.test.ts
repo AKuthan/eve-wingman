@@ -15,6 +15,7 @@ import { loadConfig } from "../config.js";
 import { EsiClient } from "../esi.js";
 import { NameResolver } from "../names.js";
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
+import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
 import { marketHistory } from "../market.js";
 import { piColonies, piExpiring } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
@@ -37,6 +38,10 @@ const ALL_TOOLS = [
   "market_orders",
   "assets",
   "industry_jobs",
+  "wallet_activity",
+  "jump_clones",
+  "loyalty_points",
+  "standings",
 ];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
@@ -234,6 +239,34 @@ test(
       sameInstant(j.end_date, j.end_date_local, "job end");
     }
     console.log(`  ${name}: ${c.count} jobs, ${c.ready_count} ready`);
+  }),
+);
+
+test(
+  "wallet_activity summarises journal and transactions",
+  { skip: noChars },
+  forEachCharacter(SCOPE.wallet, async ({ name }) => {
+    const r = await walletActivity(ctx, name);
+    const [c] = okResult(r.characters) as any[];
+    assert.equal(c.character, name);
+    assert.equal(c.net, Math.round((c.income + c.expenses) * 100) / 100);
+    for (const x of [...c.sold, ...c.bought]) assert.ok(!x.item.startsWith("#") && x.quantity > 0);
+    sameInstant(c.last_transaction_date, c.last_transaction_date_local, "last transaction");
+    sameInstant(r.since, r.since_local, "since");
+    console.log(`  ${name}: net ${c.net} ISK, ${c.transactions} transactions in ${r.days} days`);
+  }),
+);
+
+test(
+  "jump_clones lists clones and the next jump",
+  { skip: noChars },
+  forEachCharacter(CLONE_SCOPE.clones, async ({ name }) => {
+    const [c] = okResult((await jumpClones(ctx, name)).characters) as any[];
+    assert.equal(c.character, name);
+    assert.equal(typeof c.jump_available, "boolean");
+    sameInstant(c.next_jump_date, c.next_jump_date_local, "next jump");
+    for (const j of c.jump_clones) assert.ok(j.location && Array.isArray(j.implants));
+    console.log(`  ${name}: ${c.jump_clone_count} jump clones, available=${c.jump_available}`);
   }),
 );
 

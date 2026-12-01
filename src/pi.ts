@@ -182,6 +182,53 @@ export async function piColonies(ctx: Context, character?: string, withValue = f
   };
 }
 
+// ---- storage fill (dashboard) ------------------------------------------------------
+
+/**
+ * Fill level of every non-empty launchpad / storage facility / command center, fullest first.
+ * One row per structure: a colony's total says nothing about whether one of its structures is
+ * full. Amounts are ESI's last recalculation (last_update), not projected to now.
+ */
+export async function piStorage(ctx: Context, character?: string) {
+  const chars = await findCharacters(ctx, character);
+  const loaded = await Promise.all(
+    chars.map(async (c) => {
+      try {
+        const cols = await loadColonies(ctx, c);
+        const stored = cols.flatMap((d) => d.pins.filter((p) => isStorage(p) && p.contents?.length).map((pin) => ({ d, pin })));
+        const ids = [...new Set(stored.flatMap(({ pin }) => [pin.type_id, ...pin.contents!.map((i) => i.type_id)]))];
+        const [names, infos] = await Promise.all([
+          ctx.names.names(ids),
+          Promise.all(ids.map(async (id) => [id, await ctx.names.typeInfo(id)] as const)),
+        ]);
+        const info = new Map(infos);
+        const rows = stored.map(({ d, pin }) => {
+          const used = pin.contents!.reduce((sum, i) => sum + i.amount * info.get(i.type_id)!.volume, 0);
+          const capacity = info.get(pin.type_id)!.capacity;
+          return {
+            character: c.name,
+            system: d.system,
+            planet: d.planet,
+            structure: names.get(pin.type_id)!,
+            used_m3: round(used),
+            capacity_m3: capacity || null,
+            fill_percent: capacity ? Math.round((used / capacity) * 1000) / 10 : null,
+            contents: pin.contents!.map((i) => ({ item: names.get(i.type_id)!, amount: i.amount })).sort((a, b) => b.amount - a.amount),
+            last_update: d.colony.last_update,
+            last_update_local: toLocal(d.colony.last_update),
+          };
+        });
+        return { c, rows };
+      } catch (err) {
+        return { c, error: (err as Error).message };
+      }
+    }),
+  );
+  const structures = loaded.flatMap((l) => l.rows ?? []).sort((a, b) => (b.fill_percent ?? -1) - (a.fill_percent ?? -1));
+  const errors = loaded.filter((l) => l.error).map((l) => ({ character: l.c.name, error: l.error! }));
+  return { note: PI_NOTE, timezone: localTimeZone(), structures, ...(errors.length > 0 && { errors }) };
+}
+
 // ---- pi_expiring -------------------------------------------------------------------
 
 export async function piExpiring(ctx: Context, withinHours = 24, character?: string) {
