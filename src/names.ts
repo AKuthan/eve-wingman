@@ -112,6 +112,15 @@ export class NameResolver {
     return new Map(wanted.map((n) => [n, this.typeByName.get(n.toLowerCase()) ?? null]));
   }
 
+  /** Resolves an exact corporation name (case-insensitive), or null when unknown. */
+  async corporation(name: string): Promise<{ id: number; name: string } | null> {
+    const { data } = await this.esi.request<{ corporations?: { id: number; name: string }[] }>("/universe/ids", {
+      method: "POST",
+      body: [name.trim()],
+    });
+    return data.corporations?.find((c) => c.name.toLowerCase() === name.trim().toLowerCase()) ?? null;
+  }
+
   /** Resolves ids (types, solar systems, stations, characters...) to names. */
   async names(ids: number[]): Promise<Map<number, string>> {
     await this.load();

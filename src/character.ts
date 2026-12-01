@@ -8,6 +8,7 @@ import {
   authOpts,
   findCharacters,
   hoursUntil,
+  PLEX_TYPE_ID,
   jitaOrderBook,
   perCharacter,
   requireScope,
@@ -174,7 +175,7 @@ export async function marketOrders(ctx: Context, character?: string) {
           ...(isBuy && { range: o.range, escrow: o.escrow ?? 0 }),
           ...(o.is_corporation && { is_corporation: true }),
         };
-        if (o.location_id !== JITA_44_STATION_ID) return row;
+        if (o.location_id !== JITA_44_STATION_ID && o.type_id !== PLEX_TYPE_ID) return row;
         try {
           const book = (await jitaBook(o.type_id)).filter((x) => x.is_buy_order === isBuy);
           const prices = book.map((x) => x.price).concat(o.price);
@@ -191,7 +192,7 @@ export async function marketOrders(ctx: Context, character?: string) {
   });
   return {
     timezone: localTimeZone(),
-    note: "best_price / outbid compare only orders at Jita 4-4 against the current Jita 4-4 order book (cached up to 5 minutes); orders elsewhere are not compared.",
+    note: "best_price / outbid compare only orders at Jita 4-4 against the current Jita 4-4 order book (cached up to 5 minutes); orders elsewhere are not compared. PLEX orders are compared with the global PLEX market wherever they are.",
     characters,
   };
 }

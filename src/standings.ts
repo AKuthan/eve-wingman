@@ -1,4 +1,4 @@
-import type { Scope } from "./config.js";
+import type { CharacterRecord, Scope } from "./config.js";
 import { type Context, authOpts, perCharacter, requireScope, round } from "./tools.js";
 
 /**
@@ -44,16 +44,21 @@ export function missionLevel(standing: number): number {
   return 0;
 }
 
+/** Non-zero LP balances of one character. */
+export async function loyaltyRows(ctx: Context, c: CharacterRecord) {
+  requireScope(c, STANDING_SCOPE.loyalty);
+  const { data } = await ctx.esi.request<{ corporation_id: number; loyalty_points: number }[]>(
+    `/characters/${c.id}/loyalty/points`,
+    authOpts(ctx, c),
+  );
+  return data.filter((r) => r.loyalty_points > 0);
+}
+
 // ---- loyalty_points ----------------------------------------------------------------
 
 export async function loyaltyPoints(ctx: Context, character?: string) {
   const characters = await perCharacter(ctx, character, async (c) => {
-    requireScope(c, STANDING_SCOPE.loyalty);
-    const { data } = await ctx.esi.request<{ corporation_id: number; loyalty_points: number }[]>(
-      `/characters/${c.id}/loyalty/points`,
-      authOpts(ctx, c),
-    );
-    const rows = data.filter((r) => r.loyalty_points > 0);
+    const rows = await loyaltyRows(ctx, c);
     const names = await ctx.names.names(rows.map((r) => r.corporation_id));
     const corporations = rows
       .map((r) => ({ corporation: names.get(r.corporation_id)!, loyalty_points: r.loyalty_points }))

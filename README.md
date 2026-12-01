@@ -6,20 +6,21 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 
 | Tool | What it does | Login needed |
 |---|---|---|
-| `jita_prices(names[])` | Lowest sell / highest buy at Jita IV - Moon 4 (60003760), from The Forge (10000002) orders | No |
-| `market_history(names[], days?, include_daily?)` | Summary of The Forge region's daily market history (last day average, period average, low / high, average daily volume and order count, percent change). Region-wide data, not just Jita 4-4. `days` 1–365, default 30; daily rows with `include_daily` | No |
+| `jita_prices(names[])` | Lowest sell / highest buy at Jita IV - Moon 4 (60003760), from The Forge (10000002) orders. PLEX: best orders on the global PLEX market | No |
+| `market_history(names[], days?, include_daily?)` | Summary of The Forge region's daily market history (last day average, period average, low / high, average daily volume and order count, percent change). Region-wide data, not just Jita 4-4; PLEX uses the global PLEX market. `days` 1–365, default 30; daily rows with `include_daily` | No |
 | `pi_colonies(character?, with_value?)` | Colonies: system, planet, type, extractor product + expiry, what the factories produce, launchpad / storage / command center contents (`storage`). With `with_value`, stored goods are valued at Jita sell / buy and colony and character totals are returned. All characters if none given | Yes |
 | `pi_expiring(within_hours?, character?)` | Extractors that have expired or will expire within `within_hours` (default 24) in one list, sorted by expiry; colonies with no running extractor under `idle_colonies` | Yes |
 | `pi_storage(character?, min_fill_percent?)` | Fill level of every non-empty launchpad, storage facility and command center, fullest first: used / total m3, percent and contents per structure. `min_fill_percent` (default 0) keeps only the fuller ones. Amounts are from the last time the colony was viewed in the game client | Yes |
 | `character_skills(character, filter?)` | Skill names and levels, optionally filtered by name | Yes |
 | `skill_queue(character?)` | Skill in training + target level + finish, queue end, number of queued skills, `paused` / `empty` | Yes |
 | `wallet(character?)` | ISK balance per character and total | Yes |
-| `market_orders(character?)` | Open buy / sell orders: item, price, remaining / total volume, location, expiry. `best_price` and `outbid` for orders at Jita 4-4 | Yes |
+| `market_orders(character?)` | Open buy / sell orders: item, price, remaining / total volume, location, expiry. `best_price` and `outbid` for orders at Jita 4-4, and for PLEX orders anywhere against the global PLEX market | Yes |
 | `assets(character?, search?)` | With `search`: matching items grouped by location (items inside containers / ships are attributed to their station / structure). Without `search`: a per-location summary. At most 200 rows, `truncated` if cut | Yes |
 | `industry_jobs(character?)` | Active industry jobs: activity, product, runs, end date, hours left, status; jobs ready for delivery are flagged `ready` | Yes |
 | `wallet_activity(character?, days?)` | Wallet journal and market transactions over the last `days` (1–30, default 30): income, expenses, net, fees and taxes, totals per journal `ref_type`, and sold / bought items (quantity, ISK, average price). `top_sold` ranks sales across all characters. ISK moved between your own logged-in characters is reported as `transfers_between_own_characters` and left out of income / expenses | Yes |
 | `jump_clones(character?)` | Home station, jump clones (location, implants), implants of the active clone, last clone jump and when the next one is possible (24 h minus 1 h per Infomorph Synchronizing level) | Yes |
 | `loyalty_points(character?)` | Loyalty points per NPC corporation, largest first, and the per-corporation sum across characters | Yes |
+| `lp_offers(corporation?, character?, basis?, min_daily_volume?, limit?)` | LP store offers ranked by ISK per LP when the reward is sold at Jita 4-4: after ISK cost, required items (at Jita sell), sales tax and, for `basis` `sell`, broker fee (from the logged-in character with the lowest fees; standings ignored). The unit price is never above the 30-day average in The Forge. Blueprint copies, rewards without market orders and rewards trading less than `min_daily_volume` a day (default 1) are left out and counted under `skipped`. Without `corporation`: up to 5 corporations where you hold at least 10,000 LP, which can take about half a minute on the first call | Only for LP held and own fees |
 | `standings(character?)` | NPC standings toward factions, corporations and agents: raw, effective after Connections / Diplomacy, and the highest agent level each one unlocks (L2 1.0, L3 3.0, L4 5.0, L5 7.0) | Yes |
 
 Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `since`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
@@ -247,7 +248,7 @@ The code follows the <https://esi.evetech.net/meta/openapi.json> schema (OpenAPI
 
 - Player structure names are resolved via `/universe/structures/{id}`. The token of the character that requested the data is tried first; if refused, the other logged-in characters with the `esi-universe.read_structures.v1` scope are tried in login order, and the first success is cached for everyone. Refusals (401/403/404) are cached per character+structure pair, so the same pair is not requested again and the error limit is not spent. If no character has access, `Structure #<id>` is returned. No system name is appended: the `/characters/{id}/orders`, `/industry/jobs` and `/assets` responses have no field giving the structure's system (orders only has `region_id`).
 
-Note: PLEX now trades on the global PLEX market and has no orders in Jita; the tool returns an explanation in a `note` field in such cases. PI data in ESI only updates when the colony is viewed in game (`last_update`).
+Note: PLEX trades only on the global PLEX market, which ESI exposes as region 19000001; prices and history for it come from there, with a `note` field saying so. PI data in ESI only updates when the colony is viewed in game (`last_update`).
 
 ## Tests
 
@@ -257,7 +258,7 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
-Fixture tests (`time`, `config`, `pi`, `market`, `character`, `activity`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+Fixture tests (`time`, `config`, `pi`, `market`, `character`, `activity`, `standings`, `lp`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, LP store value, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
 Summary output (subtests hidden):
 

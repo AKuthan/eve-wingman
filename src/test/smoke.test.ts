@@ -16,6 +16,7 @@ import { EsiClient } from "../esi.js";
 import { NameResolver } from "../names.js";
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
+import { lpOffers } from "../lp.js";
 import { marketHistory } from "../market.js";
 import { piColonies, piExpiring, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
@@ -42,6 +43,7 @@ const ALL_TOOLS = [
   "wallet_activity",
   "jump_clones",
   "loyalty_points",
+  "lp_offers",
   "standings",
 ];
 const characters = (await loadConfig()).characters;
@@ -72,10 +74,28 @@ test("jita_prices returns sell/buy for known items and reports unknown ones", as
   assert.ok(trit.sell_min! >= trit.buy_max!, "spread is non-negative");
   const mex = r.prices.find((p) => p.name === "Mexallon");
   assert.ok(mex && mex.sell_min! > 0, "lower-case name resolved and priced");
-  // PLEX trades on the global PLEX market, not in station: expect an explanatory note.
+  // PLEX trades on the global PLEX market, not in station: priced there, with a note.
   const plex = r.prices.find((p) => p.name === "PLEX");
-  assert.ok(plex && plex.sell_min === null && plex.note);
+  assert.ok(plex && plex.sell_min! > 0 && plex.buy_max! > 0 && /global PLEX market/.test(plex.note!));
   console.log("  Tritanium:", trit.sell_min, "/", trit.buy_max, " Mexallon:", mex.sell_min, "/", mex.buy_max);
+});
+
+test("market_history of PLEX uses the global PLEX market", async () => {
+  const [plex] = (await marketHistory(ctx, ["PLEX"], 30)).items;
+  assert.ok("average_price" in plex, JSON.stringify(plex));
+  assert.equal(plex.region_id, 19000001);
+  assert.ok(plex.average_price > 0 && plex.avg_daily_volume > 0);
+});
+
+test("lp_offers values a public LP store without a login", async () => {
+  // Small store (hundreds of requests otherwise); no characters, so no LP and untrained fees.
+  const r = await lpOffers({ ...ctx, characters: async () => [] }, { corporation: "Wiyrkomi Corporation", limit: 3 });
+  const c = r.corporations[0];
+  assert.ok("skipped" in c, JSON.stringify(c));
+  assert.ok(c.total_offers > 0 && c.offers.length > 0);
+  for (const o of c.offers) assert.ok(o.unit_price > 0 && o.lp_cost > 0 && o.unit_price <= o.average_price_30d, o.item);
+  assert.ok(c.offers.every((o, i) => i === 0 || c.offers[i - 1].isk_per_lp >= o.isk_per_lp), "best first");
+  console.log(`  Wiyrkomi: ${c.offers[0].item} ${c.offers[0].isk_per_lp} ISK/LP of ${c.total_offers} offers`);
 });
 
 test("repeated calls are served from cache (no extra network)", async () => {
