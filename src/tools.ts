@@ -1,5 +1,5 @@
 import { getAccessToken } from "./auth.js";
-import { type CharacterRecord, loadConfig } from "./config.js";
+import { PROFILE_SCOPES, type CharacterRecord, loadConfig } from "./config.js";
 import { EsiClient } from "./esi.js";
 import { NameResolver } from "./names.js";
 
@@ -147,8 +147,13 @@ export async function findCharacters(ctx: Context, name?: string): Promise<Chara
 /** Throws (without touching the network) when the character's token lacks `scope`. */
 export function requireScope(character: CharacterRecord, scope: string): void {
   if (!character.scopes.includes(scope)) {
+    const pi: readonly string[] = PROFILE_SCOPES.pi;
+    // A PI-only login gets no further by repeating it: the profile does not ask for the scope.
+    const piOnly = character.scopes.length > 0 && !pi.includes(scope) && character.scopes.every((s) => pi.includes(s));
     throw new Error(
-      `Character ${character.name} is missing the ${scope} scope. Run \`eve-wingman login\` again for this character.`,
+      `Character ${character.name} is missing the ${scope} scope. ` +
+        (piOnly ? "If this installation uses the pi profile, run `eve-wingman setup --profile full` first. " : "") +
+        "Run `eve-wingman login` again for this character.",
     );
   }
 }

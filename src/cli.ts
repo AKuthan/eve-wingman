@@ -3,7 +3,7 @@ import path from "node:path";
 import { promises as fs } from "node:fs";
 import { spawn } from "node:child_process";
 import { login, logout } from "./auth.js";
-import { DEFAULT_CALLBACK_PORT, SCOPES, configDir, configResolution, loadConfig, missingScopes, saveConfig, type AppConfig } from "./config.js";
+import { type AppConfig, DEFAULT_CALLBACK_PORT, PROFILES, PROFILE_SCOPES, type Profile, configDir, configResolution, loadConfig, missingScopes, resolveProfile, saveConfig } from "./config.js";
 import { DEFAULT_DASHBOARD_PORT, startDashboard } from "./dashboard.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
 import { DEFAULT_EVERY_MINUTES, TASK_NAME, installTask, removeTask, taskStatus } from "./notifyTask.js";
@@ -15,8 +15,9 @@ const HELP = `eve-wingman — local MCP server for EVE Online ESI
 
 Usage:
   eve-wingman                         Start the MCP server on stdio (what Claude runs)
-  eve-wingman setup --client-id <id> [--port <port>]
-                                  Save your EVE SSO application's client ID
+  eve-wingman setup [--client-id <id>] [--port <port>] [--profile pi|full]
+                                  Save your EVE SSO application's client ID and what logins ask for:
+                                  pi = planets only (default for new installations), full = all tools
   eve-wingman login                   Log in one character (run once per character)
   eve-wingman list                    Show logged-in characters
   eve-wingman logout <character>      Remove a character and its keychain entry
@@ -33,7 +34,9 @@ Usage:
                                   and whether each has a token in the OS credential store
 
 Config dir: ${configDir()}
-Scopes requested: ${SCOPES.join(" ")}
+Scopes requested:
+  pi:   ${PROFILE_SCOPES.pi.join(" ")}
+  full: ${PROFILE_SCOPES.full.join(" ")}
 Default callback URL: http://localhost:${DEFAULT_CALLBACK_PORT}/callback
 `;
 
@@ -58,11 +61,13 @@ async function doctor() {
   if (typeof cfg === "string") out.push(`(${cfg})`);
   else {
     out.push(`Client ID: ${cfg.clientId ? "set" : "not set"}${process.env.EVE_CLIENT_ID ? " (EVE_CLIENT_ID overrides)" : ""}`);
+    const profile = resolveProfile(cfg);
+    out.push(`Profile: ${profile}${cfg.profile ? "" : " (not saved)"}`);
     out.push(`Characters (${cfg.characters.length}):`);
     for (const c of cfg.characters) {
       // Only presence is reported; the token value is never kept or printed.
       const hasToken = loadRefreshToken(c.id) !== undefined;
-      const missing = missingScopes(c);
+      const missing = missingScopes(c, profile);
       out.push(`  ${c.name} (${c.id})  token in credential store: ${hasToken ? "yes" : "NO - run eve-wingman login"}`);
       out.push(`    scopes: ${c.scopes.join(", ") || "(none)"}`);
       if (missing.length) out.push(`    missing scopes: ${missing.join(", ")} - run eve-wingman login again`);
@@ -100,7 +105,7 @@ async function dashboard(args: string[]) {
   const port = p !== undefined ? Number(p) : DEFAULT_DASHBOARD_PORT;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be an integer 1-65535");
   // The log callback is dropped: it would print the authorization URL, which contains `state`.
-  const d = await startDashboard({ ctx: createContext(), port, login: (open) => login(() => {}, open) });
+  const d = await startDashboard({ ctx: createContext(), port, login: (open) => login(() => {}, open), profile: async () => resolveProfile(await loadConfig()) });
   console.log(`EVE Wingman dashboard: ${d.url}  (Ctrl+C to stop)`);
   if (!args.includes("--no-open")) openBrowser(d.url);
   const stop = () => {
@@ -124,15 +129,22 @@ async function main() {
     case "setup": {
       const clientId = arg(rest, "--client-id");
       const port = arg(rest, "--port");
-      if (!clientId) throw new Error("Usage: eve-wingman setup --client-id <id> [--port <port>]");
+      const profile = arg(rest, "--profile") as Profile | undefined;
+      if (rest.includes("--profile") && !PROFILES.includes(profile as Profile)) throw new Error(`--profile must be ${PROFILES.join(" or ")}`);
+      if (!clientId && !profile) throw new Error("Usage: eve-wingman setup [--client-id <id>] [--port <port>] [--profile pi|full]");
       const cfg = await loadConfig();
-      cfg.clientId = clientId;
+      // Resolved before the client ID is stored: saving one must not turn a new installation into "full".
+      cfg.profile = profile ?? resolveProfile(cfg);
+      if (clientId) cfg.clientId = clientId;
       if (port) cfg.callbackPort = Number(port);
       await saveConfig(cfg);
+      console.log(`Profile: ${cfg.profile}. Logins ask for: ${PROFILE_SCOPES[cfg.profile].join(" ")}`);
+      if (cfg.characters.length) console.log("Characters already logged in keep the access they have; log in again to add more.");
       console.log(`Saved. Callback URL to register: http://localhost:${cfg.callbackPort ?? DEFAULT_CALLBACK_PORT}/callback`);
       return;
     }
     case "login": {
+      if (resolveProfile(await loadConfig()) === "pi") console.log("EVE calls the permission \"manage planets\"; EVE Wingman only reads your colonies.\n");
       const c = await login();
       console.log(`Logged in ${c.name} (${c.id}). Refresh token stored in the OS keychain.`);
       return;

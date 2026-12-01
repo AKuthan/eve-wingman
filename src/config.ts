@@ -17,6 +17,8 @@ export interface CharacterRecord {
 export interface AppConfig {
   clientId?: string;
   callbackPort?: number;
+  /** Which scopes a login asks for; see resolveProfile(). */
+  profile?: Profile;
   characters: CharacterRecord[];
 }
 
@@ -41,8 +43,35 @@ export const SCOPES = [
 
 export type Scope = (typeof SCOPES)[number];
 
-/** Scopes this version asks for that the character's last login did not grant. */
-export const missingScopes = (c: Pick<CharacterRecord, "scopes">): Scope[] => SCOPES.filter((s) => !c.scopes.includes(s));
+/** pi: planets only; full: everything. */
+export const PROFILES = ["pi", "full"] as const;
+export type Profile = (typeof PROFILES)[number];
+
+export const PROFILE_SCOPES: Record<Profile, readonly Scope[]> = {
+  pi: ["esi-planets.manage_planets.v1"],
+  full: SCOPES,
+};
+
+/**
+ * The saved profile. Without one, an installation that already has a client ID or characters predates
+ * profiles and stays on full; a new one gets pi, so nobody is asked for more than they need.
+ */
+export function resolveProfile(cfg: AppConfig): Profile {
+  if (cfg.profile === undefined) return cfg.clientId || cfg.characters.length ? "full" : "pi";
+  if (!PROFILES.includes(cfg.profile)) throw new Error(`Unknown profile "${cfg.profile}" in the config; expected ${PROFILES.join(" or ")}.`);
+  return cfg.profile;
+}
+
+/** Scopes the profile asks for that the character's last login did not grant. */
+export const missingScopes = (c: Pick<CharacterRecord, "scopes">, profile: Profile = "full"): Scope[] =>
+  PROFILE_SCOPES[profile].filter((s) => !c.scopes.includes(s));
+
+/**
+ * Scopes a character has now and would lose to a new login only because the profile did not ask for them.
+ * Saving such a login would silently take data away from tools that work today.
+ */
+export const droppedScopes = (existing: Pick<CharacterRecord, "scopes"> | undefined, granted: readonly string[], profile: Profile): Scope[] =>
+  SCOPES.filter((s) => existing?.scopes.includes(s) && !granted.includes(s) && !PROFILE_SCOPES[profile].includes(s));
 
 export interface ConfigDirOptions {
   env?: NodeJS.ProcessEnv;

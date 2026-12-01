@@ -105,7 +105,7 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
     assert.equal(r.headers["cache-control"], "no-store");
     assert.equal(r.headers["access-control-allow-origin"], undefined, "no CORS");
     const s = JSON.parse(r.body);
-    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "logins", "pi", "pi_forecast", "pi_storage", "skill_queue", "timezone", "wallet", "wallet_activity"]);
+    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "logins", "pi", "pi_forecast", "pi_storage", "profile", "skill_queue", "timezone", "wallet", "wallet_activity"]);
     assert.equal(s.timezone, localTimeZone());
     assert.match(s.generated_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.match(s.generated_at_local, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
@@ -584,4 +584,38 @@ test("binding: only 127.0.0.1", async () => {
   } finally {
     await d.close();
   }
+});
+
+test("pi profile: only PI sections are fetched, and only the PI scope can be missing", async () => {
+  const PI = "esi-planets.manage_planets.v1";
+  const chars = [character(3003, "Cat Cole", [PI]), character(3004, "Dan Dole", [])];
+  const fake = fakeContext(handler, chars);
+  const f = fakeLogin();
+  const d = await startDashboard({ ctx: fake.ctx, port: 0, webDir, profile: async () => "pi", ...f });
+  try {
+    const s = JSON.parse((await get(d, "/api/summary")).body);
+    assert.equal(s.profile, "pi");
+    assert.deepEqual(
+      Object.keys(s).sort(),
+      ["generated_at", "generated_at_local", "logins", "pi", "pi_forecast", "pi_storage", "profile", "timezone"],
+    );
+    assert.deepEqual(s.logins.characters.map((c: { missing_scopes: string[] }) => c.missing_scopes), [[], [PI]]);
+    assert.deepEqual(fake.calls.filter((c) => /wallet|skillqueue|industry|clones/.test(c.path)), []);
+
+    await post(d);
+    await settle();
+    f.runs[0].resolve(chars[0]);
+    await settle();
+    assert.deepEqual((await status(d)).missing_scopes, []);
+  } finally {
+    await d.close();
+  }
+});
+
+test("full profile: the summary says so and keeps every section", async () => {
+  await withDashboard({}, async (d) => {
+    const s = JSON.parse((await get(d, "/api/summary")).body);
+    assert.equal(s.profile, "full");
+    for (const name of Object.keys(SECTIONS)) assert.ok(name in s, name);
+  });
 });

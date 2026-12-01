@@ -59,8 +59,10 @@ const STRINGS = {
       sso_refused: "EVE did not grant the login.",
       port_in_use: "the callback port is in use. Is \"eve-wingman login\" running in a terminal, or another dashboard?",
       no_client_id: "no client ID is configured. Run \"eve-wingman setup --client-id <id>\" once.",
+      would_narrow: "this character is already logged in with more access than the pi profile asks for. Nothing was changed. Log it out first (\"eve-wingman logout <character>\") to reduce its access, or run \"eve-wingman setup --profile full\".",
       failed: "unexpected error. Run \"eve-wingman login\" in a terminal to see the details.",
     },
+    login_pi_note: "EVE calls the permission \"manage planets\"; EVE Wingman only reads your colonies.",
     login_lost: "the dashboard was restarted while the login was in progress.",
     login_unreachable: "the dashboard server does not answer.",
     login_sample: "Sample data: logging in is turned off here.",
@@ -867,13 +869,15 @@ const TABS = { pi: S.tab_pi, characters: S.tab_characters, market: S.tab_market 
 const TAB_KEYS = Object.keys(TABS);
 const tabButton = (key) => document.getElementById(`tab-${key}`);
 
+/** The pi profile has only PI data, so its page has only the PI tab. */
+let tabKeys = TAB_KEYS;
 let currentTab = null;
 const tabScroll = {}; // scroll position of each tab that was left
 
 /** The tab named by the URL hash ("#/characters"); PI when there is none. */
 function tabFromHash() {
   const key = location.hash.replace(/^#\//, "");
-  return TAB_KEYS.includes(key) ? key : "pi";
+  return tabKeys.includes(key) ? key : "pi";
 }
 
 function showTab(key) {
@@ -893,6 +897,12 @@ function showTab(key) {
   if (!first) window.scrollTo(0, target);
 }
 
+function setProfile(profile) {
+  tabKeys = profile === "pi" ? ["pi"] : TAB_KEYS;
+  $("#tabs").hidden = tabKeys.length === 1;
+  showTab(tabFromHash());
+}
+
 function selectTab(key) {
   history.replaceState(null, "", `#/${key}`);
   showTab(key);
@@ -908,11 +918,11 @@ function initTabs() {
     bar.append(b);
   }
   bar.addEventListener("keydown", (e) => {
-    const i = TAB_KEYS.indexOf(currentTab);
-    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TAB_KEYS.length - 1 }[e.key];
+    const i = tabKeys.indexOf(currentTab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabKeys.length - 1 }[e.key];
     if (next === undefined || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
-    const key = TAB_KEYS[(next + TAB_KEYS.length) % TAB_KEYS.length];
+    const key = tabKeys[(next + tabKeys.length) % tabKeys.length];
     selectTab(key);
     tabButton(key).focus({ preventScroll: true });
   });
@@ -1026,7 +1036,7 @@ function renderStrip(data, colonies) {
       if (!isObj(data[section]) || sectionError(data[section]) !== null) failed[tab].add(`section:${section}`);
       for (const name of failedIn(data[section])) failed[tab].add(name);
     }
-    for (const key of TAB_KEYS) {
+    for (const key of tabKeys) {
       const n = counts[key] + failed[key].size;
       const badge = tabButton(key).querySelector(".tab-badge");
       badge.hidden = n === 0;
@@ -1060,14 +1070,17 @@ function render(data) {
   tickers = [];
   const focusKey = document.activeElement?.dataset?.focus;
   const colonies = buildColonies(data.pi, data.pi_storage, data.pi_forecast);
+  setProfile(data.profile);
   const sections = [
     () => renderLogins(data.logins),
     () => renderPi(data.pi, data.pi_storage, data.pi_forecast, colonies),
-    () => renderSkills(data.skill_queue),
-    () => renderIndustry(data.industry),
-    () => renderWallet(data.wallet),
-    () => renderClones(data.clones),
-    () => renderTrading(data.wallet_activity),
+    ...(tabKeys.length === 1 ? [] : [
+      () => renderSkills(data.skill_queue),
+      () => renderIndustry(data.industry),
+      () => renderWallet(data.wallet),
+      () => renderClones(data.clones),
+      () => renderTrading(data.wallet_activity),
+    ]),
   ];
   for (const s of sections) s(); // each section catches its own errors
   renderStrip(data, colonies);
@@ -1148,6 +1161,7 @@ function showLoginPending(st) {
   showLoginNotice("info",
     st.joined ? S.login_joined : null,
     [S.login_pending, st.requested ? S.login_pending_for(st.requested.name) : null].filter(Boolean).join(" "),
+    lastData?.profile === "pi" ? S.login_pi_note : null,
     S.login_pending_hint);
 }
 

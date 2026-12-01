@@ -24,7 +24,7 @@ import type { AddressInfo } from "node:net";
 import { jumpClones, walletActivity } from "./activity.js";
 import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
-import { type CharacterRecord, missingScopes } from "./config.js";
+import { type CharacterRecord, type Profile, missingScopes } from "./config.js";
 import { piExpiring, piForecast, piStorage } from "./pi.js";
 import { localTimeZone, toLocal } from "./time.js";
 import type { Context } from "./tools.js";
@@ -49,15 +49,21 @@ export const SECTIONS: Record<SectionName, Section> = {
   clones: (ctx) => jumpClones(ctx),
 };
 
-/** Logged-in characters and the scopes each one still lacks (no network). */
-async function logins(ctx: Context) {
+/** The pi profile has no access to the rest, so those sections are left out instead of failing. */
+const PROFILE_SECTIONS: Record<Profile, readonly SectionName[]> = {
+  pi: ["pi", "pi_storage", "pi_forecast"],
+  full: Object.keys(SECTIONS) as SectionName[],
+};
+
+/** Logged-in characters and the scopes of the profile each one still lacks (no network). */
+async function logins(ctx: Context, profile: Profile) {
   const characters = await ctx.characters();
-  return { characters: characters.map((c) => ({ character: c.name, character_id: c.id, missing_scopes: missingScopes(c) })) };
+  return { characters: characters.map((c) => ({ character: c.name, character_id: c.id, missing_scopes: missingScopes(c, profile) })) };
 }
 
 /** Builds the /api/summary body. A section that throws becomes `{ error }`; the others still return. */
-export async function buildSummary(ctx: Context, sections: Record<SectionName, Section> = SECTIONS) {
-  const names = Object.keys(sections) as SectionName[];
+export async function buildSummary(ctx: Context, sections: Record<SectionName, Section> = SECTIONS, profile: Profile = "full") {
+  const names = PROFILE_SECTIONS[profile];
   const results = await Promise.all(
     names.map(async (name) => {
       try {
@@ -67,12 +73,13 @@ export async function buildSummary(ctx: Context, sections: Record<SectionName, S
       }
     }),
   );
-  const loginList = await logins(ctx).catch((err) => ({ error: (err as Error)?.message ?? String(err) }));
+  const loginList = await logins(ctx, profile).catch((err) => ({ error: (err as Error)?.message ?? String(err) }));
   const generatedAt = new Date().toISOString();
   return {
     generated_at: generatedAt,
     generated_at_local: toLocal(generatedAt),
     timezone: localTimeZone(),
+    profile,
     logins: loginList,
     ...Object.fromEntries(names.map((n, i) => [n, results[i]])),
   };
@@ -127,6 +134,8 @@ export interface DashboardOptions {
   now?: () => number;
   /** Section implementations (tests). */
   sections?: Record<SectionName, Section>;
+  /** Scope profile, read for every summary and login result (default "full"). */
+  profile?: () => Promise<Profile>;
   /** Login implementation. Without it POST /api/login answers 501. */
   login?: LoginFn;
   /** Opens the sign-in page (default: the system's default browser). */
@@ -181,6 +190,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   const ttl = opts.ttlMs ?? SUMMARY_TTL_MS;
   const now = opts.now ?? Date.now;
   const sections = opts.sections ?? SECTIONS;
+  const profile = opts.profile ?? (async (): Promise<Profile> => "full");
 
   let cached: { at: number; body: string } | undefined;
   let inflight: Promise<string> | undefined;
@@ -195,7 +205,8 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     if (cached && now() - cached.at < ttl) return Promise.resolve(cached.body);
     if (!inflight) {
       const gen = generation;
-      inflight = buildSummary(opts.ctx, sections)
+      inflight = profile()
+        .then((p) => buildSummary(opts.ctx, sections, p))
         .then((s) => {
           const body = JSON.stringify(s);
           if (gen === generation) cached = { at: now(), body };
@@ -236,12 +247,12 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     // There is one callback port, so loginStatus.state === "pending" is the lock.
     void (async () => run(open))()
       .then(
-        (c): LoginStatus => ({
+        async (c): Promise<LoginStatus> => ({
           ...base,
           state: "success",
           character: { id: c.id, name: c.name },
           mismatch: requested !== undefined && requested.id !== c.id,
-          missing_scopes: missingScopes(c),
+          missing_scopes: missingScopes(c, await profile().catch((): Profile => "full")),
         }),
         (err): LoginStatus => {
           // Raw messages can quote SSO responses; only the code is logged or sent.
