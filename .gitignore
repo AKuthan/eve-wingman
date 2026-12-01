@@ -3,3 +3,4 @@ dist/
 *.log
 .claude/
 NEXT_SESSION.md
+_site/

@@ -31,6 +31,10 @@ const STRINGS = {
     fetch_failed: (msg) => `Could not load data: ${msg}. Showing the last successful data, if any.`,
     http_error: (status) => `HTTP ${status}`,
     footer: (tz) => `Times shown in ${tz}. Data stays on this machine; refreshes every 5 minutes.`,
+    footer_demo: (tz) => `Times shown in ${tz}. Sample data only.`,
+    demo_notice: "This is a demo with made-up characters. It has no login and no real EVE data. EVE Wingman itself runs on your own computer. ",
+    demo_link: "Source code and setup",
+    demo_url: "https://github.com/AKuthan/eve-wingman",
     legal: 'EVE Wingman is an unofficial community tool and is not affiliated with CCP Games. © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf.',
 
     login: "Log in character",
@@ -184,7 +188,9 @@ const S = STRINGS.en;
 // ---- config --------------------------------------------------------------------------
 
 const params = new URLSearchParams(location.search);
-const SAMPLE = params.has("sample");
+// Set by scripts/build-demo.mjs in the public demo, which has no server behind it.
+const DEMO = document.documentElement.hasAttribute("data-demo");
+const SAMPLE = DEMO || params.has("sample");
 const DATA_URL = SAMPLE ? "sample-summary.json" : "/api/summary";
 const REFETCH_MS = 5 * 60_000;
 const TICK_MS = 60_000;
@@ -1067,7 +1073,7 @@ function render(data) {
   renderStrip(data, colonies);
   // The rebuilt controls replace the focused one; put the focus back on its successor.
   if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
-  $("#footer").textContent = S.footer(data.timezone ?? "?");
+  $("#footer").textContent = (DEMO ? S.footer_demo : S.footer)(data.timezone ?? "?");
   renderLastUpdated();
 }
 
@@ -1253,6 +1259,15 @@ function init() {
   const badge = $("#sample-badge");
   badge.textContent = S.sample_badge;
   badge.hidden = !SAMPLE;
+  if (DEMO) {
+    $("#login").hidden = true;
+    const link = document.createElement("a");
+    link.href = S.demo_url;
+    link.textContent = S.demo_link;
+    const notice = $("#demo-notice");
+    notice.append(S.demo_notice, link);
+    notice.hidden = false;
+  }
   for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
