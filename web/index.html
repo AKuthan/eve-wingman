@@ -29,39 +29,46 @@
 
   <div id="login-notice" class="banner" role="status" aria-live="polite" hidden></div>
 
-  <main class="layout">
-    <section id="logins" class="panel panel-wide" aria-labelledby="logins-title" hidden>
-      <h2 id="logins-title"></h2>
-      <div class="panel-body"></div>
-    </section>
-    <section id="pi" class="panel panel-wide" aria-labelledby="pi-title">
-      <h2 id="pi-title"></h2>
-      <div class="panel-body"></div>
-    </section>
-    <section id="storage" class="panel panel-wide" aria-labelledby="storage-title">
-      <h2 id="storage-title"></h2>
-      <div class="panel-body"></div>
-    </section>
-    <section id="skills" class="panel" aria-labelledby="skills-title">
-      <h2 id="skills-title"></h2>
-      <div class="panel-body"></div>
-    </section>
-    <section id="industry" class="panel" aria-labelledby="industry-title">
-      <h2 id="industry-title"></h2>
-      <div class="panel-body"></div>
-    </section>
-    <section id="clones" class="panel" aria-labelledby="clones-title">
-      <h2 id="clones-title"></h2>
-      <div class="panel-body"></div>
-    </section>
-    <section id="wallet" class="panel" aria-labelledby="wallet-title">
-      <h2 id="wallet-title"></h2>
-      <div class="panel-body"></div>
-    </section>
-    <section id="trading" class="panel panel-span2" aria-labelledby="trading-title">
-      <h2 id="trading-title"></h2>
-      <div class="panel-body"></div>
-    </section>
+  <details id="logins" class="panel logins" hidden>
+    <summary><h2 id="logins-title"></h2></summary>
+    <div class="panel-body"></div>
+  </details>
+
+  <section id="strip" class="strip" hidden></section>
+
+  <div id="tabs" class="tabs" role="tablist"></div>
+
+  <main>
+    <div id="panel-pi" class="layout" role="tabpanel" aria-labelledby="tab-pi" tabindex="0" hidden>
+      <section id="pi" class="panel panel-wide" aria-labelledby="pi-title">
+        <h2 id="pi-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+    </div>
+    <div id="panel-characters" class="layout" role="tabpanel" aria-labelledby="tab-characters" tabindex="0" hidden>
+      <section id="skills" class="panel" aria-labelledby="skills-title">
+        <h2 id="skills-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+      <section id="industry" class="panel" aria-labelledby="industry-title">
+        <h2 id="industry-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+      <section id="clones" class="panel" aria-labelledby="clones-title">
+        <h2 id="clones-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+    </div>
+    <div id="panel-market" class="layout" role="tabpanel" aria-labelledby="tab-market" tabindex="0" hidden>
+      <section id="wallet" class="panel" aria-labelledby="wallet-title">
+        <h2 id="wallet-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+      <section id="trading" class="panel panel-span2" aria-labelledby="trading-title">
+        <h2 id="trading-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+    </div>
   </main>
 
   <footer class="footer muted" id="footer"></footer>
