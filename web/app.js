@@ -31,6 +31,7 @@ const STRINGS = {
     fetch_failed: (msg) => `Could not load data: ${msg}. Showing the last successful data, if any.`,
     http_error: (status) => `HTTP ${status}`,
     footer: (tz) => `Times shown in ${tz}. Data stays on this machine; refreshes every 5 minutes.`,
+    legal: 'EVE Wingman is an unofficial community tool and is not affiliated with CCP Games. © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf.',
 
     login: "Log in character",
     login_again: "Log in again",
@@ -1244,6 +1245,7 @@ async function resumeLogin() {
 function init() {
   document.title = S.title;
   $("#title").textContent = S.title;
+  $("#legal").textContent = S.legal;
   $("#refresh").textContent = S.refresh;
   $("#refresh").addEventListener("click", () => load());
   $("#login").textContent = S.login;

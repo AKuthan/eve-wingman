@@ -3,6 +3,8 @@
 A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It lets Claude fetch live game data.
 
 > EVE Wingman is an unofficial community tool and is not affiliated with CCP Games. EVE Online and all related marks belong to CCP hf.
+>
+> © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf.
 
 | Tool | What it does | Login needed |
 |---|---|---|
@@ -11,7 +13,7 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | `pi_colonies(character?, with_value?)` | Colonies: system, planet, type, extractor product + expiry, what the factories produce, launchpad / storage / command center contents (`storage`). With `with_value`, stored goods are valued at Jita sell / buy and colony and character totals are returned. All characters if none given | Yes |
 | `pi_expiring(within_hours?, character?)` | Extractors that have expired or will expire within `within_hours` (default 24) in one list, sorted by expiry; colonies with no running extractor under `idle_colonies` | Yes |
 | `pi_storage(character?, min_fill_percent?)` | Fill level of every non-empty launchpad, storage facility and command center, fullest first: used / total m3, percent and contents per structure. `min_fill_percent` (default 0) keeps only the fuller ones. Amounts are from the last time the colony was viewed in the game client | Yes |
-| `pi_forecast(character?, hours?)` | Estimated state of every colony, simulated from its last ESI snapshot with the game's extraction formula, factories and routes: storage fill now and at the end of the forecast, when each structure gets full, when extraction and production end, and what is lost. `hours` 1–336, default 72. Anything done in the game after the snapshot (`as_of`) is unknown | Yes |
+| `pi_forecast(character?, hours?)` | **Experimental: not yet verified against in-game amounts.** Estimated state of every colony, simulated from its last ESI snapshot with the game's extraction formula, factories and routes: storage fill now and at the end of the forecast, when each structure gets full, when extraction and production end, and what is lost. `hours` 1–336, default 72. Anything done in the game after the snapshot (`as_of`) is unknown | Yes |
 | `character_skills(character, filter?)` | Skill names and levels, optionally filtered by name | Yes |
 | `skill_queue(character?)` | Skill in training + target level + finish, queue end, number of queued skills, `paused` / `empty` | Yes |
 | `wallet(character?)` | ISK balance per character and total | Yes |
@@ -304,3 +306,7 @@ node dist/cli.js setup --client-id <CLIENT_ID>
 Then run `node dist/cli.js login` once per character (log out of EVE in the browser between accounts) and add the setting from
 "Connecting to Claude" with that computer's folder path. The client ID stays the same; there is no need to recreate the EVE
 application.
+
+## License
+
+EVE Wingman's own code is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`); see [LICENSE](LICENSE). EVE Online names, data and other CCP materials are not covered by it and remain the property of CCP hf.
