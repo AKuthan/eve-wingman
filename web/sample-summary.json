@@ -118,6 +118,14 @@
         "reason": "extractors have no expiry_time (no program running)",
         "last_update": "2026-11-22T11:48:00Z",
         "last_update_local": "2026-11-22T14:48:00+03:00"
+      },
+      {
+        "character": "Kestrel Moro",
+        "system": "Amamake",
+        "planet": "Amamake VI",
+        "reason": "no extractors installed",
+        "last_update": "2026-11-23T10:15:00Z",
+        "last_update_local": "2026-11-23T13:15:00+03:00"
       }
     ],
     "errors": [
@@ -143,6 +151,23 @@
           {
             "item": "Water",
             "amount": 55000
+          }
+        ],
+        "last_update": "2026-11-23T16:00:00Z",
+        "last_update_local": "2026-11-23T19:00:00+03:00"
+      },
+      {
+        "character": "Aria Venn",
+        "system": "Hek",
+        "planet": "Hek VII",
+        "structure": "Gas Launchpad",
+        "used_m3": 7100,
+        "capacity_m3": 10000,
+        "fill_percent": 71,
+        "contents": [
+          {
+            "item": "Coolant",
+            "amount": 4733
           }
         ],
         "last_update": "2026-11-23T16:00:00Z",

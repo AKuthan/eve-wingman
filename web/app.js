@@ -11,6 +11,9 @@
 // (now - generated_at), rounded to whole minutes, so generated_at ≈ now and the
 // countdowns look like they would on a fresh real response.
 //
+// Layout: a strip with one tile per character (always visible) above three tabs. The selected tab
+// is in the URL hash ("#/characters"). Hidden tabs are rendered too, so their badges stay current.
+//
 // All data is inserted with textContent / text nodes only (never innerHTML).
 
 // ---- UI strings (English). Add other languages by adding a sibling object. ------------
@@ -57,27 +60,52 @@ const STRINGS = {
     login_unreachable: "the dashboard server does not answer.",
     login_sample: "Sample data: logging in is turned off here.",
 
-    pi_title: "PI extractors",
-    pi_count: (n) => (n === 1 ? "1 running" : `${n} running`),
+    unknown: "?",
+    none: "–",
+
+    tabs_label: "Dashboard sections",
+    tab_pi: "PI",
+    tab_characters: "Characters",
+    tab_market: "Wallet & Trading",
+    tab_alerts: (n) => (n === 1 ? "1 needs attention" : `${n} need attention`),
+
+    strip_label: "Characters: next extractor to end and what needs attention",
+    tile_clear: "All clear",
+    tile_no_extractor: "no extractor running",
+    tile_no_planets: "no planets",
+    tile_unknown: "PI not available",
+    alert_expired: (n) => `${n} expired`,
+    alert_soon: (n) => `${n} ending soon`,
+    alert_stopped: (n) => `${n} stopped`,
+    alert_full: (n) => `${n} nearly full`,
+    alert_queue_empty: "Queue empty",
+    alert_queue_paused: "Queue paused",
+    alert_ready: (n) => (n === 1 ? "1 job ready" : `${n} jobs ready`),
+    alert_permissions: "Permissions",
+    alert_error: "Load error",
+
+    pi_title: "Planets",
+    pi_count: (n) => (n === 1 ? "1 planet" : `${n} planets`),
     pi_col_character: "Character",
-    pi_col_where: "System / Planet",
-    pi_col_product: "Product",
+    pi_col_planet: "Planet",
+    pi_col_product: "Extractor",
     pi_col_ends: "Ends",
     pi_col_remaining: "Remaining",
-    pi_none: "No running extractors.",
+    pi_col_storage: "Storage",
+    pi_col_fill: "Fill",
+    pi_col_viewed: "As of",
+    pi_sort: "Sort",
+    pi_sort_time: "Ends soonest",
+    pi_sort_fill: "Fullest",
+    pi_none: "No planets.",
     pi_unknown_product: "Unknown product",
-    pi_idle_title: "Idle colonies",
-    pi_idle_last_update: (t) => `last viewed ${t}`,
+    pi_stopped: "No program running",
+    pi_factory: "No extractors (factory planet)",
     pi_errors_title: "Characters that could not be loaded",
-
-    storage_title: "PI storage",
-    storage_count: (n) => `${n} nearly full`,
-    storage_col_structure: "Structure",
-    storage_col_fill: "Fill",
-    storage_col_viewed: "As of",
-    storage_none: "All storage is empty.",
-    storage_unknown: "?",
-    storage_note: "Contents as of the last time the colony was viewed in the game.",
+    pi_extractors_error: (msg) => `Could not load the extractors: ${msg}`,
+    pi_storage_error: (msg) => `Could not load the storage levels: ${msg}`,
+    storage_empty: "Empty",
+    pi_storage_note: "Storage contents are from the last time the colony was viewed in the game (\"As of\").",
 
     skills_title: "Skill queues",
     skills_current: "Training",
@@ -198,6 +226,12 @@ function formatDuration(ms) {
   if (h > 0) return `${h} ${S.dur_h} ${m} ${S.dur_m}`;
   return `${m} ${S.dur_m}`;
 }
+
+/** Age in its largest unit: "3 h", "2 d". */
+const formatAge = (ms) => {
+  const text = formatDuration(ms);
+  return text === S.less_than_minute ? text : text.split(" ").slice(0, 2).join(" ");
+};
 
 const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?([+-]\d{2}:\d{2}|Z)$/;
 
@@ -330,133 +364,169 @@ function renderLogins(logins) {
   });
 }
 
-function renderPi(pi) {
-  setSection("pi", S.pi_title, () => {
-    const err = sectionError(pi);
-    if (err) return { nodes: [errorBox(S.section_error(err))] };
-    if (!isObj(pi)) return { nodes: [errorBox(S.section_error("missing"))] };
-
-    const extractors = (Array.isArray(pi.extractors) ? pi.extractors : [])
-      .slice()
-      .sort((a, b) => (parseMs(a?.expiry_time) ?? Infinity) - (parseMs(b?.expiry_time) ?? Infinity));
-    const nodes = [];
-
-    if (extractors.length === 0) {
-      nodes.push(el("div", { class: "empty" }, S.pi_none));
-    } else {
-      const rows = el("div", { class: "rows", role: "table" });
-      rows.append(
-        el("div", { class: "pi-row pi-head", role: "row" },
-          el("span", { class: "char", role: "columnheader" }, S.pi_col_character),
-          el("span", { class: "where", role: "columnheader" }, S.pi_col_where),
-          el("span", { class: "product", role: "columnheader" }, S.pi_col_product),
-          el("span", { class: "ends", role: "columnheader" }, S.pi_col_ends),
-          el("span", { class: "remaining", role: "columnheader" }, S.pi_col_remaining),
-        ),
-      );
-      for (const x of extractors) {
-        const remaining = el("span", { class: "remaining num", role: "cell" });
-        const row = el("div", { class: "pi-row", role: "row" },
-          el("span", { class: "char", role: "cell" }, charName(x)),
-          el("span", { class: "where", role: "cell" },
-            x.system ?? "", el("span", { class: "planet-sys" }, " / "), x.planet ?? ""),
-          el("span", { class: "product", role: "cell" }, x.product ?? S.pi_unknown_product),
-          el("span", { class: "ends", role: "cell", title: x.expiry_time_local ?? "" }, formatLocal(x.expiry_time_local)),
-          remaining,
-        );
-        const end = parseMs(x.expiry_time);
-        addTicker((now) => {
-          if (end === null) {
-            remaining.textContent = "";
-            return;
-          }
-          const left = end - now;
-          remaining.textContent = left <= 0 ? S.expired : formatDuration(left);
-          row.className = `pi-row ${urgencyClass(left)}`.trim();
-        });
-        rows.append(row);
-      }
-      nodes.push(rows);
-    }
-
-    const idle = Array.isArray(pi.idle_colonies) ? pi.idle_colonies : [];
-    if (idle.length) {
-      nodes.push(el("h3", { class: "subhead" }, S.pi_idle_title));
-      nodes.push(
-        el("ul", { class: "idle-list" },
-          idle.map((c) =>
-            el("li", null,
-              el("strong", null, charName(c)),
-              el("span", null, `${c.system ?? ""} / ${c.planet ?? ""}`),
-              el("span", { class: "reason" }, c.reason ?? ""),
-              c.last_update_local ? el("span", { class: "when" }, S.pi_idle_last_update(formatLocal(c.last_update_local))) : null,
-            ),
-          ),
-        ),
-      );
-    }
-
-    const errors = Array.isArray(pi.errors) ? pi.errors : [];
-    if (errors.length) {
-      nodes.push(el("h3", { class: "subhead" }, S.pi_errors_title));
-      for (const e of errors) nodes.push(errorBox(`${charName(e)}: ${e?.error ?? ""}`));
-    }
-
-    return { nodes, count: S.pi_count(extractors.length) };
-  });
+/** Error message that keeps `name` from having data in `section`: the whole section's, or that character's. */
+function listError(section, name) {
+  if (!isObj(section)) return S.section_error("missing");
+  const own = (Array.isArray(section.errors) ? section.errors : []).find((e) => charName(e) === name);
+  return sectionError(section) ?? own?.error ?? null;
 }
 
-function renderStorage(st) {
-  setSection("storage", S.storage_title, () => {
-    const err = sectionError(st);
-    if (err) return { nodes: [errorBox(S.section_error(err))] };
-    if (!isObj(st) || !Array.isArray(st.structures)) return { nodes: [errorBox(S.section_error("missing"))] };
+const objects = (list) => (Array.isArray(list) ? list.filter(isObj) : []);
 
-    const structures = st.structures.filter(isObj);
-    const errors = Array.isArray(st.errors) ? st.errors : [];
+/** Joins extractors, idle colonies and storage into one entry per colony (character + planet). */
+function buildColonies(pi, st) {
+  const byKey = new Map();
+  const get = (x) => {
+    const key = JSON.stringify([charName(x), x.planet, x.system]);
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        char: charName(x), planet: x.planet ?? x.system ?? "?", extractors: [], storage: [],
+        idleReason: null, viewed: null, viewedLocal: "",
+      });
+    }
+    const colony = byKey.get(key);
+    if (parseMs(x.last_update) !== null) {
+      colony.viewed = parseMs(x.last_update);
+      colony.viewedLocal = x.last_update_local;
+    }
+    return colony;
+  };
+  for (const x of objects(pi?.extractors)) get(x).extractors.push({ product: x.product, end: parseMs(x.expiry_time), endLocal: x.expiry_time_local });
+  for (const x of objects(pi?.idle_colonies)) get(x).idleReason = String(x.reason ?? "");
+  for (const x of objects(st?.structures)) {
+    get(x).storage.push({ name: String(x.structure ?? "?"), fill: typeof x.fill_percent === "number" ? x.fill_percent : null, contents: objects(x.contents) });
+  }
+
+  const colonies = [...byKey.values()];
+  for (const c of colonies) {
+    c.extractors.sort((a, b) => compare(a.end ?? Infinity, b.end ?? Infinity));
+    c.storage.sort((a, b) => compare(b.fill ?? -1, a.fill ?? -1));
+    c.end = c.extractors[0]?.end ?? null;
+    c.fill = c.storage[0]?.fill ?? -1;
+    // A colony without any extractor is a factory planet, not a stopped one.
+    c.factory = c.idleReason === "no extractors installed";
+    c.stopped = c.idleReason !== null && !c.factory;
+  }
+  return colonies;
+}
+
+function colonyLevel(c, now) {
+  const left = c.end === null ? Infinity : c.end - now;
+  if (c.stopped || left < RED_BELOW_MS || c.fill >= FILL_RED) return "lvl-red";
+  if (left < YELLOW_BELOW_MS || c.fill >= FILL_YELLOW) return "lvl-yellow";
+  return "";
+}
+
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const soonest = (c) => (c.stopped ? -Infinity : c.end ?? Infinity);
+const SORTS = {
+  time: { label: S.pi_sort_time, compare: (a, b) => compare(soonest(a), soonest(b)) },
+  fill: { label: S.pi_sort_fill, compare: (a, b) => compare(b.fill, a.fill) },
+};
+let sortBy = "time";
+let applySort = () => {};
+
+function setSort(key) {
+  sortBy = key;
+  applySort();
+}
+
+/** Short structure name: the planet type in front ("Barren Launchpad") repeats on every row. */
+const shortStructure = (name) => /(Launchpad|Storage Facility|Command Center)$/.exec(name)?.[0] ?? name;
+
+function colonyRow(c, pi, st) {
+  const exCell = el("span", { class: "extractors", role: "cell" });
+  if (!c.extractors.length) {
+    const unknown = !c.idleReason && listError(pi, c.char) !== null;
+    exCell.append(el("span", { class: c.stopped ? "stopped" : "muted" },
+      c.stopped ? S.pi_stopped : c.factory ? S.pi_factory : unknown ? S.unknown : S.none));
+  }
+  for (const x of c.extractors) {
+    const remaining = el("span", { class: "remaining num" });
+    const line = el("span", { class: "ex-line" },
+      el("span", { class: "product" }, x.product ?? S.pi_unknown_product),
+      el("span", { class: "ends muted" }, formatLocal(x.endLocal)),
+      remaining);
+    exCell.append(line);
+    addTicker((now) => {
+      if (x.end === null) return;
+      remaining.textContent = x.end <= now ? S.expired : formatDuration(x.end - now);
+      line.className = `ex-line ${urgencyClass(x.end - now)}`.trim();
+    });
+  }
+
+  const stCell = el("span", { class: "storage", role: "cell" });
+  if (!c.storage.length) stCell.append(el("span", { class: "muted" }, listError(st, c.char) === null ? S.storage_empty : S.unknown));
+  for (const x of c.storage) {
+    const inner = el("span", { class: "fill-bar-in" });
+    inner.style.width = `${Math.min(100, Math.max(0, x.fill ?? 0))}%`; // CSSOM: allowed by the CSP, unlike a style attribute
+    const contents = x.contents.map((i) => `${i.item ?? "?"}: ${Number(i.amount ?? 0).toLocaleString("en-US")}`);
+    const lvl = x.fill === null ? "" : x.fill >= FILL_RED ? "lvl-red" : x.fill >= FILL_YELLOW ? "lvl-yellow" : "";
+    stCell.append(el("span", { class: `st-line ${lvl}`.trim(), title: [x.name, ...contents].join("\n") },
+      el("span", { class: "muted" }, shortStructure(x.name)),
+      el("span", { class: "fill-bar", "aria-hidden": "true" }, inner),
+      el("span", { class: "remaining num" }, x.fill === null ? S.unknown : `${x.fill.toFixed(1)}%`)));
+  }
+
+  const viewed = el("span", { class: "viewed muted", role: "cell", title: formatLocal(c.viewedLocal) });
+  addTicker((now) => {
+    viewed.textContent = c.viewed === null ? S.none : S.ago(formatAge(now - c.viewed));
+  });
+
+  const row = el("div", { role: "row" },
+    el("span", { class: "char", role: "cell" }, c.char),
+    el("span", { class: "planet", role: "cell" }, c.planet),
+    exCell, stCell, viewed);
+  addTicker((now) => {
+    row.className = `colony ${colonyLevel(c, now)}`.trim();
+  });
+  return row;
+}
+
+function renderPi(pi, st, colonies) {
+  setSection("pi", S.pi_title, () => {
     const nodes = [];
-    if (!structures.length) {
-      if (!errors.length) nodes.push(el("div", { class: "empty" }, S.storage_none));
+    if (sectionError(pi) !== null || !isObj(pi)) nodes.push(errorBox(S.pi_extractors_error(sectionError(pi) ?? "missing")));
+    if (sectionError(st) !== null || !isObj(st)) nodes.push(errorBox(S.pi_storage_error(sectionError(st) ?? "missing")));
+
+    applySort = () => {};
+    if (!colonies.length) {
+      if (!nodes.length) nodes.push(el("div", { class: "empty" }, S.pi_none));
     } else {
-      const rows = el("div", { class: "rows", role: "table" },
-        el("div", { class: "pi-row pi-head", role: "row" },
-          el("span", { class: "char", role: "columnheader" }, S.pi_col_character),
-          el("span", { class: "where", role: "columnheader" }, S.pi_col_where),
-          el("span", { class: "product", role: "columnheader" }, S.storage_col_structure),
-          el("span", { class: "ends", role: "columnheader" }, S.storage_col_viewed),
-          el("span", { class: "remaining", role: "columnheader" }, S.storage_col_fill),
-        ),
-      );
-      for (const x of structures) {
-        const pct = typeof x.fill_percent === "number" ? x.fill_percent : null;
-        const lvl = pct === null ? "" : pct >= FILL_RED ? "lvl-red" : pct >= FILL_YELLOW ? "lvl-yellow" : "";
-        const inner = el("span", { class: "fill-bar-in" });
-        inner.style.width = `${Math.min(100, Math.max(0, pct ?? 0))}%`; // CSSOM: allowed by the CSP, unlike a style attribute
-        const contents = (Array.isArray(x.contents) ? x.contents : [])
-          .map((i) => `${i?.item ?? "?"}: ${Number(i?.amount ?? 0).toLocaleString("en-US")}`)
-          .join("\n");
-        rows.append(
-          el("div", { class: `pi-row ${lvl}`.trim(), role: "row", title: contents },
-            el("span", { class: "char", role: "cell" }, charName(x)),
-            el("span", { class: "where", role: "cell" },
-              x.system ?? "", el("span", { class: "planet-sys" }, " / "), x.planet ?? ""),
-            el("span", { class: "product", role: "cell" }, x.structure ?? "?"),
-            el("span", { class: "ends", role: "cell" }, formatLocal(x.last_update_local)),
-            el("span", { class: "remaining num", role: "cell" },
-              pct === null ? S.storage_unknown : `${pct.toFixed(1)}%`,
-              el("span", { class: "fill-bar", "aria-hidden": "true" }, inner)),
-          ),
-        );
-      }
-      nodes.push(rows, el("div", { class: "when" }, S.storage_note));
+      const head = el("div", { class: "colony colony-head", role: "row" },
+        el("span", { role: "columnheader" }, S.pi_col_character),
+        el("span", { role: "columnheader" }, S.pi_col_planet),
+        el("span", { class: "ex-line", role: "columnheader" },
+          el("span", null, S.pi_col_product), el("span", { class: "ends" }, S.pi_col_ends), el("span", { class: "remaining" }, S.pi_col_remaining)),
+        el("span", { class: "st-line", role: "columnheader" },
+          el("span", null, S.pi_col_storage), el("span"), el("span", { class: "remaining" }, S.pi_col_fill)),
+        el("span", { class: "viewed", role: "columnheader" }, S.pi_col_viewed));
+      const rows = el("div", { class: "rows", role: "table", "aria-labelledby": "pi-title" });
+      const items = colonies.map((c) => ({ c, row: colonyRow(c, pi, st) }));
+      const buttons = Object.entries(SORTS).map(([key, sort]) => {
+        const b = el("button", { type: "button", class: "sort", "data-focus": `sort-${key}` }, sort.label);
+        b.addEventListener("click", () => setSort(key));
+        return [key, b];
+      });
+      applySort = () => {
+        for (const [key, b] of buttons) b.setAttribute("aria-pressed", String(key === sortBy));
+        rows.replaceChildren(head, ...items.slice().sort((a, b) => SORTS[sortBy].compare(a.c, b.c)).map((x) => x.row));
+      };
+      applySort();
+      nodes.push(
+        el("div", { class: "sorts", role: "group", "aria-label": S.pi_sort },
+          el("span", { class: "muted", "aria-hidden": "true" }, S.pi_sort), buttons.map(([, b]) => b)),
+        rows,
+        el("div", { class: "when pi-note" }, S.pi_storage_note));
     }
 
-    if (errors.length) {
+    const errors = new Map(); // both sections usually fail with the same message
+    for (const e of [...objects(pi?.errors), ...objects(st?.errors)]) errors.set(`${charName(e)}: ${e.error ?? ""}`, true);
+    if (errors.size) {
       nodes.push(el("h3", { class: "subhead" }, S.pi_errors_title));
-      for (const e of errors) nodes.push(errorBox(`${charName(e)}: ${e?.error ?? ""}`));
+      for (const msg of errors.keys()) nodes.push(errorBox(msg));
     }
-    const full = structures.filter((x) => x.fill_percent >= FILL_RED).length;
-    return { nodes, count: full ? S.storage_count(full) : null };
+    return { nodes, count: colonies.length ? S.pi_count(colonies.length) : null };
   });
 }
 
@@ -573,8 +643,7 @@ function renderIndustry(ind) {
         );
         const end = parseMs(j.end_date);
         addTicker((now) => {
-          // Mirrors industryJobs(): an "active" job past end_date is ready.
-          const ready = j.ready === true || j.status === "ready" || (j.status === "active" && end !== null && end <= now);
+          const ready = jobReady(j, now);
           readyFlags[i] = ready;
           row.classList.toggle("ready", ready);
           if (ready) remaining.textContent = S.industry_ready;
@@ -751,6 +820,181 @@ function renderTrading(wa) {
   });
 }
 
+// ---- tabs ----------------------------------------------------------------------------
+
+const TABS = { pi: S.tab_pi, characters: S.tab_characters, market: S.tab_market };
+const TAB_KEYS = Object.keys(TABS);
+const tabButton = (key) => document.getElementById(`tab-${key}`);
+
+let currentTab = null;
+const tabScroll = {}; // scroll position of each tab that was left
+
+/** The tab named by the URL hash ("#/characters"); PI when there is none. */
+function tabFromHash() {
+  const key = location.hash.replace(/^#\//, "");
+  return TAB_KEYS.includes(key) ? key : "pi";
+}
+
+function showTab(key) {
+  if (key === currentTab) return;
+  const strip = $("#strip");
+  // First visit: keep the tab bar where it is instead of jumping to the top of the page.
+  const target = tabScroll[key] ?? Math.min(window.scrollY, strip.offsetTop + strip.offsetHeight);
+  if (currentTab) tabScroll[currentTab] = window.scrollY;
+  const first = currentTab === null;
+  currentTab = key;
+  for (const k of TAB_KEYS) {
+    const selected = k === key;
+    document.getElementById(`panel-${k}`).hidden = !selected;
+    tabButton(k).setAttribute("aria-selected", String(selected));
+    tabButton(k).tabIndex = selected ? 0 : -1;
+  }
+  if (!first) window.scrollTo(0, target);
+}
+
+function selectTab(key) {
+  history.replaceState(null, "", `#/${key}`);
+  showTab(key);
+}
+
+function initTabs() {
+  const bar = $("#tabs");
+  bar.setAttribute("aria-label", S.tabs_label);
+  for (const key of TAB_KEYS) {
+    const b = el("button", { type: "button", role: "tab", id: `tab-${key}`, class: "tab", "aria-controls": `panel-${key}` },
+      TABS[key], el("span", { class: "tab-badge", hidden: "" }));
+    b.addEventListener("click", () => selectTab(key));
+    bar.append(b);
+  }
+  bar.addEventListener("keydown", (e) => {
+    const i = TAB_KEYS.indexOf(currentTab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TAB_KEYS.length - 1 }[e.key];
+    if (next === undefined || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    const key = TAB_KEYS[(next + TAB_KEYS.length) % TAB_KEYS.length];
+    selectTab(key);
+    tabButton(key).focus({ preventScroll: true });
+  });
+  window.addEventListener("hashchange", () => showTab(tabFromHash()));
+  showTab(tabFromHash());
+}
+
+// ---- character strip and tab badges ---------------------------------------------------
+
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", skill_queue: "characters", industry: "characters", clones: "characters", wallet: "market", wallet_activity: "market" };
+const charsOf = (section) => objects(characterList(section));
+const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
+/** Characters a section could not be loaded for. */
+const failedIn = (section) => [...objects(section?.errors), ...charsOf(section).filter((c) => typeof c.error === "string")].map(charName);
+const queueState = (q) => (!q || typeof q.error === "string" ? "" : q.empty || !q.current ? "empty" : q.paused ? "paused" : "");
+/** Mirrors industryJobs(): an "active" job past end_date is ready. */
+const jobReady = (j, now) => j.ready === true || j.status === "ready" || (j.status === "active" && parseMs(j.end_date) !== null && parseMs(j.end_date) <= now);
+
+/** What needs attention for one character: [color, text, action] per chip. */
+function characterAlerts(data, colonies, name, now) {
+  const mine = colonies.filter((c) => c.char === name);
+  const expired = mine.flatMap((c) => c.extractors).filter((x) => x.end !== null && x.end <= now).length;
+  const soon = mine.flatMap((c) => c.extractors).filter((x) => x.end !== null && x.end > now && x.end - now < RED_BELOW_MS).length;
+  const stopped = mine.filter((c) => c.stopped).length;
+  const full = mine.flatMap((c) => c.storage).filter((x) => x.fill >= FILL_RED).length;
+  const queue = queueState(ofChar(data.skill_queue, name));
+  const ready = objects(ofChar(data.industry, name)?.jobs).filter((j) => jobReady(j, now)).length;
+  const missing = ofChar(data.logins, name)?.missing_scopes?.length ?? 0;
+  const failed = Object.keys(SECTION_TAB).find((s) => failedIn(data[s]).includes(name));
+  return [
+    expired && ["red", S.alert_expired(expired), "pi"],
+    soon && ["red", S.alert_soon(soon), "pi"],
+    stopped && ["red", S.alert_stopped(stopped), "pi"],
+    full && ["red", S.alert_full(full), "pi-fill"],
+    queue === "empty" && ["red", S.alert_queue_empty, "characters"],
+    queue === "paused" && ["yellow", S.alert_queue_paused, "characters"],
+    ready && ["green", S.alert_ready(ready), "characters"],
+    missing && ["yellow", S.alert_permissions, "logins"],
+    failed && ["yellow", S.alert_error, SECTION_TAB[failed]],
+  ].filter(Boolean);
+}
+
+function followAlert(action) {
+  if (action === "logins") {
+    const panel = document.getElementById("logins");
+    panel.open = true;
+    panel.querySelector("summary").focus();
+    return;
+  }
+  if (currentTab === "pi" || action.startsWith("pi")) setSort(action === "pi-fill" ? "fill" : "time");
+  selectTab(action === "pi-fill" ? "pi" : action);
+  const strip = $("#strip");
+  window.scrollTo(0, strip.offsetTop + strip.offsetHeight);
+}
+
+function renderStrip(data, colonies) {
+  const lists = [data.logins, data.skill_queue, data.industry, data.wallet, data.wallet_activity, data.clones].flatMap(charsOf);
+  const names = [...new Set([...lists.map(charName), ...failedIn(data.pi), ...colonies.map((c) => c.char)])];
+  const tiles = names.map((name) => {
+    const mine = colonies.filter((c) => c.char === name);
+    const time = el("span");
+    const where = el("span", { class: "tile-where" });
+    const chips = el("div", { class: "tile-chips" });
+    const tile = el("article", null,
+      el("div", { class: "tile-name" }, name),
+      el("div", { class: "tile-main" }, time, where),
+      chips);
+    let shown = null;
+    addTicker((now) => {
+      const next = mine
+        .flatMap((c) => c.extractors.map((x) => ({ end: x.end, planet: c.planet })))
+        .filter((x) => x.end !== null && x.end > now)
+        .sort((a, b) => a.end - b.end)[0];
+      const left = next ? next.end - now : Infinity;
+      const lvl = urgencyClass(left);
+      time.className = `tile-time num ${lvl}`.trim();
+      time.textContent = next ? formatDuration(left) : S.none;
+      where.textContent = next ? next.planet : listError(data.pi, name) !== null ? S.tile_unknown : mine.length ? S.tile_no_extractor : S.tile_no_planets;
+      const alerts = characterAlerts(data, colonies, name, now);
+      const worst = mine.some((c) => colonyLevel(c, now) === "lvl-red") || alerts.some(([color]) => color === "red")
+        ? "lvl-red"
+        : lvl || (alerts.some(([color]) => color === "yellow") ? "lvl-yellow" : "");
+      tile.className = `tile ${worst}`.trim();
+      // Rebuilt only when something changed, so a focused chip keeps its focus.
+      const signature = JSON.stringify(alerts);
+      if (signature === shown) return;
+      shown = signature;
+      chips.replaceChildren(...(alerts.length
+        ? alerts.map(([color, text, action]) => {
+          const b = el("button", { type: "button", class: `badge badge-${color}`, "data-focus": `alert-${name}-${text.replace(/\d+ /, "")}` }, text);
+          b.addEventListener("click", () => followAlert(action));
+          return b;
+        })
+        : [el("span", { class: "muted" }, S.tile_clear)]));
+    });
+    return tile;
+  });
+  const strip = $("#strip");
+  strip.hidden = !tiles.length;
+  strip.replaceChildren(...tiles);
+
+  addTicker((now) => {
+    const counts = {
+      pi: colonies.filter((c) => colonyLevel(c, now) === "lvl-red").length,
+      characters: charsOf(data.skill_queue).filter((q) => queueState(q)).length
+        + charsOf(data.industry).flatMap((c) => objects(c.jobs)).filter((j) => jobReady(j, now)).length,
+      market: 0,
+    };
+    const failed = { pi: new Set(), characters: new Set(), market: new Set() };
+    for (const [section, tab] of Object.entries(SECTION_TAB)) {
+      if (!isObj(data[section]) || sectionError(data[section]) !== null) failed[tab].add(`section:${section}`);
+      for (const name of failedIn(data[section])) failed[tab].add(name);
+    }
+    for (const key of TAB_KEYS) {
+      const n = counts[key] + failed[key].size;
+      const badge = tabButton(key).querySelector(".tab-badge");
+      badge.hidden = n === 0;
+      badge.className = `tab-badge ${key === "pi" && counts.pi ? "tab-badge-red" : ""}`.trim();
+      badge.replaceChildren(el("span", { "aria-hidden": "true" }, n), el("span", { class: "sr-only" }, ` (${S.tab_alerts(n)})`));
+    }
+  });
+}
+
 // ---- loading ------------------------------------------------------------------------
 
 let lastData = null;
@@ -773,10 +1017,11 @@ function renderLastUpdated(now = Date.now()) {
 
 function render(data) {
   tickers = [];
+  const focusKey = document.activeElement?.dataset?.focus;
+  const colonies = buildColonies(data.pi, data.pi_storage);
   const sections = [
     () => renderLogins(data.logins),
-    () => renderPi(data.pi),
-    () => renderStorage(data.pi_storage),
+    () => renderPi(data.pi, data.pi_storage, colonies),
     () => renderSkills(data.skill_queue),
     () => renderIndustry(data.industry),
     () => renderWallet(data.wallet),
@@ -784,6 +1029,9 @@ function render(data) {
     () => renderTrading(data.wallet_activity),
   ];
   for (const s of sections) s(); // each section catches its own errors
+  renderStrip(data, colonies);
+  // The rebuilt controls replace the focused one; put the focus back on its successor.
+  if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   $("#footer").textContent = S.footer(data.timezone ?? "?");
   renderLastUpdated();
 }
@@ -969,9 +1217,11 @@ function init() {
   const badge = $("#sample-badge");
   badge.textContent = S.sample_badge;
   badge.hidden = !SAMPLE;
-  for (const [id, t] of [["pi", S.pi_title], ["storage", S.storage_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
+  $("#strip").setAttribute("aria-label", S.strip_label);
+  initTabs();
   renderLastUpdated();
   load();
   if (!SAMPLE) resumeLogin();

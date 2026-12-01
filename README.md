@@ -191,19 +191,17 @@ eve-wingman dashboard
 
 Options: `--port <n>` (default 8643), `--no-open` (only print the URL instead of opening the default browser). Stop with Ctrl+C.
 
-What it shows, in this order:
+At the top there is one tile per character, always visible: the time left on the extractor that ends next and its planet, plus what needs attention (extractors that have expired or have less than 3 h left, stopped colonies, storage at 80% or more, an empty or paused skill queue, jobs ready for delivery, missing permissions, load errors). Click one of these to go to it.
 
-1. **PI extractors.** Every running extractor, with the one ending soonest at the top: character, system / planet, product, end time (local) and a live countdown. Expired extractors are red, ones with less than 3 h left are red, and ones with less than 24 h left are yellow. Colonies with no running extractor are listed separately.
-2. **PI storage.** Fill level of every non-empty launchpad, storage facility and command center, fullest first. 80% and above is red, 60% and above is yellow; hover a row for its contents. Amounts are from the last time the colony was viewed in the game client ("As of").
-3. **Skill queues.** The current skill and level per character and time until the queue ends. Empty and paused queues are highlighted.
-4. **Industry jobs.** Jobs ready for delivery are highlighted; the rest show their remaining time.
-5. **Jump clones.** Per character: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
-6. **Wallet.** Balance per character and the total.
-7. **Trading.** Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
+Below the tiles are three tabs. A number on a tab is how many things in it need attention, also when the tab is not selected. The selected tab is part of the URL (`#/pi`, `#/characters`, `#/market`), so it survives a reload and can be bookmarked; arrow keys move between tabs.
+
+1. **PI.** One row per planet: character, planet, every extractor with its end time (local) and live countdown, the fill level of every non-empty launchpad, storage facility and command center (hover one for its contents), and how long ago the colony was viewed in the game client ("As of"; storage amounts date from then, hover for the exact time). Sort by **Ends soonest** (stopped colonies first) or **Fullest**. A planet is red when an extractor has expired or has less than 3 h left, no program is running, or a storage is at 80% or more; yellow below 24 h or from 60%. Planets without extractors are shown as factory planets and not as a problem.
+2. **Characters.** *Skill queues*: the current skill and level and time until the queue ends; empty and paused queues are highlighted. *Industry jobs*: jobs ready for delivery are highlighted; the rest show their remaining time. *Jump clones*: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
+3. **Wallet & Trading.** Balance per character and the total. Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
 
 ### Logging in from the dashboard
 
-**Log in character** (top right) adds a new character or renews the permissions of an existing one. Characters whose login lacks scopes this version needs are listed under **Missing permissions**, with the missing scopes and a **Log in again** button. Add those scopes to your application on the EVE developer page first (see Setup); EVE rejects scopes the application does not have.
+**Log in character** (top right) adds a new character or renews the permissions of an existing one. Characters whose login lacks scopes this version needs are listed under **Missing permissions** above the tiles (click to open), with the missing scopes and a **Log in again** button. Add those scopes to your application on the EVE developer page first (see Setup); EVE rejects scopes the application does not have.
 
 - The dashboard server opens EVE's sign-in page in your default browser, exactly like `eve-wingman login`, and the page waits up to 5 minutes for the result: success, failure or timeout. After a success the data is reloaded.
 - EVE decides which character you get: you pick it on EVE's page. If it is not the one whose button you pressed, the page says so.
