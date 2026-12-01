@@ -90,6 +90,8 @@ Once per character (4 accounts → 4 times). A browser opens; log in to EVE with
 eve-wingman login
 ```
 
+Or use the **Log in character** button on the [dashboard](#dashboard); no terminal needed after it is running.
+
 To switch between accounts you may need to log out of EVE in the browser or use a private window (the login link is also printed to the terminal).
 
 ```powershell
@@ -181,7 +183,7 @@ If the project folder is moved or renamed, run `notify-task install` again (the 
 
 ## Dashboard
 
-A local, read-only web page that shows all logged-in characters at a glance, without opening EVE or Claude:
+A local web page that shows all logged-in characters at a glance, without opening EVE or Claude. Game data is read-only; the only action on the page is logging in a character:
 
 ```powershell
 eve-wingman dashboard
@@ -199,18 +201,29 @@ What it shows, in this order:
 6. **Wallet.** Balance per character and the total.
 7. **Trading.** Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
 
+### Logging in from the dashboard
+
+**Log in character** (top right) adds a new character or renews the permissions of an existing one. Characters whose login lacks scopes this version needs are listed under **Missing permissions**, with the missing scopes and a **Log in again** button. Add those scopes to your application on the EVE developer page first (see Setup); EVE rejects scopes the application does not have.
+
+- The dashboard server opens EVE's sign-in page in your default browser, exactly like `eve-wingman login`, and the page waits up to 5 minutes for the result: success, failure or timeout. After a success the data is reloaded.
+- EVE decides which character you get: you pick it on EVE's page. If it is not the one whose button you pressed, the page says so.
+- Only one login can run at a time (there is one callback port). Pressing the button again while one is running reopens its sign-in page; a login running in a terminal is reported as "callback port is in use".
+- The sign-in link is not shown on the page or in the terminal, because it contains the login's `state`. To use a private window, run `eve-wingman login` in a terminal instead.
+- A Claude session that is already running keeps its old access token for up to 20 minutes, so a newly granted permission may work there only after that or after restarting Claude.
+
 The page re-fetches every 5 minutes; there is also a Refresh button. A character's error (for example a missing scope) is shown on that character's card and does not break the rest of the page.
 
-Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `wallet`, `wallet_activity` (30 days) and `jump_clones` (keys `industry`, `wallet_activity`, `clones`) in their usual shape, plus `pi_storage` (storage fill per structure), `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data.
+Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `wallet`, `wallet_activity` (30 days) and `jump_clones` (keys `industry`, `wallet_activity`, `clones`) in their usual shape, plus `pi_storage` (storage fill per structure), `logins` (each character's missing scopes), `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s, and dropped when a login ends. `POST /api/login` starts a login and `GET /api/login/status` reports it. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data (logging in is turned off there).
 
 The dashboard is for this computer only:
 
 - It listens on `127.0.0.1` only.
 - Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` are refused (DNS rebinding protection).
-- Only GET / HEAD are accepted, and no CORS headers are sent.
+- Only GET / HEAD are accepted, except `POST /api/login`. That one requires the dashboard's own `Origin`, a random token created at each server start in the `X-Eve-Wingman-Csrf` header, and a JSON body, so other web sites cannot start a login.
+- No CORS headers are sent, and the page cannot be shown in a frame (`X-Frame-Options: DENY`, `frame-ancestors 'none'`).
 - Static file paths cannot leave `web/`.
 - The page loads nothing from outside (Content-Security-Policy `default-src 'self'`) and sends data nowhere.
-- Tokens never appear in responses or logs.
+- EVE tokens, the authorization URL and code, `state` and the PKCE verifier never appear in responses or logs; login failures are reported as fixed codes.
 
 ## Security
 

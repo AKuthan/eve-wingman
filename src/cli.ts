@@ -3,7 +3,7 @@ import path from "node:path";
 import { promises as fs } from "node:fs";
 import { spawn } from "node:child_process";
 import { login, logout } from "./auth.js";
-import { DEFAULT_CALLBACK_PORT, SCOPES, configDir, configResolution, loadConfig, saveConfig, type AppConfig } from "./config.js";
+import { DEFAULT_CALLBACK_PORT, SCOPES, configDir, configResolution, loadConfig, missingScopes, saveConfig, type AppConfig } from "./config.js";
 import { DEFAULT_DASHBOARD_PORT, startDashboard } from "./dashboard.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
 import { DEFAULT_EVERY_MINUTES, TASK_NAME, installTask, removeTask, taskStatus } from "./notifyTask.js";
@@ -27,8 +27,8 @@ Usage:
                                   Run notify every <min> minutes (default ${DEFAULT_EVERY_MINUTES}) via Task Scheduler
   eve-wingman notify-task remove | status
   eve-wingman dashboard [--port <n>] [--no-open]
-                                  Local read-only dashboard at http://127.0.0.1:<n>/ (default ${DEFAULT_DASHBOARD_PORT}):
-                                  PI extractors, skill queues, industry jobs, wallets
+                                  Local dashboard at http://127.0.0.1:<n>/ (default ${DEFAULT_DASHBOARD_PORT}):
+                                  PI extractors, skill queues, industry jobs, wallets; character login button
   eve-wingman doctor                  Show the config folder in use, other copies, characters, scopes
                                   and whether each has a token in the OS credential store
 
@@ -62,7 +62,7 @@ async function doctor() {
     for (const c of cfg.characters) {
       // Only presence is reported; the token value is never kept or printed.
       const hasToken = loadRefreshToken(c.id) !== undefined;
-      const missing = SCOPES.filter((s) => !c.scopes.includes(s));
+      const missing = missingScopes(c);
       out.push(`  ${c.name} (${c.id})  token in credential store: ${hasToken ? "yes" : "NO - run eve-wingman login"}`);
       out.push(`    scopes: ${c.scopes.join(", ") || "(none)"}`);
       if (missing.length) out.push(`    missing scopes: ${missing.join(", ")} - run eve-wingman login again`);
@@ -99,7 +99,8 @@ async function dashboard(args: string[]) {
   const p = arg(args, "--port");
   const port = p !== undefined ? Number(p) : DEFAULT_DASHBOARD_PORT;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be an integer 1-65535");
-  const d = await startDashboard({ ctx: createContext(), port });
+  // The log callback is dropped: it would print the authorization URL, which contains `state`.
+  const d = await startDashboard({ ctx: createContext(), port, login: (open) => login(() => {}, open) });
   console.log(`EVE Wingman dashboard: ${d.url}  (Ctrl+C to stop)`);
   if (!args.includes("--no-open")) openBrowser(d.url);
   const stop = () => {

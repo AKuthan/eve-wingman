@@ -81,6 +81,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
 .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn:disabled { opacity: 0.6; cursor: progress; }
+.btn-primary { border-color: var(--accent); color: var(--accent); }
 
 .badge {
   display: inline-block;
@@ -107,6 +108,22 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
   border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
+
+.banner-info { border-color: var(--accent); background: var(--panel-2); }
+.banner-good { border-color: var(--green); background: var(--green-bg); }
+.banner-warn { border-color: var(--yellow); background: var(--yellow-bg); }
+.banner p { margin: 0; }
+.banner p + p { margin-top: 4px; }
+.banner a, .login-note a { color: var(--accent); }
+
+/* ---- missing permissions ------------------------------------------------------ */
+
+.login-note { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+.login-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.login-row > :first-child { min-width: 0; }
+.login-row .btn { flex: none; }
+.scope-list { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; padding: 0; font-size: 12px; color: var(--yellow); }
+.scope-list li { overflow-wrap: anywhere; }
 
 /* ---- layout ----------------------------------------------------------------- */
 
@@ -272,6 +289,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
   .banner { margin: 12px 16px 0; }
   .panel { padding: 12px; }
   .footer { padding: 8px 16px 20px; }
+  .login-row { flex-direction: column; align-items: stretch; }
 
   /* Extractor rows become two-line cards. */
   .pi-head { display: none; }

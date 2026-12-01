@@ -1,20 +1,30 @@
 /**
- * Local read-only dashboard: `eve-wingman dashboard`.
+ * Local dashboard: `eve-wingman dashboard`. Game data is read-only; the only action is starting an EVE SSO login.
  *
- *   GET /api/summary  PI extractors and storage, skill queues, industry jobs, wallets, wallet activity and jump clones in one JSON
- *   GET /api/health   { ok: true }
- *   GET /*            static files from web/ (`/` -> web/index.html)
+ *   GET  /api/summary       PI extractors and storage, skill queues, industry jobs, wallets, wallet activity, jump clones
+ *                           and each character's missing scopes in one JSON
+ *   GET  /api/health        { ok: true }
+ *   POST /api/login         starts an EVE SSO login, or reopens the sign-in page of the one in progress
+ *   GET  /api/login/status  state of the last login, plus the CSRF token POST /api/login wants
+ *   GET  /*                 static files from web/ (`/` -> web/index.html)
  *
- * Binds to 127.0.0.1 only, rejects foreign Host headers (DNS rebinding), serves GET/HEAD only,
- * sends no CORS headers. Tokens never leave the Context: responses carry tool output only.
+ * Binds to 127.0.0.1 only, rejects foreign Host headers (DNS rebinding), sends no CORS headers and
+ * refuses to be framed. Everything is GET/HEAD except POST /api/login, which needs this page's own
+ * Origin and the per-server CSRF token in a custom header.
+ *
+ * The server, not the page, opens the sign-in page, so the authorization URL (it contains `state`)
+ * never reaches a response or a log. EVE tokens never leave the Context / auth.ts.
  */
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { jumpClones, walletActivity } from "./activity.js";
+import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
+import { type CharacterRecord, missingScopes } from "./config.js";
 import { piExpiring, piStorage } from "./pi.js";
 import { localTimeZone, toLocal } from "./time.js";
 import type { Context } from "./tools.js";
@@ -38,6 +48,12 @@ export const SECTIONS: Record<SectionName, Section> = {
   clones: (ctx) => jumpClones(ctx),
 };
 
+/** Logged-in characters and the scopes each one still lacks (no network). */
+async function logins(ctx: Context) {
+  const characters = await ctx.characters();
+  return { characters: characters.map((c) => ({ character: c.name, character_id: c.id, missing_scopes: missingScopes(c) })) };
+}
+
 /** Builds the /api/summary body. A section that throws becomes `{ error }`; the others still return. */
 export async function buildSummary(ctx: Context, sections: Record<SectionName, Section> = SECTIONS) {
   const names = Object.keys(sections) as SectionName[];
@@ -50,11 +66,13 @@ export async function buildSummary(ctx: Context, sections: Record<SectionName, S
       }
     }),
   );
+  const loginList = await logins(ctx).catch((err) => ({ error: (err as Error)?.message ?? String(err) }));
   const generatedAt = new Date().toISOString();
   return {
     generated_at: generatedAt,
     generated_at_local: toLocal(generatedAt),
     timezone: localTimeZone(),
+    logins: loginList,
     ...Object.fromEntries(names.map((n, i) => [n, results[i]])),
   };
 }
@@ -73,6 +91,28 @@ const CONTENT_TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+/** Custom header carrying the CSRF token. A cross-origin page cannot send it without a CORS preflight, which is never granted. */
+export const CSRF_HEADER = "x-eve-wingman-csrf";
+const MAX_BODY = 1024;
+
+/** Runs one SSO login; calls `open` with the authorization URL. */
+export type LoginFn = (open: (url: string) => void) => Promise<CharacterRecord>;
+
+/** Public login state. Holds names, ids and codes only: no URL, state, code, verifier, token or raw error text. */
+export interface LoginStatus {
+  state: "idle" | "pending" | "success" | "error";
+  /** Identifies the attempt so a page only reports the one it was watching. */
+  attempt?: string;
+  /** Character whose button was pressed. EVE SSO may return another one. */
+  requested?: { id: number; name: string };
+  character?: { id: number; name: string };
+  /** The login returned a character other than `requested`. */
+  mismatch?: boolean;
+  /** Scopes the new login still lacks. */
+  missing_scopes?: string[];
+  error?: LoginErrorCode | "failed";
+}
+
 export interface DashboardOptions {
   ctx: Context;
   /** 0 picks a free port. */
@@ -86,6 +126,21 @@ export interface DashboardOptions {
   now?: () => number;
   /** Section implementations (tests). */
   sections?: Record<SectionName, Section>;
+  /** Login implementation. Without it POST /api/login answers 501. */
+  login?: LoginFn;
+  /** Opens the sign-in page (default: the system's default browser). */
+  openUrl?: (url: string) => void;
+}
+
+/** Reads a small body; undefined when it is larger than MAX_BODY (the rest is drained, not kept). */
+async function readBody(req: http.IncomingMessage): Promise<string | undefined> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req as AsyncIterable<Buffer>) {
+    size += c.length;
+    if (size <= MAX_BODY) chunks.push(c);
+  }
+  return size > MAX_BODY ? undefined : Buffer.concat(chunks).toString("utf8");
 }
 
 export interface Dashboard {
@@ -128,20 +183,78 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
 
   let cached: { at: number; body: string } | undefined;
   let inflight: Promise<string> | undefined;
+  let generation = 0;
+  /** Drops the cached summary and disowns one being computed, which may hold pre-login data. */
+  const invalidateSummary = () => {
+    generation++;
+    cached = undefined;
+    inflight = undefined;
+  };
   const summary = (): Promise<string> => {
     if (cached && now() - cached.at < ttl) return Promise.resolve(cached.body);
     if (!inflight) {
+      const gen = generation;
       inflight = buildSummary(opts.ctx, sections)
         .then((s) => {
           const body = JSON.stringify(s);
-          cached = { at: now(), body };
+          if (gen === generation) cached = { at: now(), body };
           return body;
         })
         .finally(() => {
-          inflight = undefined;
+          if (gen === generation) inflight = undefined;
         });
     }
     return inflight;
+  };
+
+  const csrfToken = randomBytes(32).toString("base64url");
+  const csrfOk = (given: unknown): boolean => {
+    if (typeof given !== "string") return false;
+    const a = Buffer.from(given);
+    const b = Buffer.from(csrfToken);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+  const openUrl = (url: string) => {
+    try {
+      (opts.openUrl ?? openBrowser)(url);
+    } catch {
+      console.error("dashboard: could not open the browser");
+    }
+  };
+  let loginStatus: LoginStatus = { state: "idle" };
+  /** Sign-in page of the login in progress. In memory only: it contains `state`. */
+  let pendingUrl: string | undefined;
+
+  const startLogin = (run: LoginFn, requested: LoginStatus["requested"]) => {
+    const base: LoginStatus = { state: "pending", attempt: randomBytes(8).toString("hex"), ...(requested ? { requested } : {}) };
+    loginStatus = base;
+    const open = (url: string) => {
+      pendingUrl = url;
+      openUrl(url);
+    };
+    // There is one callback port, so loginStatus.state === "pending" is the lock.
+    void (async () => run(open))()
+      .then(
+        (c): LoginStatus => ({
+          ...base,
+          state: "success",
+          character: { id: c.id, name: c.name },
+          mismatch: requested !== undefined && requested.id !== c.id,
+          missing_scopes: missingScopes(c),
+        }),
+        (err): LoginStatus => {
+          // Raw messages can quote SSO responses; only the code is logged or sent.
+          const error = err instanceof LoginError ? err.code : "failed";
+          console.error(`dashboard: login failed (${error})`);
+          return { ...base, state: "error", error };
+        },
+      )
+      .then((done) => {
+        pendingUrl = undefined;
+        // Before the status flips, so a page that sees "success" always fetches fresh data.
+        invalidateSummary();
+        loginStatus = done;
+      });
   };
 
   let port = opts.port;
@@ -150,6 +263,9 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       "Content-Type": type,
       "Content-Length": String(Buffer.byteLength(body)),
       "X-Content-Type-Options": "nosniff",
+      // No framing: the login button must not be clickjackable.
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": "frame-ancestors 'none'",
       ...extra,
     });
     res.end(head ? undefined : body);
@@ -159,18 +275,51 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   const sendError = (res: http.ServerResponse, head: boolean, status: number, message: string, extra: Record<string, string> = {}) =>
     sendJson(res, head, status, JSON.stringify({ error: message }), extra);
 
+  const handleLogin = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    // The Host header was already checked, so this is the dashboard's own origin.
+    if (req.headers.origin !== `http://${req.headers.host}`) return sendError(res, false, 403, "Forbidden origin");
+    if (!csrfOk(req.headers[CSRF_HEADER])) return sendError(res, false, 403, "Missing or invalid CSRF token");
+    if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) return sendError(res, false, 415, "Expected application/json");
+    if (!opts.login) return sendError(res, false, 501, "Login is not available");
+
+    const raw = await readBody(req);
+    if (raw === undefined) return sendError(res, false, 413, "Body too large");
+    let characterId: unknown;
+    try {
+      characterId = (JSON.parse(raw) as { character_id?: unknown } | null)?.character_id;
+    } catch {
+      return sendError(res, false, 400, "Bad request");
+    }
+    let requested: LoginStatus["requested"];
+    if (characterId !== undefined) {
+      const c = (await opts.ctx.characters()).find((x) => x.id === characterId);
+      if (!c) return sendError(res, false, 400, "Unknown character");
+      requested = { id: c.id, name: c.name };
+    }
+
+    // No await between this check and startLogin(): two requests cannot both start one.
+    const joined = loginStatus.state === "pending";
+    if (!joined) startLogin(opts.login, requested);
+    else if (pendingUrl !== undefined) openUrl(pendingUrl);
+    return sendJson(res, false, 202, JSON.stringify({ ...loginStatus, joined }));
+  };
+
   const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const method = req.method ?? "";
     const head = method === "HEAD";
     const hostHeader = req.headers.host;
     if (hostHeader !== `127.0.0.1:${port}` && hostHeader !== `localhost:${port}`) return sendError(res, head, 403, "Forbidden host");
-    if (method !== "GET" && !head) return sendError(res, false, 405, "Method not allowed", { Allow: "GET, HEAD" });
-
     const rawUrl = req.url ?? "/";
-    if (!rawUrl.startsWith("/")) return sendError(res, head, 400, "Bad request");
     const urlPath = rawUrl.split("?")[0].split("#")[0];
+    if (urlPath === "/api/login") {
+      if (method !== "POST") return sendError(res, head, 405, "Method not allowed", { Allow: "POST" });
+      return handleLogin(req, res);
+    }
+    if (method !== "GET" && !head) return sendError(res, false, 405, "Method not allowed", { Allow: "GET, HEAD" });
+    if (!rawUrl.startsWith("/")) return sendError(res, head, 400, "Bad request");
 
     if (urlPath === "/api/health") return sendJson(res, head, 200, JSON.stringify({ ok: true }));
+    if (urlPath === "/api/login/status") return sendJson(res, head, 200, JSON.stringify({ ...loginStatus, csrf_token: csrfToken }));
     if (urlPath === "/api/summary") {
       try {
         return sendJson(res, head, 200, await summary());

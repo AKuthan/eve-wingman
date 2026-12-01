@@ -2,6 +2,27 @@
   "generated_at": "2026-11-23T18:00:00Z",
   "generated_at_local": "2026-11-23T21:00:00+03:00",
   "timezone": "Europe/Istanbul",
+  "logins": {
+    "characters": [
+      { "character": "Aria Venn", "character_id": 2119000001, "missing_scopes": [] },
+      {
+        "character": "Kestrel Moro",
+        "character_id": 2119000002,
+        "missing_scopes": ["esi-characters.read_loyalty.v1", "esi-characters.read_standings.v1"]
+      },
+      {
+        "character": "Doran Shale",
+        "character_id": 2119000003,
+        "missing_scopes": [
+          "esi-clones.read_clones.v1",
+          "esi-clones.read_implants.v1",
+          "esi-characters.read_loyalty.v1",
+          "esi-characters.read_standings.v1"
+        ]
+      },
+      { "character": "Lyra Tesk", "character_id": 2119000004, "missing_scopes": [] }
+    ]
+  },
   "pi": {
     "note": "ESI only recalculates colonies when they are viewed in the game client; last_update shows when that was.",
     "timezone": "Europe/Istanbul",

@@ -21,12 +21,19 @@
     <div class="status">
       <span id="last-updated" class="muted" aria-live="polite"></span>
       <button id="refresh" type="button" class="btn"></button>
+      <button id="login" type="button" class="btn btn-primary"></button>
     </div>
   </header>
 
   <div id="banner" class="banner" role="alert" hidden></div>
 
+  <div id="login-notice" class="banner" role="status" aria-live="polite" hidden></div>
+
   <main class="layout">
+    <section id="logins" class="panel panel-wide" aria-labelledby="logins-title" hidden>
+      <h2 id="logins-title"></h2>
+      <div class="panel-body"></div>
+    </section>
     <section id="pi" class="panel panel-wide" aria-labelledby="pi-title">
       <h2 id="pi-title"></h2>
       <div class="panel-body"></div>

@@ -1,5 +1,9 @@
 // EVE Wingman dashboard (plain ES module, no dependencies, no external requests).
 //
+// The page is read-only except for the login buttons: POST /api/login asks the local server to open
+// EVE's sign-in page in the default browser; the page then polls GET /api/login/status. It never
+// sees the sign-in URL or any EVE token. Login is off in sample mode.
+//
 // Data source: GET /api/summary (same origin). With `?sample` in the URL the page loads
 // ./sample-summary.json instead. Sample mode time shift: every timestamp in the sample is
 // relative to a fixed generated_at (2026-11-23T18:00:00Z). On load the app shifts all
@@ -24,6 +28,34 @@ const STRINGS = {
     fetch_failed: (msg) => `Could not load data: ${msg}. Showing the last successful data, if any.`,
     http_error: (status) => `HTTP ${status}`,
     footer: (tz) => `Times shown in ${tz}. Data stays on this machine; refreshes every 5 minutes.`,
+
+    login: "Log in character",
+    login_again: "Log in again",
+    login_reopen: "Reopen sign-in page",
+    login_panel_title: "Missing permissions",
+    login_panel_count: (n) => (n === 1 ? "1 character" : `${n} characters`),
+    login_panel_note: "First add these scopes to your application on the EVE developer page, then log in again and pick the same character: ",
+    login_dev_link: "developers.eveonline.com",
+    login_dev_url: "https://developers.eveonline.com/applications",
+    login_starting: "Starting the login…",
+    login_pending: "Waiting for EVE sign-in in your default browser. You have 5 minutes.",
+    login_pending_for: (name) => `Pick ${name} on the EVE page.`,
+    login_joined: "A login was already in progress; its sign-in page was opened again.",
+    login_pending_hint: "To use another account, log out of EVE in that browser first.",
+    login_success: (name) => `Logged in ${name}.`,
+    login_mismatch: (got, wanted) => `You asked for ${wanted}, but EVE returned ${got}. ${got} was saved; ${wanted} was not changed.`,
+    login_still_missing: (scopes) => `Still missing: ${scopes}. Add them to your application on the EVE developer page, then log in again.`,
+    login_failed: (msg) => `Login failed: ${msg}`,
+    login_errors: {
+      timeout: "no answer from EVE within 5 minutes. If EVE showed an \"invalid scope\" error, add the missing scopes to your application on the EVE developer page and try again.",
+      sso_refused: "EVE did not grant the login.",
+      port_in_use: "the callback port is in use. Is \"eve-wingman login\" running in a terminal, or another dashboard?",
+      no_client_id: "no client ID is configured. Run \"eve-wingman setup --client-id <id>\" once.",
+      failed: "unexpected error. Run \"eve-wingman login\" in a terminal to see the details.",
+    },
+    login_lost: "the dashboard was restarted while the login was in progress.",
+    login_unreachable: "the dashboard server does not answer.",
+    login_sample: "Sample data: logging in is turned off here.",
 
     pi_title: "PI extractors",
     pi_count: (n) => (n === 1 ? "1 running" : `${n} running`),
@@ -122,6 +154,8 @@ const SAMPLE = params.has("sample");
 const DATA_URL = SAMPLE ? "sample-summary.json" : "/api/summary";
 const REFETCH_MS = 5 * 60_000;
 const TICK_MS = 60_000;
+const LOGIN_POLL_MS = 1500;
+const LOGIN_POLL_MAX_FAILURES = 5;
 const HOUR = 3_600_000;
 const RED_BELOW_MS = 3 * HOUR;
 const YELLOW_BELOW_MS = 24 * HOUR;
@@ -265,6 +299,35 @@ function setSection(id, title, build) {
     console.error(err);
     body.replaceChildren(errorBox(S.render_error(err?.message ?? String(err))));
   }
+}
+
+/** Characters whose login lacks scopes; the whole panel is hidden when there are none. */
+function renderLogins(logins) {
+  const section = document.getElementById("logins");
+  const err = sectionError(logins);
+  const missing = (characterList(logins) ?? []).filter((c) => isObj(c) && Array.isArray(c.missing_scopes) && c.missing_scopes.length);
+  section.hidden = !err && !missing.length;
+  if (section.hidden) return;
+  setSection("logins", S.login_panel_title, () => {
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const cards = el("div", { class: "cards" });
+    for (const c of missing) {
+      const btn = el("button", { type: "button", class: "btn login-again" }, S.login_again);
+      btn.setAttribute("aria-label", `${S.login_again}: ${charName(c)}`);
+      btn.disabled = loginBusy;
+      btn.addEventListener("click", () => startLogin(c.character_id));
+      cards.append(
+        el("div", { class: "card warn login-row" },
+          el("div", null,
+            el("strong", null, charName(c)),
+            el("ul", { class: "scope-list" }, c.missing_scopes.map((s) => el("li", null, s)))),
+          btn),
+      );
+    }
+    const note = el("div", { class: "login-note" }, S.login_panel_note,
+      el("a", { href: S.login_dev_url, target: "_blank", rel: "noopener noreferrer" }, S.login_dev_link));
+    return { nodes: [note, cards], count: S.login_panel_count(missing.length) };
+  });
 }
 
 function renderPi(pi) {
@@ -693,6 +756,7 @@ function renderTrading(wa) {
 let lastData = null;
 let lastLoadedAt = null; // browser time of the last successful fetch
 let loading = false;
+let reloadWanted = false; // a login finished during a fetch, which may carry older data
 
 function renderLastUpdated(now = Date.now()) {
   const node = $("#last-updated");
@@ -710,6 +774,7 @@ function renderLastUpdated(now = Date.now()) {
 function render(data) {
   tickers = [];
   const sections = [
+    () => renderLogins(data.logins),
     () => renderPi(data.pi),
     () => renderStorage(data.pi_storage),
     () => renderSkills(data.skill_queue),
@@ -729,8 +794,11 @@ function showBanner(msg) {
   b.textContent = msg ?? "";
 }
 
-async function load() {
-  if (loading) return;
+async function load({ force = false } = {}) {
+  if (loading) {
+    reloadWanted ||= force;
+    return;
+  }
   loading = true;
   const btn = $("#refresh");
   btn.disabled = true;
@@ -757,6 +825,138 @@ async function load() {
     btn.disabled = false;
     btn.textContent = S.refresh;
   }
+  if (reloadWanted) {
+    reloadWanted = false;
+    await load();
+  }
+}
+
+// ---- login --------------------------------------------------------------------------
+
+let loginBusy = false;
+
+/** `kind`: "info" | "good" | "warn" | "bad". */
+function showLoginNotice(kind, ...lines) {
+  const n = $("#login-notice");
+  n.className = kind === "bad" ? "banner" : `banner banner-${kind}`;
+  n.replaceChildren(...lines.filter(Boolean).map((l) => el("p", null, l)));
+  n.hidden = false;
+}
+
+function setLoginBusy(busy) {
+  loginBusy = busy;
+  $("#login").textContent = busy ? S.login_reopen : S.login;
+  for (const b of document.querySelectorAll(".login-again")) b.disabled = busy;
+}
+
+async function loginStatus() {
+  const res = await fetch("/api/login/status", { cache: "no-store", credentials: "same-origin" });
+  if (!res.ok) throw new Error(S.http_error(res.status));
+  return res.json();
+}
+
+function showLoginPending(st) {
+  showLoginNotice("info",
+    st.joined ? S.login_joined : null,
+    [S.login_pending, st.requested ? S.login_pending_for(st.requested.name) : null].filter(Boolean).join(" "),
+    S.login_pending_hint);
+}
+
+function showLoginResult(st) {
+  if (st.state === "error") {
+    showLoginNotice("bad", S.login_failed(S.login_errors[st.error] ?? S.login_errors.failed));
+    return;
+  }
+  const name = st.character?.name ?? "?";
+  const missing = Array.isArray(st.missing_scopes) && st.missing_scopes.length ? S.login_still_missing(st.missing_scopes.join(", ")) : null;
+  showLoginNotice(missing || st.mismatch ? "warn" : "good",
+    st.mismatch ? S.login_mismatch(name, st.requested?.name ?? "?") : S.login_success(name),
+    missing);
+}
+
+let watching = null; // attempt id being polled
+
+/** Polls until the attempt ends, then shows the result and reloads the data. One loop per page. */
+async function watchLogin(attempt) {
+  const running = watching !== null;
+  watching = attempt;
+  if (running) return;
+  setLoginBusy(true);
+  let failures = 0;
+  try {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, LOGIN_POLL_MS));
+      const want = watching;
+      let st;
+      try {
+        st = await loginStatus();
+        failures = 0;
+      } catch {
+        if (++failures < LOGIN_POLL_MAX_FAILURES) continue;
+        showLoginNotice("bad", S.login_failed(S.login_unreachable));
+        return;
+      }
+      if (watching !== want) continue; // a newer attempt started while this answer was on its way
+      if (st.attempt !== want && st.state !== "pending") {
+        showLoginNotice("bad", S.login_failed(S.login_lost));
+        load({ force: true });
+        return;
+      }
+      if (st.state === "pending") {
+        if (st.attempt !== want) showLoginPending(st); // started in another tab
+        watching = st.attempt;
+        continue;
+      }
+      showLoginResult(st);
+      if (st.state === "success") load({ force: true });
+      return;
+    }
+  } finally {
+    watching = null;
+    setLoginBusy(false);
+  }
+}
+
+async function startLogin(characterId) {
+  if (SAMPLE) {
+    showLoginNotice("info", S.login_sample);
+    return;
+  }
+  const btn = $("#login");
+  btn.disabled = true;
+  for (const b of document.querySelectorAll(".login-again")) b.disabled = true;
+  if (!watching) showLoginNotice("info", S.login_starting);
+  try {
+    // The CSRF token changes with every server start, so fetch it right before use.
+    const { csrf_token } = await loginStatus();
+    const res = await fetch("/api/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Eve-Wingman-Csrf": csrf_token },
+      body: JSON.stringify(characterId === undefined ? {} : { character_id: characterId }),
+    });
+    const st = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(st.error ?? S.http_error(res.status));
+    showLoginPending(st);
+    watchLogin(st.attempt);
+  } catch (err) {
+    showLoginNotice("bad", S.login_failed(err?.message ?? String(err)));
+  } finally {
+    btn.disabled = false;
+    setLoginBusy(watching !== null);
+  }
+}
+
+/** After a page reload: picks up a login that is still in progress. */
+async function resumeLogin() {
+  try {
+    const st = await loginStatus();
+    if (st.state !== "pending") return;
+    showLoginPending(st);
+    watchLogin(st.attempt);
+  } catch {
+    // the summary request reports an unreachable server
+  }
 }
 
 function init() {
@@ -764,6 +964,8 @@ function init() {
   $("#title").textContent = S.title;
   $("#refresh").textContent = S.refresh;
   $("#refresh").addEventListener("click", () => load());
+  $("#login").textContent = S.login;
+  $("#login").addEventListener("click", () => startLogin());
   const badge = $("#sample-badge");
   badge.textContent = S.sample_badge;
   badge.hidden = !SAMPLE;
@@ -772,7 +974,8 @@ function init() {
   }
   renderLastUpdated();
   load();
-  setInterval(load, REFETCH_MS);
+  if (!SAMPLE) resumeLogin();
+  setInterval(() => load(), REFETCH_MS);
   setInterval(runTickers, TICK_MS);
   // Catch up right away when a background tab becomes visible again (timers get throttled).
   document.addEventListener("visibilitychange", () => {
