@@ -18,7 +18,7 @@ import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from ".
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
 import { lpOffers } from "../lp.js";
 import { marketHistory } from "../market.js";
-import { piColonies, piExpiring, piStorage } from "../pi.js";
+import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
 
 const esi = new EsiClient();
@@ -34,6 +34,7 @@ const ALL_TOOLS = [
   "pi_colonies",
   "pi_expiring",
   "pi_storage",
+  "pi_forecast",
   "character_skills",
   "skill_queue",
   "wallet",
@@ -144,6 +145,17 @@ test("pi_colonies lists colonies for every logged-in character", { skip: noChars
       sameInstant(col.last_update, col.last_update_local, "colony last_update");
     }
     console.log(`  ${c.character}: ${c.colonies!.length} colonies`);
+  }
+});
+
+test("pi_forecast estimates every colony of every logged-in character", { skip: noChars }, async () => {
+  const r = await piForecast(ctx);
+  assert.equal(r.errors, undefined, JSON.stringify(r.errors));
+  for (const c of r.colonies) {
+    assert.ok(Date.parse(c.as_of!) <= Date.now() && !c.warning, c.planet);
+    sameInstant(c.as_of, c.as_of_local, c.planet);
+    sameInstant(c.first_full_at, c.first_full_at_local, c.planet);
+    for (const s of c.structures) assert.ok(s.fill_percent_now! >= 0 && s.fill_percent_now! <= 100.1, `${c.planet} ${s.structure} ${s.fill_percent_now}`);
   }
 });
 

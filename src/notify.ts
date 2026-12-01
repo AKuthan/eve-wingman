@@ -2,20 +2,23 @@ import { spawnSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { configDir } from "./config.js";
-import { piExpiring } from "./pi.js";
+import { piExpiring, piForecast } from "./pi.js";
 import type { Context } from "./tools.js";
 
 /**
- * Extractor alerts for `eve-wingman notify`, meant to run from Windows Task
- * Scheduler. Uses pi_expiring; every extractor program is reported once (keyed
- * by character, planet, product and expiry time), character errors at most once
- * a day. The dedupe state is a small non-secret JSON file in the config dir.
+ * PI alerts for `eve-wingman notify`, meant to run from Windows Task Scheduler.
+ * Uses pi_expiring (extractors) and pi_forecast (storage that is about to get
+ * full). Every extractor program is reported once (keyed by character, planet,
+ * product and expiry time), every full storage once per colony snapshot and
+ * character errors at most once a day. The dedupe state is a small non-secret JSON file in the config dir.
  */
 
 export const DEFAULT_ALERT_HOURS = 2;
 const DAY_MS = 86_400_000;
 /** Extractor keys are kept this long after their expiry, then pruned. */
 const KEEP_EXPIRED_MS = 7 * DAY_MS;
+/** Storage keys outlive any extractor program, so an untouched colony is not reported again. */
+const KEEP_STORAGE_MS = 30 * DAY_MS;
 
 export interface NotifyState {
   version: 1;
@@ -34,8 +37,19 @@ export interface ExtractorAlert {
   expired: boolean;
 }
 
+/** A launchpad / storage estimated to get (or to have become) full. */
+export interface StorageAlert {
+  character: string;
+  planet: string;
+  structure: string;
+  full_at: string;
+  full_at_local: string;
+  hours_until_full: number;
+}
+
 export interface CheckResult {
   alerts: ExtractorAlert[];
+  storage: StorageAlert[];
   errors: { character: string; error: string }[];
   state: NotifyState;
 }
@@ -43,9 +57,15 @@ export interface CheckResult {
 export const emptyState = (): NotifyState => ({ version: 1, sent: {} });
 
 const extractorKey = (a: ExtractorAlert) => `x|${a.character}|${a.planet}|${a.product ?? ""}|${a.expiry_time}`;
+/** One per colony snapshot: a new look at the colony in the game makes a new estimate. */
+const storageKey = (a: { character: string; planet_id: number; pin_id: number; as_of: string }) =>
+  `s|${a.character}|${a.planet_id}|${a.pin_id}|${a.as_of}`;
 const errorKey = (e: { character: string; error: string }) => `e|${e.character}|${e.error}`;
 
-/** Finds extractors expiring within `hours` (or already expired) that were not reported yet. */
+/**
+ * Finds extractors expiring (or expired) and storage getting full (or already full) within
+ * `hours` that were not reported yet. A failing forecast does not hide extractor alerts.
+ */
 export async function checkExtractors(ctx: Context, hours: number, prev: NotifyState, now = Date.now()): Promise<CheckResult> {
   const sent: Record<string, string> = {};
   for (const [k, until] of Object.entries(prev.sent ?? {})) if (Date.parse(until) > now) sent[k] = until;
@@ -58,13 +78,38 @@ export async function checkExtractors(ctx: Context, hours: number, prev: NotifyS
     sent[k] = new Date(Date.parse(e.expiry_time) + KEEP_EXPIRED_MS).toISOString();
     alerts.push(e);
   }
-  const errors = (r.errors ?? []).filter((e) => {
+  const storage: StorageAlert[] = [];
+  const found = [...(r.errors ?? [])];
+  try {
+    const forecast = await piForecast(ctx, undefined, hours, now);
+    for (const c of forecast.colonies) {
+      for (const s of c.structures) {
+        if (!s.full_at || s.hours_until_full! > hours) continue;
+        const k = storageKey({ character: c.character, planet_id: c.planet_id, pin_id: s.pin_id, as_of: c.as_of! });
+        if (k in sent) continue;
+        sent[k] = new Date(Math.max(Date.parse(s.full_at), now) + KEEP_STORAGE_MS).toISOString();
+        storage.push({
+          character: c.character,
+          planet: c.planet,
+          structure: s.structure,
+          full_at: s.full_at,
+          full_at_local: s.full_at_local!,
+          hours_until_full: s.hours_until_full!,
+        });
+      }
+    }
+    // Characters that fail here usually failed above with the same message.
+    for (const e of forecast.errors ?? []) if (!found.some((x) => x.character === e.character)) found.push(e);
+  } catch (err) {
+    found.push({ character: "PI forecast", error: (err as Error).message });
+  }
+  const errors = found.filter((e) => {
     const k = errorKey(e);
     if (k in sent) return false;
     sent[k] = new Date(now + DAY_MS).toISOString();
     return true;
   });
-  return { alerts, errors, state: { version: 1, sent } };
+  return { alerts, storage, errors, state: { version: 1, sent } };
 }
 
 // ---- message ---------------------------------------------------------------------
@@ -80,12 +125,30 @@ function remaining(hoursLeft: number): string {
 export const MAX_BODY_LINES = 4;
 
 /** Toast title and body lines (Turkish, local times). */
-export function formatMessage(alerts: ExtractorAlert[], errors: { character: string; error: string }[], hours: number) {
+export function formatMessage(
+  alerts: ExtractorAlert[],
+  errors: { character: string; error: string }[],
+  hours: number,
+  storage: StorageAlert[] = [],
+) {
   const expired = alerts.filter((a) => a.expired).length;
   const soon = alerts.length - expired;
-  const parts = [soon && `${soon} extractor ${hours} saat içinde bitiyor`, expired && `${expired} extractor bitti`].filter(Boolean);
+  const isFull = (s: StorageAlert) => s.hours_until_full <= 0;
+  const full = storage.filter(isFull).length;
+  const filling = storage.length - full;
+  const parts = [
+    soon && `${soon} extractor ${hours} saat içinde bitiyor`,
+    expired && `${expired} extractor bitti`,
+    filling && `${filling} depo ${hours} saat içinde doluyor (tahmini)`,
+    full && `${full} depo doldu (tahmini)`,
+  ].filter(Boolean);
   const title = parts.length ? `EVE PI: ${parts.join(", ")}` : "EVE Wingman: PI kontrol edilemedi";
   const lines = [
+    // Storage first: an overflow loses goods, and the toast only has room for a few lines.
+    ...storage.map(
+      (s) =>
+        `${s.character} · ${s.planet} · ${s.structure} — ${isFull(s) ? `doldu ${hm(s.full_at_local)}` : `${hm(s.full_at_local)} dolar (${remaining(s.hours_until_full)})`}`,
+    ),
     ...alerts.map(
       (a) =>
         `${a.character} · ${a.planet} · ${a.product ?? "?"} — ${a.expired ? `bitti ${hm(a.expiry_time_local)}` : `${hm(a.expiry_time_local)} (${remaining(a.hours_left)})`}`,
@@ -185,12 +248,12 @@ export interface RunOptions {
 export async function runNotify(ctx: Context, opts: RunOptions = {}) {
   const hours = opts.hours ?? DEFAULT_ALERT_HOURS;
   const prev = await loadState(opts.stateFile);
-  const { alerts, errors, state } = await checkExtractors(ctx, hours, prev, opts.now);
-  const notified = alerts.length + errors.length > 0;
-  const msg = notified ? formatMessage(alerts, errors, hours) : null;
+  const { alerts, storage, errors, state } = await checkExtractors(ctx, hours, prev, opts.now);
+  const notified = alerts.length + storage.length + errors.length > 0;
+  const msg = notified ? formatMessage(alerts, errors, hours, storage) : null;
   if (!opts.dryRun) {
     if (msg) (opts.notifier ?? windowsToast)(msg.title, msg.body);
     await saveState(state, opts.stateFile);
   }
-  return { hours, alerts, errors, message: msg, dry_run: !!opts.dryRun };
+  return { hours, alerts, storage, errors, message: msg, dry_run: !!opts.dryRun };
 }

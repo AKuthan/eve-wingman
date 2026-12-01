@@ -106,6 +106,11 @@ const STRINGS = {
     pi_storage_error: (msg) => `Could not load the storage levels: ${msg}`,
     storage_empty: "Empty",
     pi_storage_note: "Storage contents are from the last time the colony was viewed in the game (\"As of\").",
+    pi_forecast_note: "Fill levels are estimates for the time of the last update, simulated from the last time the colony was viewed in the game (\"As of\"). Hover one for its contents.",
+    pi_forecast_error: (msg) => `Could not estimate the storage levels: ${msg}`,
+    storage_full_in: (t) => `Full in ${t}`,
+    storage_full: "Was full (goods lost)",
+    storage_viewed_fill: (p) => `When viewed: ${p}`,
 
     skills_title: "Skill queues",
     skills_current: "Training",
@@ -263,7 +268,7 @@ const parseMs = (iso) => {
 
 // ---- sample-mode time shift ---------------------------------------------------------
 
-const TIME_KEY = /(^generated_at|_time|_date|^last_update)(_local)?$/;
+const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^last_update)(_local)?$/;
 
 /** Re-renders an offset ISO string shifted by `delta` ms, keeping its UTC offset. */
 function shiftIso(iso, delta) {
@@ -374,7 +379,7 @@ function listError(section, name) {
 const objects = (list) => (Array.isArray(list) ? list.filter(isObj) : []);
 
 /** Joins extractors, idle colonies and storage into one entry per colony (character + planet). */
-function buildColonies(pi, st) {
+function buildColonies(pi, st, fc) {
   const byKey = new Map();
   const get = (x) => {
     const key = JSON.stringify([charName(x), x.planet, x.system]);
@@ -393,8 +398,24 @@ function buildColonies(pi, st) {
   };
   for (const x of objects(pi?.extractors)) get(x).extractors.push({ product: x.product, end: parseMs(x.expiry_time), endLocal: x.expiry_time_local });
   for (const x of objects(pi?.idle_colonies)) get(x).idleReason = String(x.reason ?? "");
+  // Estimated levels where there is a forecast, else the snapshot.
+  const estimated = new Set();
+  for (const f of objects(fc?.colonies)) {
+    const colony = get(f);
+    estimated.add(colony);
+    colony.viewed = parseMs(f.as_of);
+    colony.viewedLocal = f.as_of_local;
+    for (const x of objects(f.structures)) {
+      colony.storage.push({
+        name: String(x.structure ?? "?"), fill: typeof x.fill_percent_now === "number" ? x.fill_percent_now : null,
+        viewedFill: typeof x.fill_percent_snapshot === "number" ? x.fill_percent_snapshot : null,
+        fullAt: parseMs(x.full_at), contents: objects(x.contents_now),
+      });
+    }
+  }
   for (const x of objects(st?.structures)) {
-    get(x).storage.push({ name: String(x.structure ?? "?"), fill: typeof x.fill_percent === "number" ? x.fill_percent : null, contents: objects(x.contents) });
+    if (estimated.has(get(x))) continue;
+    get(x).storage.push({ viewedFill: null, fullAt: null, name: String(x.structure ?? "?"), fill: typeof x.fill_percent === "number" ? x.fill_percent : null, contents: objects(x.contents) });
   }
 
   const colonies = [...byKey.values()];
@@ -403,6 +424,7 @@ function buildColonies(pi, st) {
     c.storage.sort((a, b) => compare(b.fill ?? -1, a.fill ?? -1));
     c.end = c.extractors[0]?.end ?? null;
     c.fill = c.storage[0]?.fill ?? -1;
+    c.fullAt = Math.min(Infinity, ...c.storage.map((x) => x.fullAt ?? Infinity));
     // A colony without any extractor is a factory planet, not a stopped one.
     c.factory = c.idleReason === "no extractors installed";
     c.stopped = c.idleReason !== null && !c.factory;
@@ -412,8 +434,9 @@ function buildColonies(pi, st) {
 
 function colonyLevel(c, now) {
   const left = c.end === null ? Infinity : c.end - now;
-  if (c.stopped || left < RED_BELOW_MS || c.fill >= FILL_RED) return "lvl-red";
-  if (left < YELLOW_BELOW_MS || c.fill >= FILL_YELLOW) return "lvl-yellow";
+  const toFull = c.fullAt - now;
+  if (c.stopped || left < RED_BELOW_MS || c.fill >= FILL_RED || toFull < RED_BELOW_MS) return "lvl-red";
+  if (left < YELLOW_BELOW_MS || c.fill >= FILL_YELLOW || toFull < YELLOW_BELOW_MS) return "lvl-yellow";
   return "";
 }
 
@@ -462,10 +485,19 @@ function colonyRow(c, pi, st) {
     inner.style.width = `${Math.min(100, Math.max(0, x.fill ?? 0))}%`; // CSSOM: allowed by the CSP, unlike a style attribute
     const contents = x.contents.map((i) => `${i.item ?? "?"}: ${Number(i.amount ?? 0).toLocaleString("en-US")}`);
     const lvl = x.fill === null ? "" : x.fill >= FILL_RED ? "lvl-red" : x.fill >= FILL_YELLOW ? "lvl-yellow" : "";
-    stCell.append(el("span", { class: `st-line ${lvl}`.trim(), title: [x.name, ...contents].join("\n") },
+    const viewed = x.viewedFill === null ? [] : [S.storage_viewed_fill(`${x.viewedFill.toFixed(1)}%`)];
+    stCell.append(el("span", { class: `st-line ${lvl}`.trim(), title: [x.name, ...contents, ...viewed].join("\n") },
       el("span", { class: "muted" }, shortStructure(x.name)),
       el("span", { class: "fill-bar", "aria-hidden": "true" }, inner),
       el("span", { class: "remaining num" }, x.fill === null ? S.unknown : `${x.fill.toFixed(1)}%`)));
+    if (x.fullAt !== null) {
+      const when = el("span");
+      stCell.append(when);
+      addTicker((now) => {
+        when.textContent = x.fullAt <= now ? S.storage_full : S.storage_full_in(formatDuration(x.fullAt - now));
+        when.className = `st-full num ${urgencyClass(x.fullAt - now)}`.trim();
+      });
+    }
   }
 
   const viewed = el("span", { class: "viewed muted", role: "cell", title: formatLocal(c.viewedLocal) });
@@ -483,11 +515,13 @@ function colonyRow(c, pi, st) {
   return row;
 }
 
-function renderPi(pi, st, colonies) {
+function renderPi(pi, st, fc, colonies) {
   setSection("pi", S.pi_title, () => {
     const nodes = [];
     if (sectionError(pi) !== null || !isObj(pi)) nodes.push(errorBox(S.pi_extractors_error(sectionError(pi) ?? "missing")));
     if (sectionError(st) !== null || !isObj(st)) nodes.push(errorBox(S.pi_storage_error(sectionError(st) ?? "missing")));
+
+    if (sectionError(fc) !== null) nodes.push(errorBox(S.pi_forecast_error(sectionError(fc))));
 
     applySort = () => {};
     if (!colonies.length) {
@@ -517,11 +551,11 @@ function renderPi(pi, st, colonies) {
         el("div", { class: "sorts", role: "group", "aria-label": S.pi_sort },
           el("span", { class: "muted", "aria-hidden": "true" }, S.pi_sort), buttons.map(([, b]) => b)),
         rows,
-        el("div", { class: "when pi-note" }, S.pi_storage_note));
+        el("div", { class: "when pi-note" }, objects(fc?.colonies).length ? S.pi_forecast_note : S.pi_storage_note));
     }
 
     const errors = new Map(); // both sections usually fail with the same message
-    for (const e of [...objects(pi?.errors), ...objects(st?.errors)]) errors.set(`${charName(e)}: ${e.error ?? ""}`, true);
+    for (const e of [...objects(pi?.errors), ...objects(st?.errors), ...objects(fc?.errors)]) errors.set(`${charName(e)}: ${e.error ?? ""}`, true);
     if (errors.size) {
       nodes.push(el("h3", { class: "subhead" }, S.pi_errors_title));
       for (const msg of errors.keys()) nodes.push(errorBox(msg));
@@ -881,7 +915,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", skill_queue: "characters", industry: "characters", clones: "characters", wallet: "market", wallet_activity: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", clones: "characters", wallet: "market", wallet_activity: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -896,7 +930,7 @@ function characterAlerts(data, colonies, name, now) {
   const expired = mine.flatMap((c) => c.extractors).filter((x) => x.end !== null && x.end <= now).length;
   const soon = mine.flatMap((c) => c.extractors).filter((x) => x.end !== null && x.end > now && x.end - now < RED_BELOW_MS).length;
   const stopped = mine.filter((c) => c.stopped).length;
-  const full = mine.flatMap((c) => c.storage).filter((x) => x.fill >= FILL_RED).length;
+  const full = mine.flatMap((c) => c.storage).filter((x) => x.fill >= FILL_RED || (x.fullAt !== null && x.fullAt - now < RED_BELOW_MS)).length;
   const queue = queueState(ofChar(data.skill_queue, name));
   const ready = objects(ofChar(data.industry, name)?.jobs).filter((j) => jobReady(j, now)).length;
   const missing = ofChar(data.logins, name)?.missing_scopes?.length ?? 0;
@@ -1018,10 +1052,10 @@ function renderLastUpdated(now = Date.now()) {
 function render(data) {
   tickers = [];
   const focusKey = document.activeElement?.dataset?.focus;
-  const colonies = buildColonies(data.pi, data.pi_storage);
+  const colonies = buildColonies(data.pi, data.pi_storage, data.pi_forecast);
   const sections = [
     () => renderLogins(data.logins),
-    () => renderPi(data.pi, data.pi_storage, colonies),
+    () => renderPi(data.pi, data.pi_storage, data.pi_forecast, colonies),
     () => renderSkills(data.skill_queue),
     () => renderIndustry(data.industry),
     () => renderWallet(data.wallet),

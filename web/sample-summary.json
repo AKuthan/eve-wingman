@@ -4,11 +4,18 @@
   "timezone": "Europe/Istanbul",
   "logins": {
     "characters": [
-      { "character": "Aria Venn", "character_id": 2119000001, "missing_scopes": [] },
+      {
+        "character": "Aria Venn",
+        "character_id": 2119000001,
+        "missing_scopes": []
+      },
       {
         "character": "Kestrel Moro",
         "character_id": 2119000002,
-        "missing_scopes": ["esi-characters.read_loyalty.v1", "esi-characters.read_standings.v1"]
+        "missing_scopes": [
+          "esi-characters.read_loyalty.v1",
+          "esi-characters.read_standings.v1"
+        ]
       },
       {
         "character": "Doran Shale",
@@ -20,7 +27,11 @@
           "esi-characters.read_standings.v1"
         ]
       },
-      { "character": "Lyra Tesk", "character_id": 2119000004, "missing_scopes": [] }
+      {
+        "character": "Lyra Tesk",
+        "character_id": 2119000004,
+        "missing_scopes": []
+      }
     ]
   },
   "pi": {
@@ -208,6 +219,92 @@
         ],
         "last_update": "2026-11-23T12:00:00Z",
         "last_update_local": "2026-11-23T15:00:00+03:00"
+      }
+    ]
+  },
+  "pi_forecast": {
+    "note": "Estimates",
+    "timezone": "Europe/Istanbul",
+    "forecast_hours": 72,
+    "colonies": [
+      {
+        "character": "Aria Venn",
+        "system": "Hek",
+        "planet": "Hek VII",
+        "as_of": "2026-11-23T16:00:00Z",
+        "as_of_local": "2026-11-23T19:00:00+03:00",
+        "structures": [
+          {
+            "structure": "Gas Storage Facility",
+            "fill_percent_snapshot": 87.1,
+            "fill_percent_now": 92.4,
+            "full_at": "2026-11-24T01:30:00Z",
+            "full_at_local": "2026-11-24T04:30:00+03:00",
+            "contents_now": [
+              {
+                "item": "Water",
+                "amount": 55000
+              }
+            ]
+          },
+          {
+            "structure": "Gas Launchpad",
+            "fill_percent_snapshot": 71,
+            "fill_percent_now": 72.5,
+            "full_at": null,
+            "full_at_local": null,
+            "contents_now": [
+              {
+                "item": "Coolant",
+                "amount": 4733
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "character": "Doran Shale",
+        "system": "Rens",
+        "planet": "Rens IV",
+        "as_of": "2026-11-23T14:00:00Z",
+        "as_of_local": "2026-11-23T17:00:00+03:00",
+        "structures": [
+          {
+            "structure": "Lava Launchpad",
+            "fill_percent_snapshot": 66.5,
+            "fill_percent_now": 68.1,
+            "full_at": null,
+            "full_at_local": null,
+            "contents_now": [
+              {
+                "item": "Toxic Metals",
+                "amount": 35000
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "system": "Amamake",
+        "planet": "Amamake II",
+        "as_of": "2026-11-23T12:00:00Z",
+        "as_of_local": "2026-11-23T15:00:00+03:00",
+        "structures": [
+          {
+            "structure": "Barren Launchpad",
+            "fill_percent_snapshot": 94.2,
+            "fill_percent_now": 100,
+            "full_at": "2026-11-23T15:10:00Z",
+            "full_at_local": "2026-11-23T18:10:00+03:00",
+            "contents_now": [
+              {
+                "item": "Reactive Metals",
+                "amount": 10000
+              }
+            ]
+          }
+        ]
       }
     ]
   },

@@ -292,6 +292,9 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
   letter-spacing: 0.08em;
   padding-top: 0;
 }
+.st-full { font-size: 12px; text-align: right; color: var(--muted); }
+.st-full.lvl-red { color: var(--red); }
+.st-full.lvl-yellow { color: var(--yellow); }
 .extractors, .storage { display: flex; flex-direction: column; gap: 2px; }
 .ex-line { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) 92px; gap: 10px; }
 .st-line { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 58px; gap: 10px; align-items: center; }

@@ -158,7 +158,7 @@ async function main() {
       const toLog = rest.includes("--log");
       try {
         const r = await runNotify(createContext(), { hours, dryRun: rest.includes("--dry-run") });
-        const summary = `${r.alerts.length} new extractor alert(s), ${r.errors.length} new error(s)${r.dry_run ? " [dry run]" : ""}`;
+        const summary = `${r.alerts.length} new extractor alert(s), ${r.storage.length} new storage alert(s), ${r.errors.length} new error(s)${r.dry_run ? " [dry run]" : ""}`;
         if (toLog) await appendLog(summary + (r.message ? ` | ${r.message.title} | ${r.message.body.join(" / ")}` : ""));
         else {
           console.log(summary);

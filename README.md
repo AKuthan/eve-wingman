@@ -11,6 +11,7 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | `pi_colonies(character?, with_value?)` | Colonies: system, planet, type, extractor product + expiry, what the factories produce, launchpad / storage / command center contents (`storage`). With `with_value`, stored goods are valued at Jita sell / buy and colony and character totals are returned. All characters if none given | Yes |
 | `pi_expiring(within_hours?, character?)` | Extractors that have expired or will expire within `within_hours` (default 24) in one list, sorted by expiry; colonies with no running extractor under `idle_colonies` | Yes |
 | `pi_storage(character?, min_fill_percent?)` | Fill level of every non-empty launchpad, storage facility and command center, fullest first: used / total m3, percent and contents per structure. `min_fill_percent` (default 0) keeps only the fuller ones. Amounts are from the last time the colony was viewed in the game client | Yes |
+| `pi_forecast(character?, hours?)` | Estimated state of every colony, simulated from its last ESI snapshot with the game's extraction formula, factories and routes: storage fill now and at the end of the forecast, when each structure gets full, when extraction and production end, and what is lost. `hours` 1–336, default 72. Anything done in the game after the snapshot (`as_of`) is unknown | Yes |
 | `character_skills(character, filter?)` | Skill names and levels, optionally filtered by name | Yes |
 | `skill_queue(character?)` | Skill in training + target level + finish, queue end, number of queued skills, `paused` / `empty` | Yes |
 | `wallet(character?)` | ISK balance per character and total | Yes |
@@ -163,7 +164,7 @@ Check that it is connected with `claude mcp list`.
 
 ## Extractor alerts (Windows)
 
-`eve-wingman notify` uses `pi_expiring` to find extractors that have expired or will expire within 2 hours (`--hours`) and shows a single Windows notification for all of them (times in local time). Each extractor program is notified only once; reinstalling an extractor (new expiry time) counts as a new program. If a character fails (e.g. revoked token) that is notified too, at most once a day.
+`eve-wingman notify` uses `pi_expiring` to find extractors that have expired or will expire within 2 hours (`--hours`), and `pi_forecast` to find storage estimated to be full or to get full in that time, and shows a single Windows notification for all of them (times in local time). A full storage is notified once per look at the colony in the game. Each extractor program is notified only once; reinstalling an extractor (new expiry time) counts as a new program. If a character fails (e.g. revoked token) that is notified too, at most once a day.
 
 Manual try (shows no notification, writes no state):
 
@@ -197,7 +198,7 @@ At the top there is one tile per character, always visible: the time left on the
 
 Below the tiles are three tabs. A number on a tab is how many things in it need attention, also when the tab is not selected. The selected tab is part of the URL (`#/pi`, `#/characters`, `#/market`), so it survives a reload and can be bookmarked; arrow keys move between tabs.
 
-1. **PI.** One row per planet: character, planet, every extractor with its end time (local) and live countdown, the fill level of every non-empty launchpad, storage facility and command center (hover one for its contents), and how long ago the colony was viewed in the game client ("As of"; storage amounts date from then, hover for the exact time). Sort by **Ends soonest** (stopped colonies first) or **Fullest**. A planet is red when an extractor has expired or has less than 3 h left, no program is running, or a storage is at 80% or more; yellow below 24 h or from 60%. Planets without extractors are shown as factory planets and not as a problem.
+1. **PI.** One row per planet: character, planet, every extractor with its end time (local) and live countdown, the estimated fill level of every non-empty launchpad, storage facility and command center at the time of the last update (hover one for its contents and the level when viewed) with the time left until it is full, and how long ago the colony was viewed in the game client ("As of"; the estimate starts there, hover for the exact time). If the forecast fails, the levels from that moment are shown instead. Sort by **Ends soonest** (stopped colonies first) or **Fullest**. A planet is red when an extractor has expired or has less than 3 h left, no program is running, or a storage is at 80% or more or full within 3 h; yellow below 24 h (extractor or full storage) or from 60%. Planets without extractors are shown as factory planets and not as a problem.
 2. **Characters.** *Skill queues*: the current skill and level and time until the queue ends; empty and paused queues are highlighted. *Industry jobs*: jobs ready for delivery are highlighted; the rest show their remaining time. *Jump clones*: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
 3. **Wallet & Trading.** Balance per character and the total. Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
 
@@ -213,7 +214,7 @@ Below the tiles are three tabs. A number on a tab is how many things in it need 
 
 The page re-fetches every 5 minutes; there is also a Refresh button. A character's error (for example a missing scope) is shown on that character's card and does not break the rest of the page.
 
-Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `wallet`, `wallet_activity` (30 days), `jump_clones` (keys `industry`, `wallet_activity`, `clones`) and `pi_storage` in their usual shape, plus `logins` (each character's missing scopes), `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s, and dropped when a login ends. `POST /api/login` starts a login and `GET /api/login/status` reports it. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data (logging in is turned off there).
+Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `wallet`, `wallet_activity` (30 days), `jump_clones` (keys `industry`, `wallet_activity`, `clones`) `pi_storage` and `pi_forecast` in their usual shape, plus `logins` (each character's missing scopes), `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s, and dropped when a login ends. `POST /api/login` starts a login and `GET /api/login/status` reports it. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data (logging in is turned off there).
 
 The dashboard is for this computer only:
 
@@ -258,7 +259,7 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
-Fixture tests (`time`, `config`, `pi`, `market`, `character`, `activity`, `standings`, `lp`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, LP store value, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `activity`, `standings`, `lp`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, LP store value, cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
 Summary output (subtests hidden):
 
