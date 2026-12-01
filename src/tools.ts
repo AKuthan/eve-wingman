@@ -5,6 +5,9 @@ import { NameResolver } from "./names.js";
 
 export const THE_FORGE_REGION_ID = 10000002;
 export const JITA_44_STATION_ID = 60003760; // Jita IV - Moon 4 - Caldari Navy Assembly Plant
+/** PLEX trades only on a global market, which ESI exposes as its own region. */
+export const PLEX_TYPE_ID = 44992;
+export const PLEX_REGION_ID = 19000001;
 
 export interface Context {
   esi: EsiClient;
@@ -57,12 +60,18 @@ export interface JitaPrice extends JitaQuote {
   name: string;
 }
 
-/** All The Forge orders for one type, and the subset at Jita 4-4. */
+/** Region whose order book and history apply to a type: The Forge, or the global market for PLEX. */
+export const marketRegionId = (typeId: number) => (typeId === PLEX_TYPE_ID ? PLEX_REGION_ID : THE_FORGE_REGION_ID);
+
+/**
+ * All The Forge orders for one type, and the subset at Jita 4-4. For PLEX both are the
+ * whole global PLEX market: its orders can be filled from any station.
+ */
 export async function jitaOrderBook(ctx: Context, typeId: number): Promise<{ region: MarketOrder[]; jita: MarketOrder[] }> {
-  const region = await ctx.esi.getAllPages<MarketOrder>(`/markets/${THE_FORGE_REGION_ID}/orders`, {
+  const region = await ctx.esi.getAllPages<MarketOrder>(`/markets/${marketRegionId(typeId)}/orders`, {
     query: { order_type: "all", type_id: typeId },
   });
-  const jita = region.filter((o) => o.location_id === JITA_44_STATION_ID && o.type_id === typeId);
+  const jita = region.filter((o) => o.type_id === typeId && (typeId === PLEX_TYPE_ID || o.location_id === JITA_44_STATION_ID));
   return { region, jita };
 }
 
@@ -82,11 +91,13 @@ export async function jitaQuote(ctx: Context, typeId: number): Promise<JitaQuote
     buy_max: buyMax,
     buy_volume_at_max: sum(buys, buyMax),
     buy_orders: buys.length,
-    ...(jita.length === 0 && {
-      note: region.length
-        ? "No orders at Jita 4-4 (orders exist elsewhere in The Forge)."
-        : "No market orders in The Forge (item may be untradeable or traded on a separate market, e.g. PLEX).",
-    }),
+    ...(typeId === PLEX_TYPE_ID
+      ? { note: jita.length ? "Best prices on the global PLEX market (PLEX has no separate Jita price)." : "No orders on the global PLEX market." }
+      : jita.length === 0 && {
+          note: region.length
+            ? "No orders at Jita 4-4 (orders exist elsewhere in The Forge)."
+            : "No market orders in The Forge (item may be untradeable).",
+        }),
   };
 }
 

@@ -5,6 +5,7 @@ import { APP_NAME, APP_VERSION } from "./config.js";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
+import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
 import { piColonies, piExpiring, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
@@ -31,7 +32,7 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     {
       title: "Jita 4-4 prices",
       description:
-        "Live lowest sell and highest buy price at Jita IV - Moon 4 (Caldari Navy Assembly Plant) for the given item names, from ESI market orders in The Forge. Names must be exact EVE item names (case-insensitive).",
+        "Live lowest sell and highest buy price at Jita IV - Moon 4 (Caldari Navy Assembly Plant) for the given item names, from ESI market orders in The Forge. PLEX is priced on the global PLEX market. Names must be exact EVE item names (case-insensitive).",
       inputSchema: { names: z.array(z.string().min(1).max(100)).min(1).max(100).describe("Exact item names, e.g. [\"Tritanium\", \"PLEX\"]") },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -49,7 +50,7 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     {
       title: "Market history (The Forge)",
       description:
-        "Daily market statistics for The Forge region (region-wide, not only Jita 4-4) summarised per item over the last N days: last day's average, average price, lowest / highest, average daily volume and order count, percent change, days with data. Names must be exact EVE item names (case-insensitive).",
+        "Daily market statistics for The Forge region (region-wide, not only Jita 4-4) summarised per item over the last N days: last day's average, average price, lowest / highest, average daily volume and order count, percent change, days with data. PLEX uses the global PLEX market. Names must be exact EVE item names (case-insensitive).",
       inputSchema: {
         names: z.array(z.string().min(1).max(100)).min(1).max(50).describe("Exact item names, e.g. [\"Tritanium\"]"),
         days: z.number().int().optional().describe(`Window in days, clamped to 1-${MAX_HISTORY_DAYS} (default 30)`),
@@ -292,6 +293,30 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character }) => {
       try {
         return result(await loyaltyPoints(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "lp_offers",
+    {
+      title: "LP store value",
+      description:
+        "Which LP store offers pay the most ISK per loyalty point when the reward is sold at Jita 4-4, after ISK cost, required items, sales tax and broker fee. Offers whose reward cannot be priced (blueprint copies, items with no Forge market orders) or barely trades are left out and counted. Without corporation, checks the corporations where the logged-in characters hold the most LP.",
+      inputSchema: {
+        corporation: z.string().min(1).max(100).optional().describe('Exact NPC corporation name, e.g. "Amarr Navy"; omit for the corporations with the most LP'),
+        character: characterArg,
+        basis: z.enum(["sell", "buy"]).optional().describe("sell = list at the lowest sell price (default); buy = sell at once to the highest buy order"),
+        min_daily_volume: z.number().min(0).optional().describe("Leave out rewards that trade fewer units per day in The Forge, 30-day average (default 1)"),
+        limit: z.number().int().optional().describe(`Offers per corporation, clamped to 1-${MAX_LP_OFFERS} (default ${DEFAULT_LP_OFFERS})`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ corporation, character, basis, min_daily_volume, limit }) => {
+      try {
+        return result(await lpOffers(ctx, { corporation, character, basis, minDailyVolume: min_daily_volume, limit }));
       } catch (err) {
         return failure(err);
       }
