@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { piColonies, piExpiring } from "../pi.js";
+import { piColonies, piExpiring, piStorage } from "../pi.js";
 import { toLocal } from "../time.js";
 import { type FakeRequest, type FakeReply, character, fakeContext, isoIn, namesReply } from "./fake.js";
 
@@ -23,6 +23,7 @@ const NAMES: Record<number, string> = {
   2073: "Microorganisms",
   2393: "Bacteria",
   3645: "Water",
+  2544: "Barren Launchpad",
 };
 
 const colony = (planet_id: number, solar_system_id: number) => ({
@@ -83,6 +84,13 @@ const ORDERS: Record<number, unknown[]> = {
   3645: [],
 };
 
+const TYPES: Record<number, unknown> = {
+  2544: { volume: 0, capacity: 1000 },
+  2393: { volume: 0.5 },
+  2268: { volume: 0.01 },
+  3645: { volume: 0.5 },
+};
+
 function handler(req: FakeRequest): FakeReply | undefined {
   if (req.path === "/universe/names" && req.method === "POST") return namesReply(NAMES, req);
   let m = /^\/characters\/(\d+)\/planets\/?$/.exec(req.path);
@@ -96,6 +104,8 @@ function handler(req: FakeRequest): FakeReply | undefined {
   if (m && LAYOUTS[`${m[1]}/${m[2]}`]) return { body: { links: [], routes: [], pins: LAYOUTS[`${m[1]}/${m[2]}`] } };
   m = /^\/universe\/planets\/(\d+)$/.exec(req.path);
   if (m) return { body: { name: `Planet ${m[1]}`, planet_id: Number(m[1]), system_id: 30000142, type_id: 11, position: {} } };
+  m = /^\/universe\/types\/(\d+)$/.exec(req.path);
+  if (m && TYPES[Number(m[1])]) return { body: TYPES[Number(m[1])] };
   if (req.path === "/universe/schematics/121") return { body: { schematic_name: "Bacteria", cycle_time: 1800 } };
   if (req.path === "/markets/10000002/orders") {
     assert.equal(req.query.get("order_type"), "all");
@@ -162,6 +172,30 @@ test("pi_colonies isolates a character that gets 403", async () => {
   assert.ok("error" in carol && /403/.test(String(carol.error)));
   const alice = r.characters.find((c) => c.character === ALICE.name)!;
   assert.ok("colonies" in alice && alice.colonies.length === 2);
+});
+
+test("piStorage: one row per structure, fullest first, factories excluded, errors isolated", async () => {
+  const { ctx, unmatched } = fakeContext(handler, [ALICE, BOB, CAROL]);
+  const r = await piStorage(ctx);
+  assert.deepEqual(unmatched, []);
+  assert.deepEqual(
+    r.structures.map((s) => [s.character, s.planet, s.used_m3, s.capacity_m3, s.fill_percent]),
+    [
+      [ALICE.name, "Planet 40000001", 503, 1000, 50.3],
+      [ALICE.name, "Planet 40000001", 250, 1000, 25],
+      [ALICE.name, "Planet 40000002", 25, 1000, 2.5],
+      [BOB.name, "Planet 40000003", 20, 1000, 2],
+      [ALICE.name, "Planet 40000001", 5, 1000, 0.5],
+    ],
+  );
+  const [top] = r.structures;
+  assert.equal(top.structure, "Barren Launchpad");
+  assert.deepEqual(top.contents, [
+    { item: "Bacteria", amount: 1000 },
+    { item: "Aqueous Liquids", amount: 300 },
+  ]);
+  assert.equal(top.last_update_local, toLocal(top.last_update, "Europe/Istanbul"));
+  assert.deepEqual(r.errors?.map((e) => e.character), [CAROL.name]);
 });
 
 test("pi_expiring returns one list sorted by expiry, filtered by within_hours, with idle colonies", async () => {

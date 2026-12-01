@@ -38,6 +38,15 @@ const STRINGS = {
     pi_idle_last_update: (t) => `last viewed ${t}`,
     pi_errors_title: "Characters that could not be loaded",
 
+    storage_title: "PI storage",
+    storage_count: (n) => `${n} nearly full`,
+    storage_col_structure: "Structure",
+    storage_col_fill: "Fill",
+    storage_col_viewed: "As of",
+    storage_none: "All storage is empty.",
+    storage_unknown: "?",
+    storage_note: "Contents as of the last time the colony was viewed in the game.",
+
     skills_title: "Skill queues",
     skills_current: "Training",
     skills_current_ends: "Current skill ends",
@@ -116,6 +125,8 @@ const TICK_MS = 60_000;
 const HOUR = 3_600_000;
 const RED_BELOW_MS = 3 * HOUR;
 const YELLOW_BELOW_MS = 24 * HOUR;
+const FILL_RED = 80;
+const FILL_YELLOW = 60;
 
 // ---- DOM helpers ---------------------------------------------------------------------
 
@@ -329,6 +340,60 @@ function renderPi(pi) {
     }
 
     return { nodes, count: S.pi_count(extractors.length) };
+  });
+}
+
+function renderStorage(st) {
+  setSection("storage", S.storage_title, () => {
+    const err = sectionError(st);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    if (!isObj(st) || !Array.isArray(st.structures)) return { nodes: [errorBox(S.section_error("missing"))] };
+
+    const structures = st.structures.filter(isObj);
+    const errors = Array.isArray(st.errors) ? st.errors : [];
+    const nodes = [];
+    if (!structures.length) {
+      if (!errors.length) nodes.push(el("div", { class: "empty" }, S.storage_none));
+    } else {
+      const rows = el("div", { class: "rows", role: "table" },
+        el("div", { class: "pi-row pi-head", role: "row" },
+          el("span", { class: "char", role: "columnheader" }, S.pi_col_character),
+          el("span", { class: "where", role: "columnheader" }, S.pi_col_where),
+          el("span", { class: "product", role: "columnheader" }, S.storage_col_structure),
+          el("span", { class: "ends", role: "columnheader" }, S.storage_col_viewed),
+          el("span", { class: "remaining", role: "columnheader" }, S.storage_col_fill),
+        ),
+      );
+      for (const x of structures) {
+        const pct = typeof x.fill_percent === "number" ? x.fill_percent : null;
+        const lvl = pct === null ? "" : pct >= FILL_RED ? "lvl-red" : pct >= FILL_YELLOW ? "lvl-yellow" : "";
+        const inner = el("span", { class: "fill-bar-in" });
+        inner.style.width = `${Math.min(100, Math.max(0, pct ?? 0))}%`; // CSSOM: allowed by the CSP, unlike a style attribute
+        const contents = (Array.isArray(x.contents) ? x.contents : [])
+          .map((i) => `${i?.item ?? "?"}: ${Number(i?.amount ?? 0).toLocaleString("en-US")}`)
+          .join("\n");
+        rows.append(
+          el("div", { class: `pi-row ${lvl}`.trim(), role: "row", title: contents },
+            el("span", { class: "char", role: "cell" }, charName(x)),
+            el("span", { class: "where", role: "cell" },
+              x.system ?? "", el("span", { class: "planet-sys" }, " / "), x.planet ?? ""),
+            el("span", { class: "product", role: "cell" }, x.structure ?? "?"),
+            el("span", { class: "ends", role: "cell" }, formatLocal(x.last_update_local)),
+            el("span", { class: "remaining num", role: "cell" },
+              pct === null ? S.storage_unknown : `${pct.toFixed(1)}%`,
+              el("span", { class: "fill-bar", "aria-hidden": "true" }, inner)),
+          ),
+        );
+      }
+      nodes.push(rows, el("div", { class: "when" }, S.storage_note));
+    }
+
+    if (errors.length) {
+      nodes.push(el("h3", { class: "subhead" }, S.pi_errors_title));
+      for (const e of errors) nodes.push(errorBox(`${charName(e)}: ${e?.error ?? ""}`));
+    }
+    const full = structures.filter((x) => x.fill_percent >= FILL_RED).length;
+    return { nodes, count: full ? S.storage_count(full) : null };
   });
 }
 
@@ -646,6 +711,7 @@ function render(data) {
   tickers = [];
   const sections = [
     () => renderPi(data.pi),
+    () => renderStorage(data.pi_storage),
     () => renderSkills(data.skill_queue),
     () => renderIndustry(data.industry),
     () => renderWallet(data.wallet),
@@ -701,7 +767,7 @@ function init() {
   const badge = $("#sample-badge");
   badge.textContent = S.sample_badge;
   badge.hidden = !SAMPLE;
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["storage", S.storage_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   renderLastUpdated();

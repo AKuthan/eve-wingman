@@ -192,15 +192,16 @@ Options: `--port <n>` (default 8643), `--no-open` (only print the URL instead of
 What it shows, in this order:
 
 1. **PI extractors.** Every running extractor, with the one ending soonest at the top: character, system / planet, product, end time (local) and a live countdown. Expired extractors are red, ones with less than 3 h left are red, and ones with less than 24 h left are yellow. Colonies with no running extractor are listed separately.
-2. **Skill queues.** The current skill and level per character and time until the queue ends. Empty and paused queues are highlighted.
-3. **Industry jobs.** Jobs ready for delivery are highlighted; the rest show their remaining time.
-4. **Jump clones.** Per character: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
-5. **Wallet.** Balance per character and the total.
-6. **Trading.** Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
+2. **PI storage.** Fill level of every non-empty launchpad, storage facility and command center, fullest first. 80% and above is red, 60% and above is yellow; hover a row for its contents. Amounts are from the last time the colony was viewed in the game client ("As of").
+3. **Skill queues.** The current skill and level per character and time until the queue ends. Empty and paused queues are highlighted.
+4. **Industry jobs.** Jobs ready for delivery are highlighted; the rest show their remaining time.
+5. **Jump clones.** Per character: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
+6. **Wallet.** Balance per character and the total.
+7. **Trading.** Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
 
 The page re-fetches every 5 minutes; there is also a Refresh button. A character's error (for example a missing scope) is shown on that character's card and does not break the rest of the page.
 
-Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `wallet`, `wallet_activity` (30 days) and `jump_clones` (keys `industry`, `wallet_activity`, `clones`) in their usual shape, plus `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data.
+Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `wallet`, `wallet_activity` (30 days) and `jump_clones` (keys `industry`, `wallet_activity`, `clones`) in their usual shape, plus `pi_storage` (storage fill per structure), `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data.
 
 The dashboard is for this computer only:
 

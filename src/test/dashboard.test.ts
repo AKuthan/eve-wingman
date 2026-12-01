@@ -103,7 +103,7 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
     assert.equal(r.headers["cache-control"], "no-store");
     assert.equal(r.headers["access-control-allow-origin"], undefined, "no CORS");
     const s = JSON.parse(r.body);
-    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "pi", "skill_queue", "timezone", "wallet", "wallet_activity"]);
+    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "pi", "pi_storage", "skill_queue", "timezone", "wallet", "wallet_activity"]);
     assert.equal(s.timezone, localTimeZone());
     assert.match(s.generated_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.match(s.generated_at_local, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
@@ -113,6 +113,7 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
     assert.equal(s.pi.within_hours, 24 * 365);
     assert.deepEqual(s.pi.extractors, []);
     assert.deepEqual(s.pi.idle_colonies, []);
+    assert.deepEqual(s.pi_storage.structures, []);
     assert.deepEqual(s.skill_queue.characters.map((c: any) => [c.character, c.empty]), [
       [ANN.name, true],
       [BEN.name, true],
@@ -154,7 +155,7 @@ test("/api/summary: whole-ESI failure (no characters) gives each section its own
   const d = await startDashboard({ ctx: fake.ctx, port: 0, webDir });
   try {
     const s = JSON.parse((await get(d, "/api/summary")).body);
-    for (const k of ["pi", "skill_queue", "industry", "wallet", "wallet_activity", "clones"]) assert.match(s[k].error, /No characters logged in/, k);
+    for (const k of ["pi", "pi_storage", "skill_queue", "industry", "wallet", "wallet_activity", "clones"]) assert.match(s[k].error, /No characters logged in/, k);
     assert.ok(s.generated_at);
   } finally {
     await d.close();
@@ -186,7 +187,7 @@ test("/api/summary: concurrent requests share one computation", async () => {
     await gate;
     return { ok: 1 };
   };
-  const sections = { pi: slow, skill_queue: async () => ({}), industry: async () => ({}), wallet: async () => ({}), wallet_activity: async () => ({}), clones: async () => ({}) };
+  const sections = { pi: slow, pi_storage: async () => ({}), skill_queue: async () => ({}), industry: async () => ({}), wallet: async () => ({}), wallet_activity: async () => ({}), clones: async () => ({}) };
   await withDashboard({ sections }, async (d) => {
     const reqs = Promise.all([get(d, "/api/summary"), get(d, "/api/summary"), get(d, "/api/summary")]);
     // Let all three requests reach the server before releasing the computation.
