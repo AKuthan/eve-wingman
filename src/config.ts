@@ -33,6 +33,10 @@ export const SCOPES = [
   "esi-assets.read_assets.v1",
   "esi-industry.read_character_jobs.v1",
   "esi-universe.read_structures.v1",
+  "esi-clones.read_clones.v1",
+  "esi-clones.read_implants.v1",
+  "esi-characters.read_loyalty.v1",
+  "esi-characters.read_standings.v1",
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];

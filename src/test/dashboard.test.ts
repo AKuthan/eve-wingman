@@ -19,6 +19,7 @@ const ALL = [
   "esi-skills.read_skillqueue.v1",
   "esi-wallet.read_character_wallet.v1",
   "esi-industry.read_character_jobs.v1",
+  "esi-clones.read_clones.v1",
 ];
 const ANN = character(3001, "Ann Able", ALL);
 const BEN = character(3002, "Ben Baker", ALL);
@@ -35,6 +36,11 @@ const handler = (req: FakeRequest): FakeReply | undefined => {
       return { body: [] };
     case "wallet":
       return id === BEN.id ? { status: 403, body: { error: "token is not valid for scope(s)" } } : { body: 1234.5 };
+    case "wallet/journal":
+    case "wallet/transactions":
+      return id === BEN.id ? { status: 403, body: { error: "token is not valid for scope(s)" } } : { body: [] };
+    case "clones":
+      return { body: { jump_clones: [] } };
     case "industry/jobs":
       return { body: [] };
   }
@@ -97,7 +103,7 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
     assert.equal(r.headers["cache-control"], "no-store");
     assert.equal(r.headers["access-control-allow-origin"], undefined, "no CORS");
     const s = JSON.parse(r.body);
-    assert.deepEqual(Object.keys(s).sort(), ["generated_at", "generated_at_local", "industry", "pi", "skill_queue", "timezone", "wallet"]);
+    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "pi", "skill_queue", "timezone", "wallet", "wallet_activity"]);
     assert.equal(s.timezone, localTimeZone());
     assert.match(s.generated_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.match(s.generated_at_local, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
@@ -115,6 +121,12 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
     assert.equal(s.wallet.characters[0].balance, 1234.5);
     assert.ok(s.wallet.characters[1].error, "per-character error kept inside the section");
     assert.equal(s.wallet.total, 1234.5);
+    assert.equal(s.wallet_activity.characters[0].net, 0);
+    assert.ok(s.wallet_activity.characters[1].error);
+    assert.deepEqual(s.clones.characters.map((c: any) => [c.character, c.jump_available]), [
+      [ANN.name, true],
+      [BEN.name, true],
+    ]);
     assert.ok(!r.body.includes("fake-token"), "no tokens in the response");
     assert.ok(calls.length > 0);
     assert.deepEqual(unmatched, []);
@@ -142,7 +154,7 @@ test("/api/summary: whole-ESI failure (no characters) gives each section its own
   const d = await startDashboard({ ctx: fake.ctx, port: 0, webDir });
   try {
     const s = JSON.parse((await get(d, "/api/summary")).body);
-    for (const k of ["pi", "skill_queue", "industry", "wallet"]) assert.match(s[k].error, /No characters logged in/, k);
+    for (const k of ["pi", "skill_queue", "industry", "wallet", "wallet_activity", "clones"]) assert.match(s[k].error, /No characters logged in/, k);
     assert.ok(s.generated_at);
   } finally {
     await d.close();
@@ -174,7 +186,7 @@ test("/api/summary: concurrent requests share one computation", async () => {
     await gate;
     return { ok: 1 };
   };
-  const sections = { pi: slow, skill_queue: async () => ({}), industry: async () => ({}), wallet: async () => ({}) };
+  const sections = { pi: slow, skill_queue: async () => ({}), industry: async () => ({}), wallet: async () => ({}), wallet_activity: async () => ({}), clones: async () => ({}) };
   await withDashboard({ sections }, async (d) => {
     const reqs = Promise.all([get(d, "/api/summary"), get(d, "/api/summary"), get(d, "/api/summary")]);
     // Let all three requests reach the server before releasing the computation.

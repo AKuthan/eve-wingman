@@ -63,6 +63,36 @@ const STRINGS = {
     wallet_isk: "ISK",
     wallet_none: "No characters.",
 
+    clones_title: "Jump clones",
+    clones_ready: "Jump ready",
+    clones_next_jump: "Next jump",
+    clones_home: "Home",
+    clones_implants: "Active implants",
+    clones_no_implants: "None",
+    clones_implants_unknown: "Not available (log in again)",
+    clones_list: (n) => (n === 1 ? "1 jump clone" : `${n} jump clones`),
+    clones_none: "No jump clones.",
+    clones_implant_count: (n) => (n === 0 ? "no implants" : n === 1 ? "1 implant" : `${n} implants`),
+    clones_ready_count: (n) => `${n} ready`,
+    clones_no_chars: "No characters.",
+
+    trading_title: "Trading",
+    trading_days: (n) => `last ${n} days`,
+    trading_sales: "Sales",
+    trading_purchases: "Purchases",
+    trading_fees: "Fees & taxes",
+    trading_net: "Wallet net",
+    trading_net_hint: "All ISK in minus all ISK out, excluding transfers between your own characters.",
+    trading_top_sold: "Top sold items",
+    trading_col_item: "Item",
+    trading_col_qty: "Qty",
+    trading_col_isk: "ISK",
+    trading_col_avg: "Avg price",
+    trading_per_char: "Per character",
+    trading_col_char: "Character",
+    trading_col_tx: "Trades",
+    trading_none: "No market sales in this period.",
+
     expired: "Expired",
     less_than_minute: "< 1 m",
     dur_d: "d",
@@ -464,6 +494,135 @@ function renderWallet(w) {
   });
 }
 
+function renderClones(cl) {
+  setSection("clones", S.clones_title, () => {
+    const err = sectionError(cl);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(cl);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    if (!chars.length) return { nodes: [el("div", { class: "empty" }, S.clones_no_chars)] };
+
+    let readyCount = 0;
+    const cards = el("div", { class: "cards" });
+    for (const c of chars) {
+      if (!isObj(c)) continue;
+      if (typeof c?.error === "string") {
+        cards.append(errorCard(c));
+        continue;
+      }
+      const card = el("div", { class: "card" });
+      const badge = el("span", { class: "badge" });
+      card.append(el("div", { class: "card-title" }, el("span", { class: "name" }, charName(c)), badge));
+      const next = parseMs(c.next_jump_date);
+      const nextVal = el("span", { class: "num" });
+      card.append(el("div", { class: "kv" }, el("span", null, S.clones_next_jump), nextVal));
+      if (next !== null) card.append(el("div", { class: "when" }, formatLocal(c.next_jump_date_local)));
+      const ready = next === null || next <= Date.now();
+      if (ready) readyCount++;
+      addTicker((now) => {
+        const r = next === null || next <= now;
+        badge.className = `badge ${r ? "badge-green" : "badge-yellow"}`;
+        badge.textContent = r ? S.clones_ready : formatDuration(next - now);
+        nextVal.textContent = r ? S.clones_ready : formatDuration(next - now);
+        card.classList.toggle("good", r);
+      });
+      if (c.home_station) card.append(el("div", { class: "kv" }, el("span", null, S.clones_home), el("span", null, c.home_station)));
+      const imps = Array.isArray(c.active_implants) ? c.active_implants : null;
+      card.append(el("div", { class: "kv" }, el("span", null, S.clones_implants),
+        el("span", null, imps === null ? S.clones_implants_unknown : imps.length ? imps.join(", ") : S.clones_no_implants)));
+
+      const clones = Array.isArray(c.jump_clones) ? c.jump_clones : [];
+      if (!clones.length) card.append(el("div", { class: "empty" }, S.clones_none));
+      else {
+        card.append(el("div", { class: "when clone-head" }, S.clones_list(clones.length)));
+        for (const j of clones) {
+          const imp = Array.isArray(j.implants) ? j.implants : [];
+          card.append(el("div", { class: "job", title: imp.join("\n") || null },
+            el("div", { class: "job-top" },
+              el("span", { class: "product" }, j.name ? `${j.name} · ${j.location ?? "?"}` : j.location ?? "?"),
+              el("span", { class: "muted" }, S.clones_implant_count(imp.length))),
+            imp.length ? el("div", { class: "job-meta" }, imp.join(", ")) : null,
+          ));
+        }
+      }
+      cards.append(card);
+    }
+    return { nodes: [cards], count: readyCount ? S.clones_ready_count(readyCount) : null };
+  });
+}
+
+const iskShort = (n) => {
+  const a = Math.abs(n);
+  const [d, u] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : a >= 1e3 ? [1e3, "K"] : [1, ""];
+  return `${(n / d).toFixed(d === 1 ? 0 : 2)}${u ? ` ${u}` : ""}`;
+};
+const qtyFmt = new Intl.NumberFormat("en-US");
+
+function renderTrading(wa) {
+  setSection("trading", S.trading_title, () => {
+    const err = sectionError(wa);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(wa);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const t = isObj(wa.totals) ? wa.totals : {};
+    const num = (x) => (typeof x === "number" ? x : 0);
+    const stat = (label, value, cls, title) =>
+      el("div", { class: `stat ${cls ?? ""}`.trim(), title: title ?? null },
+        el("div", { class: "stat-label" }, label),
+        el("div", { class: "stat-value num", title: formatIsk(num(value)) }, `${iskShort(num(value))} ISK`));
+    const nodes = [
+      el("div", { class: "stats" },
+        stat(S.trading_sales, t.sales_isk),
+        stat(S.trading_purchases, t.purchases_isk),
+        stat(S.trading_fees, t.fees_and_taxes, "neg"),
+        stat(S.trading_net, t.net, num(t.net) >= 0 ? "pos" : "neg", S.trading_net_hint),
+      ),
+    ];
+
+    const top = Array.isArray(wa.top_sold) ? wa.top_sold : [];
+    nodes.push(el("h3", { class: "subhead" }, S.trading_top_sold));
+    if (!top.length) nodes.push(el("div", { class: "empty" }, S.trading_none));
+    else {
+      nodes.push(el("table", { class: "data-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.trading_col_item), el("th", { class: "r" }, S.trading_col_qty),
+          el("th", { class: "r hide-narrow" }, S.trading_col_avg), el("th", { class: "r" }, S.trading_col_isk))),
+        el("tbody", null, top.map((x) => el("tr", null,
+          el("td", null, x.item ?? "?"),
+          el("td", { class: "r num" }, qtyFmt.format(num(x.quantity))),
+          el("td", { class: "r num hide-narrow" }, iskShort(num(x.avg_price))),
+          el("td", { class: "r num", title: formatIsk(num(x.isk)) }, iskShort(num(x.isk))),
+        ))),
+      ));
+    }
+
+    nodes.push(el("h3", { class: "subhead" }, S.trading_per_char));
+    const tbody = el("tbody");
+    for (const c of chars) {
+      if (!isObj(c)) continue;
+      if (typeof c.error === "string") {
+        tbody.append(el("tr", null, el("td", { colspan: 5 }, el("strong", null, charName(c)), errorBox(c.error))));
+        continue;
+      }
+      tbody.append(el("tr", null,
+        el("td", null, charName(c)),
+        el("td", { class: "r num hide-narrow" }, qtyFmt.format(num(c.transactions))),
+        el("td", { class: "r num" }, iskShort(num(c.sales_isk))),
+        el("td", { class: "r num" }, iskShort(num(c.purchases_isk))),
+        el("td", { class: `r num ${num(c.net) >= 0 ? "pos" : "neg"}`, title: formatIsk(num(c.net)) }, iskShort(num(c.net))),
+      ));
+    }
+    nodes.push(el("table", { class: "data-table" },
+      el("thead", null, el("tr", null,
+        el("th", null, S.trading_col_char), el("th", { class: "r hide-narrow" }, S.trading_col_tx),
+        el("th", { class: "r" }, S.trading_sales), el("th", { class: "r" }, S.trading_purchases),
+        el("th", { class: "r", title: S.trading_net_hint }, S.trading_net))),
+      tbody,
+    ));
+    return { nodes, count: typeof wa.days === "number" ? S.trading_days(wa.days) : null };
+  });
+}
+
 // ---- loading ------------------------------------------------------------------------
 
 let lastData = null;
@@ -490,6 +649,8 @@ function render(data) {
     () => renderSkills(data.skill_queue),
     () => renderIndustry(data.industry),
     () => renderWallet(data.wallet),
+    () => renderClones(data.clones),
+    () => renderTrading(data.wallet_activity),
   ];
   for (const s of sections) s(); // each section catches its own errors
   $("#footer").textContent = S.footer(data.timezone ?? "?");
@@ -540,7 +701,7 @@ function init() {
   const badge = $("#sample-badge");
   badge.textContent = S.sample_badge;
   badge.hidden = !SAMPLE;
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   renderLastUpdated();

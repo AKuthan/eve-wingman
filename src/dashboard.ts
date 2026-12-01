@@ -1,7 +1,7 @@
 /**
  * Local read-only dashboard: `eve-wingman dashboard`.
  *
- *   GET /api/summary  PI extractors, skill queues, industry jobs and wallets in one JSON
+ *   GET /api/summary  PI extractors, skill queues, industry jobs, wallets, wallet activity and jump clones in one JSON
  *   GET /api/health   { ok: true }
  *   GET /*            static files from web/ (`/` -> web/index.html)
  *
@@ -13,6 +13,7 @@ import path from "node:path";
 import { promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
+import { jumpClones, walletActivity } from "./activity.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
 import { piExpiring } from "./pi.js";
 import { localTimeZone, toLocal } from "./time.js";
@@ -24,7 +25,7 @@ export const SUMMARY_TTL_MS = 60_000;
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 
-export type SectionName = "pi" | "skill_queue" | "industry" | "wallet";
+export type SectionName = "pi" | "skill_queue" | "industry" | "wallet" | "wallet_activity" | "clones";
 export type Section = (ctx: Context) => Promise<unknown>;
 
 export const SECTIONS: Record<SectionName, Section> = {
@@ -32,6 +33,8 @@ export const SECTIONS: Record<SectionName, Section> = {
   skill_queue: (ctx) => skillQueue(ctx),
   industry: (ctx) => industryJobs(ctx),
   wallet: (ctx) => wallet(ctx),
+  wallet_activity: (ctx) => walletActivity(ctx),
+  clones: (ctx) => jumpClones(ctx),
 };
 
 /** Builds the /api/summary body. A section that throws becomes `{ error }`; the others still return. */
