@@ -182,14 +182,15 @@ export async function piColonies(ctx: Context, character?: string, withValue = f
   };
 }
 
-// ---- storage fill (dashboard) ------------------------------------------------------
+// ---- pi_storage --------------------------------------------------------------------
 
 /**
  * Fill level of every non-empty launchpad / storage facility / command center, fullest first.
  * One row per structure: a colony's total says nothing about whether one of its structures is
- * full. Amounts are ESI's last recalculation (last_update), not projected to now.
+ * full. Amounts are ESI's last recalculation (last_update), not projected to now. Structures
+ * below minFillPercent are left out; ones with an unknown fill level are always kept.
  */
-export async function piStorage(ctx: Context, character?: string) {
+export async function piStorage(ctx: Context, character?: string, minFillPercent = 0) {
   const chars = await findCharacters(ctx, character);
   const loaded = await Promise.all(
     chars.map(async (c) => {
@@ -224,9 +225,19 @@ export async function piStorage(ctx: Context, character?: string) {
       }
     }),
   );
-  const structures = loaded.flatMap((l) => l.rows ?? []).sort((a, b) => (b.fill_percent ?? -1) - (a.fill_percent ?? -1));
+  const structures = loaded
+    .flatMap((l) => l.rows ?? [])
+    .filter((s) => s.fill_percent === null || s.fill_percent >= minFillPercent)
+    .sort((a, b) => (b.fill_percent ?? -1) - (a.fill_percent ?? -1));
   const errors = loaded.filter((l) => l.error).map((l) => ({ character: l.c.name, error: l.error! }));
-  return { note: PI_NOTE, timezone: localTimeZone(), structures, ...(errors.length > 0 && { errors }) };
+  return {
+    note: PI_NOTE,
+    timezone: localTimeZone(),
+    min_fill_percent: minFillPercent,
+    count: structures.length,
+    structures,
+    ...(errors.length > 0 && { errors }),
+  };
 }
 
 // ---- pi_expiring -------------------------------------------------------------------

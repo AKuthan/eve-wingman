@@ -17,7 +17,7 @@ import { NameResolver } from "../names.js";
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
 import { marketHistory } from "../market.js";
-import { piColonies, piExpiring } from "../pi.js";
+import { piColonies, piExpiring, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
 
 const esi = new EsiClient();
@@ -32,6 +32,7 @@ const ALL_TOOLS = [
   "market_history",
   "pi_colonies",
   "pi_expiring",
+  "pi_storage",
   "character_skills",
   "skill_queue",
   "wallet",
@@ -135,6 +136,21 @@ test("pi_expiring returns a sorted list for every logged-in character", { skip: 
   assert.ok(r.timezone);
   for (const e of r.extractors) sameInstant(e.expiry_time, e.expiry_time_local, "pi_expiring expiry");
   console.log(`  ${r.count} extractors within 7 days, ${r.idle_colonies.length} idle colonies`);
+});
+
+test("pi_storage returns fill levels for every logged-in character, fullest first", { skip: noChars }, async () => {
+  const r = await piStorage(ctx);
+  assert.ok(!r.errors, JSON.stringify(r.errors));
+  assert.equal(r.count, r.structures.length);
+  for (const s of r.structures) {
+    assert.ok(s.character && s.planet && s.structure && s.contents.length);
+    assert.ok(s.capacity_m3! > 0 && s.used_m3 > 0, `${s.structure}: ${s.used_m3} / ${s.capacity_m3}`);
+    assert.ok(s.fill_percent! >= 0 && s.fill_percent! <= 100.1, `${s.structure}: ${s.fill_percent}%`);
+    sameInstant(s.last_update, s.last_update_local, "pi_storage last_update");
+  }
+  const fills = r.structures.map((s) => s.fill_percent!);
+  assert.deepEqual(fills, [...fills].sort((a, b) => b - a));
+  console.log(`  ${r.count} non-empty structures, fullest ${fills[0] ?? "-"}%`);
 });
 
 const SKILLS_SCOPE = "esi-skills.read_skills.v1" as const;
