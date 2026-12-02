@@ -325,10 +325,30 @@ async function entityProfile(ctx: Context, kind: EntityKind, id: number) {
 
 // ---- system_threat ----------------------------------------------------------------
 
-export async function systemThreat(ctx: Context, system: string, routesTo: string[] = []) {
+/**
+ * A kill inside one group: every player attacker flies for the victim's group
+ * (practice fights, friendly duels, awoxing). Not a threat from outside.
+ */
+export function isInternal(km: Killmail): boolean {
+  const victim = groupOf(km.victim);
+  const players = km.attackers.filter((a) => a.character_id);
+  return victim !== undefined && players.length > 0 && players.every((a) => groupOf(a) === victim);
+}
+
+/** Resolves the user's own corporation or alliance (exact name) to a party matcher. */
+async function ownGroup(ctx: Context, name: string) {
+  const hits = await lookupName(ctx, name);
+  if (hits.alliance) return { name: hits.alliance.name, kind: "alliance" as const, has: (p: Party) => p.alliance_id === hits.alliance!.id };
+  if (hits.corporation) {
+    return { name: hits.corporation.name, kind: "corporation" as const, has: (p: Party) => p.corporation_id === hits.corporation!.id };
+  }
+  throw new Error(`No corporation or alliance named "${name}" (the name must be exact).`);
+}
+
+export async function systemThreat(ctx: Context, system: string, routesTo: string[] = [], myGroup?: string) {
   const hit = (await lookupName(ctx, system)).system;
   if (!hit) throw new Error(`No solar system named "${system}" (the name must be exact).`);
-  const here = await systemInfo(ctx, hit.id);
+  const [here, mine] = await Promise.all([systemInfo(ctx, hit.id), myGroup ? ownGroup(ctx, myGroup) : null]);
 
   const [neighbours, sysKills, sysJumps, zkb, routes] = await Promise.all([
     Promise.all(
@@ -346,10 +366,20 @@ export async function systemThreat(ctx: Context, system: string, routesTo: strin
   const kms = zkb.killmails;
   const now = Date.now();
   const within = (days: number) => kms.filter((km) => now - Date.parse(km.killmail_time) <= days * 86_400_000);
-  const pvp = (xs: Killmail[]) => xs.filter((km) => !km.zkb.npc);
-  /** Player groups on each killmail, counted once per killmail. */
-  const attackerGroups = (km: Killmail) => [...new Set(km.attackers.filter((a) => a.character_id).map(groupOf))];
-  const recent30 = pvp(within(30));
+  /** Player kills by someone outside the victim's group. */
+  const pvp = (xs: Killmail[]) => xs.filter((km) => !km.zkb.npc && !isInternal(km));
+  /** Player groups on each killmail other than the user's own, counted once per killmail. */
+  const attackerGroups = (km: Killmail) => [
+    ...new Set(km.attackers.filter((a) => a.character_id && !mine?.has(a)).map(groupOf)),
+  ];
+  const all30 = within(30);
+  const recent30 = pvp(all30);
+  const internal30 = all30.filter((km) => !km.zkb.npc && isInternal(km)).length;
+  const byMine = (km: Killmail) => !!mine && km.attackers.some((a) => a.character_id && mine.has(a));
+  const lossOfMine = (km: Killmail) => !!mine && mine.has(km.victim);
+  /** Kills that threaten the user: not internal, and not made by the user's own group. */
+  const hostile30 = recent30.filter((km) => !byMine(km) || lossOfMine(km));
+  const myLosses30 = recent30.filter(lossOfMine);
 
   const nm = await nameAll(ctx, [
     here.region_id,
@@ -382,16 +412,25 @@ export async function systemThreat(ctx: Context, system: string, routesTo: strin
       player_kills_24h: pvp(within(1)).length,
       player_kills_7d: pvp(within(7)).length,
       player_kills_30d: recent30.length,
-      killed_by_npcs_30d: within(30).length - recent30.length,
-      top_attacker_groups_30d: named(topCounts(recent30.flatMap(attackerGroups)), "group"),
-      victim_ships_30d: named(topCounts(recent30.map((km) => km.victim.ship_type_id)), "ship"),
-      victim_groups_30d: named(topCounts(recent30.map((km) => groupOf(km.victim))), "group"),
+      killed_by_npcs_30d: all30.filter((km) => km.zkb.npc).length,
+      internal_kills_30d: internal30,
+      ...(mine && {
+        my_group: mine.name,
+        by_my_group_30d: recent30.filter((km) => byMine(km) && !lossOfMine(km)).length,
+        my_losses_30d: myLosses30.length,
+        my_losses_by_30d: named(topCounts(myLosses30.flatMap(attackerGroups)), "group"),
+      }),
+      top_attacker_groups_30d: named(topCounts(hostile30.flatMap(attackerGroups)), "group"),
+      victim_ships_30d: named(topCounts(hostile30.map((km) => km.victim.ship_type_id)), "ship"),
+      victim_groups_30d: named(topCounts(hostile30.map((km) => groupOf(km.victim))), "group"),
       recent: kms.slice(0, RECENT_ROWS).map((km) => ({
         time: km.killmail_time,
         time_local: toLocal(km.killmail_time),
         victim_ship: nm.get(km.victim.ship_type_id!) ?? null,
         victim_group: nm.get(groupOf(km.victim)!) ?? null,
         by_npcs: !!km.zkb.npc,
+        internal: !km.zkb.npc && isInternal(km),
+        ...(mine && { by_my_group: byMine(km) && !lossOfMine(km), my_loss: lossOfMine(km) }),
         attacker_groups: topCounts(km.attackers.filter((a) => a.character_id).map(groupOf), 3).map(([id, n]) => ({ group: nm.get(id)!, pilots: n })),
         attackers: km.attackers.length,
         value: round(km.zkb.totalValue ?? 0, 0),
@@ -399,7 +438,7 @@ export async function systemThreat(ctx: Context, system: string, routesTo: strin
       })),
     },
     routes,
-    note: `last_hour is ESI's rolling hour for the whole system. kills come from the latest ${ZKB_PAGE} killmails on zKillboard (structures and NPC-only kills included; *_30d counts leave NPC-only kills out). Groups are alliances, else corporations, counted once per killmail. Routes use the shortest path.`,
+    note: `last_hour is ESI's rolling hour for the whole system. kills come from the latest ${ZKB_PAGE} killmails on zKillboard (structures and NPC-only kills included). player_kills_* leave out NPC-only kills and internal kills (every player attacker in the victim's own group: practice fights, duels). With my_group, top_attacker_groups / victim_* leave out kills by that group on outsiders and never list the group as an attacker, so they show only who threatens it. Groups are alliances, else corporations, counted once per killmail. Routes use the shortest path.`,
   };
 }
 

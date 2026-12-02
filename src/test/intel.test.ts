@@ -73,6 +73,19 @@ const USSAD_KILLS = [
   KILLS[1],
 ];
 
+/** In Ibash: an internal Hunters fight, Hunters killing an outsider, a Hunters loss, an outside kill, a joint kill. */
+const hunter2 = { character_id: 9005, corporation_id: HUNTERS_CORP, alliance_id: HUNTERS, ship_type_id: TALOS };
+const km = (id: number, hoursAgo: number, victim: object, attackers: object[]) => ({
+  killmail_id: id, killmail_time: isoIn(-hoursAgo), solar_system_id: IBASH, victim, attackers, zkb: { hash: `h${id}`, totalValue: 1e6 },
+});
+const IBASH_KILLS = [
+  km(31, 1, pilot(), [hunter2]),
+  km(32, 2, miner(RETRIEVER), [pilot()]),
+  km(33, 3, pilot(), [miner(PROCURER)]),
+  km(34, 4, miner(PROCURER), [mate]),
+  km(35, 5, miner(CAPSULE), [pilot(), mate]),
+];
+
 function esi(req: FakeRequest): FakeReply | undefined {
   if (req.path === "/universe/names" && req.method === "POST") return namesReply(NAMES, req);
   if (req.path === "/universe/ids" && req.method === "POST") {
@@ -117,6 +130,8 @@ function zkb(path: string): unknown {
       return [];
     case `/kills/solarSystemID/${USSAD}/`:
       return USSAD_KILLS;
+    case `/kills/solarSystemID/${IBASH}/`:
+      return IBASH_KILLS;
   }
   return undefined;
 }
@@ -207,4 +222,37 @@ test("system_threat: dead end, last hour, player vs NPC kills, attacker groups, 
 
   assert.deepEqual(r.routes, [{ to: "Amod", jumps: 4 }, { to: "Nowhere", error: "unknown system (the name must be exact)" }]);
   await assert.rejects(systemThreat(ctx, "Nowhere"), /No solar system named "Nowhere"/);
+});
+
+test("system_threat: internal kills are left out of the player counts", async () => {
+  const { ctx } = fakeContext(esi, [], zkb);
+  const k = (await systemThreat(ctx, "Ibash")).kills;
+  assert.equal(k.player_kills_30d, 4);
+  assert.equal(k.internal_kills_30d, 1);
+  assert.equal((k as any).my_group, undefined);
+  assert.deepEqual(k.top_attacker_groups_30d, [
+    { group: "Hunters Alliance", count: 2 },
+    { group: "Friends Alliance", count: 2 },
+    { group: "Miners Alliance", count: 1 },
+  ]);
+  assert.deepEqual(k.recent.map((x) => x.internal), [true, false, false, false, false]);
+});
+
+test("system_threat: my_group shows only who threatens the group, and its losses", async () => {
+  const { ctx } = fakeContext(esi, [], zkb);
+  const k = (await systemThreat(ctx, "Ibash", [], "hunters alliance")).kills as any;
+  assert.equal(k.my_group, "Hunters Alliance");
+  assert.equal(k.player_kills_30d, 4);
+  assert.equal(k.internal_kills_30d, 1);
+  assert.equal(k.by_my_group_30d, 2);
+  assert.equal(k.my_losses_30d, 1);
+  assert.deepEqual(k.my_losses_by_30d, [{ group: "Miners Alliance", count: 1 }]);
+  // Left: the Hunters loss to Miners and the Friends kill on a miner.
+  assert.deepEqual(k.top_attacker_groups_30d, [{ group: "Miners Alliance", count: 1 }, { group: "Friends Alliance", count: 1 }]);
+  assert.deepEqual(k.victim_groups_30d, [{ group: "Hunters Alliance", count: 1 }, { group: "Miners Alliance", count: 1 }]);
+  assert.deepEqual(
+    k.recent.map((x: any) => [x.by_my_group, x.my_loss]),
+    [[false, true], [true, false], [false, true], [false, false], [true, false]],
+  );
+  await assert.rejects(systemThreat(ctx, "Ibash", [], "Nobody Here"), /No corporation or alliance named "Nobody Here"/);
 });
