@@ -21,11 +21,14 @@ import { lpOffers } from "../lp.js";
 import { marketHistory } from "../market.js";
 import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
+import { pilotIntel, systemThreat } from "../intel.js";
+import { ZkbClient } from "../zkb.js";
 
 const esi = new EsiClient();
 const ctx: Context = {
   esi,
   names: new NameResolver(esi, null), // don't touch the on-disk cache from tests
+  zkb: new ZkbClient(),
   characters: async () => (await loadConfig()).characters,
   token: (id) => getAccessToken(id),
 };
@@ -48,6 +51,8 @@ const ALL_TOOLS = [
   "loyalty_points",
   "lp_offers",
   "standings",
+  "pilot_intel",
+  "system_threat",
 ];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
@@ -341,6 +346,29 @@ test(
     console.log(`  ${name}: ${c.jump_clone_count} jump clones, available=${c.jump_available}`);
   }),
 );
+
+test("system_threat: Jita is high-sec in The Forge and has gates and kills", async () => {
+  const r = await systemThreat(ctx, "jita", ["Amarr"]);
+  assert.equal(r.system, "Jita");
+  assert.equal(r.band, "high");
+  assert.equal(r.region, "The Forge");
+  assert.ok(r.gates.length > 1 && !r.dead_end);
+  assert.ok(r.kills.fetched > 0, "zKillboard returned kills for Jita");
+  sameInstant(r.kills.newest, r.kills.newest_local, "newest kill");
+  const [route] = r.routes as { to: string; jumps: number }[];
+  assert.equal(route.to, "Amarr");
+  assert.ok(route.jumps > 5);
+  console.log(`  Jita: ${r.kills.player_kills_7d} player kills in 7 d, ${route.jumps} jumps to Amarr`);
+});
+
+test("pilot_intel: CCP's own corporation resolves and has a profile", async () => {
+  const r = await pilotIntel(ctx, "c c p", "corporation");
+  assert.equal(r.kind, "corporation");
+  assert.equal(r.name, "C C P");
+  assert.equal((r.profile as { ticker?: string }).ticker, "-CCP-");
+  assert.equal(typeof r.kills.count, "number");
+  console.log(`  C C P: ${r.kills.count} recent kills, ${r.losses.count} recent losses`);
+});
 
 test("MCP server over stdio exposes all tools and answers jita_prices", async () => {
   const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "cli.js");
