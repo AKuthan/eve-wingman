@@ -6,6 +6,7 @@ import type { CharacterRecord } from "../config.js";
 import { EsiClient } from "../esi.js";
 import { NameResolver } from "../names.js";
 import type { Context } from "../tools.js";
+import { ZkbClient } from "../zkb.js";
 
 export interface FakeReply {
   status?: number;
@@ -57,17 +58,36 @@ export function fakeEsi(handler: Handler) {
   return { fetchImpl, calls, unmatched };
 }
 
-/** Builds a Context around a fake ESI; tokens are fake strings per character. */
-export function fakeContext(handler: Handler, characters: CharacterRecord[]) {
+/**
+ * Fake zKillboard: `handler` gets the path after /api (e.g. "/kills/characterID/1/")
+ * and returns the JSON body, or undefined for 404.
+ */
+export function fakeZkb(handler: (path: string) => unknown) {
+  const calls: string[] = [];
+  const fetchImpl = (async (input: string | URL | Request) => {
+    const u = new URL(String(input instanceof Request ? input.url : input));
+    const path = u.pathname.replace(/^\/api/, "");
+    calls.push(path);
+    const body = handler(path);
+    if (body === undefined) return new Response("<html>not found</html>", { status: 404 });
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  return { client: new ZkbClient(fetchImpl, 60_000, 0), calls };
+}
+
+/** Builds a Context around a fake ESI (and optionally a fake zKillboard); tokens are fake strings per character. */
+export function fakeContext(handler: Handler, characters: CharacterRecord[], zkbHandler: (path: string) => unknown = () => undefined) {
   const fake = fakeEsi(handler);
   const esi = new EsiClient(8, fake.fetchImpl);
+  const zkb = fakeZkb(zkbHandler);
   const ctx: Context = {
     esi,
     names: new NameResolver(esi, null),
+    zkb: zkb.client,
     characters: async () => characters,
     token: async (id) => `fake-token-${id}`,
   };
-  return { ctx, ...fake };
+  return { ctx, ...fake, zkbCalls: zkb.calls };
 }
 
 export const character = (id: number, name: string, scopes: string[]): CharacterRecord => ({

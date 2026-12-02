@@ -9,6 +9,7 @@ import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
 import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
 import { DEFAULT_FORECAST_HOURS, MAX_FORECAST_HOURS, piColonies, piExpiring, piForecast, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
+import { MAX_ROUTES, pilotIntel, systemThreat } from "./intel.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
 
 function result(value: unknown) {
@@ -378,6 +379,48 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character }) => {
       try {
         return result(await standings(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "pilot_intel",
+    {
+      title: "Pilot / group intel (zKillboard)",
+      description:
+        "Public PvP profile of a character, corporation or alliance from zKillboard and ESI: corp / alliance, security status, all-time kills, losses, ISK and danger ratio; from the latest kills, where they hunt (regions, systems, high / low / null), what they kill, ships they fly, groups they fly with, typical fleet size and the last kills; from the latest losses, who kills them. Use it to judge whether someone seen in local is a threat. Names must be exact (case-insensitive).",
+      inputSchema: {
+        name: z.string().min(3).max(100).describe('Exact character, corporation or alliance name, e.g. "Izumi Yassavi"'),
+        kind: z.enum(["character", "corporation", "alliance"]).optional().describe("Which kind the name is; omit to try character, then corporation, then alliance"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ name, kind }) => {
+      try {
+        return result(await pilotIntel(ctx, name, kind));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "system_threat",
+    {
+      title: "Solar system threat",
+      description:
+        "How dangerous a solar system is right now: security, region, stargates (dead_end when only one), ESI ship / pod / NPC kills and jumps in the last hour, and from zKillboard's latest kills there: player kills in the last 24 h / 7 d / 30 d, which groups do the killing, what gets killed, and the last kills. With routes_to, the shortest jump count to those systems (e.g. a hostile group's home). Names must be exact (case-insensitive).",
+      inputSchema: {
+        system: z.string().min(1).max(100).describe('Exact solar system name, e.g. "Ussad"'),
+        routes_to: z.array(z.string().min(1).max(100)).max(MAX_ROUTES).optional().describe(`Up to ${MAX_ROUTES} other systems to count jumps to (shortest route)`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ system, routes_to }) => {
+      try {
+        return result(await systemThreat(ctx, system, routes_to));
       } catch (err) {
         return failure(err);
       }

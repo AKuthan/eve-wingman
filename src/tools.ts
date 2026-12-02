@@ -2,6 +2,7 @@ import { getAccessToken } from "./auth.js";
 import { type CharacterRecord, loadConfig } from "./config.js";
 import { EsiClient } from "./esi.js";
 import { NameResolver } from "./names.js";
+import { ZkbClient } from "./zkb.js";
 
 export const THE_FORGE_REGION_ID = 10000002;
 export const JITA_44_STATION_ID = 60003760; // Jita IV - Moon 4 - Caldari Navy Assembly Plant
@@ -12,6 +13,8 @@ export const PLEX_REGION_ID = 19000001;
 export interface Context {
   esi: EsiClient;
   names: NameResolver;
+  /** Public killmail data (no login). */
+  zkb: ZkbClient;
   /** Lists logged-in characters (non-secret index). */
   characters: () => Promise<CharacterRecord[]>;
   token: (characterId: number) => Promise<string>;
@@ -22,6 +25,7 @@ export function createContext(): Context {
   return {
     esi,
     names: new NameResolver(esi),
+    zkb: new ZkbClient(),
     characters: async () => (await loadConfig()).characters,
     token: (id) => getAccessToken(id),
   };
