@@ -415,12 +415,13 @@ export function buildServer(ctx: Context = createContext()): McpServer {
       inputSchema: {
         system: z.string().min(1).max(100).describe('Exact solar system name, e.g. "Ussad"'),
         routes_to: z.array(z.string().min(1).max(100)).max(MAX_ROUTES).optional().describe(`Up to ${MAX_ROUTES} other systems to count jumps to (shortest route)`),
+        my_group: z.string().min(1).max(100).optional().describe("The user's own corporation or alliance (exact name): its kills on outsiders are left out of the threat lists and its own losses are reported separately"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ system, routes_to }) => {
+    async ({ system, routes_to, my_group }) => {
       try {
-        return result(await systemThreat(ctx, system, routes_to));
+        return result(await systemThreat(ctx, system, routes_to, my_group));
       } catch (err) {
         return failure(err);
       }
