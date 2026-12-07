@@ -2,6 +2,7 @@ import { getAccessToken } from "./auth.js";
 import { PROFILE_SCOPES, type CharacterRecord, loadConfig } from "./config.js";
 import { EsiClient } from "./esi.js";
 import { NameResolver } from "./names.js";
+import { RefClient } from "./ref.js";
 import { ZkbClient } from "./zkb.js";
 
 export const THE_FORGE_REGION_ID = 10000002;
@@ -15,6 +16,8 @@ export interface Context {
   names: NameResolver;
   /** Public killmail data (no login). */
   zkb: ZkbClient;
+  /** Static blueprint data from EVE Ref (no login). */
+  ref: RefClient;
   /** Lists logged-in characters (non-secret index). */
   characters: () => Promise<CharacterRecord[]>;
   token: (characterId: number) => Promise<string>;
@@ -26,6 +29,7 @@ export function createContext(): Context {
     esi,
     names: new NameResolver(esi),
     zkb: new ZkbClient(),
+    ref: new RefClient(),
     characters: async () => (await loadConfig()).characters,
     token: (id) => getAccessToken(id),
   };

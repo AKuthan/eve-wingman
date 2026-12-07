@@ -4,6 +4,7 @@ import { z } from "zod";
 import { APP_NAME, APP_VERSION } from "./config.js";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
 import { BLUEPRINT_KINDS, BLUEPRINT_ROW_LIMIT, blueprints } from "./blueprints.js";
+import { DEFAULT_COST_ROWS, MAX_COST_ROWS, blueprintCost } from "./blueprintCost.js";
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
 import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
@@ -303,6 +304,30 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character, search, kind }) => {
       try {
         return result(await blueprints(ctx, character, search, kind));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "blueprint_cost",
+    {
+      title: "Blueprint build cost and profit",
+      description: `What building from the blueprints you own costs and returns, most profitable first: materials (EVE Ref data, the blueprint's own ME) bought at Jita 4-4 sell, the product sold at Jita 4-4 after fees, profit per run and for every run on the copies, margin and build time. With system, adds an estimated job cost from that system's manufacturing cost index. Structure and rig bonuses and the facility tax are not included. Without search this prices every blueprint and can take about a minute on the first call. Up to ${MAX_COST_ROWS} rows.`,
+      inputSchema: {
+        character: characterArg,
+        search: z.string().min(1).max(100).optional().describe("Case-insensitive substring of the blueprint name, e.g. \"Analyzer\""),
+        system: z.string().min(1).max(100).optional().describe("Exact solar system the job runs in, for the job cost estimate, e.g. \"Uadelah\""),
+        basis: z.enum(["sell", "buy"]).optional().describe("Product price: sell = listed at the lowest sell price (default), buy = sold at once into the highest buy order"),
+        limit: z.number().int().optional().describe(`Rows to return, clamped to 1-${MAX_COST_ROWS} (default ${DEFAULT_COST_ROWS})`),
+        with_materials: z.boolean().optional().describe("List each row's materials with quantity and cost (default: only when 3 rows or fewer are returned)"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, search, system, basis, limit, with_materials }) => {
+      try {
+        return result(await blueprintCost(ctx, { character, search, system, basis, limit, withMaterials: with_materials }));
       } catch (err) {
         return failure(err);
       }
