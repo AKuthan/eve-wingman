@@ -14,6 +14,7 @@ import { getAccessToken } from "../auth.js";
 import { loadConfig } from "../config.js";
 import { EsiClient } from "../esi.js";
 import { NameResolver } from "../names.js";
+import { BLUEPRINT_ROW_LIMIT, BLUEPRINT_SCOPE, blueprints } from "../blueprints.js";
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
 import { HUB_NAMES, HUBS, appraise } from "../appraise.js";
@@ -46,6 +47,7 @@ const ALL_TOOLS = [
   "market_orders",
   "assets",
   "industry_jobs",
+  "blueprints",
   "wallet_activity",
   "jump_clones",
   "loyalty_points",
@@ -316,6 +318,22 @@ test(
       sameInstant(j.end_date, j.end_date_local, "job end");
     }
     console.log(`  ${name}: ${c.count} jobs, ${c.ready_count} ready`);
+  }),
+);
+
+test(
+  "blueprints lists originals and copies",
+  { skip: noChars },
+  forEachCharacter(BLUEPRINT_SCOPE, async ({ name }) => {
+    const r = await blueprints(ctx, name);
+    const [c] = okResult(r.characters) as any[];
+    assert.equal(c.character, name);
+    assert.ok(r.rows_shown <= BLUEPRINT_ROW_LIMIT);
+    for (const b of c.blueprints) {
+      assert.ok(b.blueprint && !b.blueprint.startsWith("#") && b.count > 0 && b.location);
+      assert.equal(b.kind === "copy", typeof b.runs === "number");
+    }
+    console.log(`  ${name}: ${c.originals} originals, ${c.copies} copies in ${c.rows} rows`);
   }),
 );
 

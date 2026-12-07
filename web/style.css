@@ -345,6 +345,14 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
 .job-top { display: flex; justify-content: space-between; gap: 8px; }
 .job-top .product { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .job-meta { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.bp-filter { width: 100%; max-width: 320px; margin-bottom: 10px; padding: 6px 8px; font: inherit; color: inherit; background: var(--bg, transparent); border: 1px solid var(--line); border-radius: 6px; }
+.bp-card > summary { cursor: pointer; list-style: none; }
+.bp-card > summary::-webkit-details-marker { display: none; }
+.bp-card > summary::before { content: "▸"; margin-right: 6px; color: var(--muted); }
+.bp-card[open] > summary::before { content: "▾"; }
+.bp-card > summary .name { flex: 1; }
+.bp-card[open] > summary { margin-bottom: 4px; }
+.bp-row[hidden] { display: none; }
 .job.ready { background: var(--green-bg); margin: 0 -10px; padding: 6px 10px; }
 .job.ready .remaining { color: var(--green); font-weight: 600; }
 

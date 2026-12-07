@@ -474,6 +474,109 @@
       }
     ]
   },
+  "blueprints": {
+    "search": null,
+    "kind": null,
+    "row_limit": 200,
+    "rows_shown": 7,
+    "total_rows": 7,
+    "note": "kind original = BPO (runs null: unlimited), copy = BPC with runs left per copy. me / te are material / time efficiency in percent. Identical blueprints in the same place are one row with count.",
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "originals": 1,
+        "copies": 11,
+        "rows": 5,
+        "blueprints": [
+          {
+            "blueprint": "Hammerhead I Blueprint",
+            "kind": "original",
+            "runs": null,
+            "me": 10,
+            "te": 20,
+            "count": 1,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+          },
+          {
+            "blueprint": "Hammerhead II Blueprint",
+            "kind": "copy",
+            "runs": 10,
+            "me": 2,
+            "te": 4,
+            "count": 3,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+          },
+          {
+            "blueprint": "Hobgoblin II Blueprint",
+            "kind": "copy",
+            "runs": 20,
+            "me": 2,
+            "te": 4,
+            "count": 2,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+          },
+          {
+            "blueprint": "Ligature Integrated Analyzer Blueprint",
+            "kind": "copy",
+            "runs": 1,
+            "me": 0,
+            "te": 0,
+            "count": 4,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "container": "Small Secure Container"
+          },
+          {
+            "blueprint": "Zeugma Integrated Analyzer Blueprint",
+            "kind": "copy",
+            "runs": 1,
+            "me": 0,
+            "te": 0,
+            "count": 2,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "container": "Small Secure Container"
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "originals": 1,
+        "copies": 1,
+        "rows": 2,
+        "blueprints": [
+          {
+            "blueprint": "Large Trimark Armor Pump II Blueprint",
+            "kind": "copy",
+            "runs": 1,
+            "me": 0,
+            "te": 0,
+            "count": 1,
+            "location": "Amarr VIII (Oris) - Emperor Family Academy",
+            "container": "Badger"
+          },
+          {
+            "blueprint": "Rifter Blueprint",
+            "kind": "original",
+            "runs": null,
+            "me": 8,
+            "te": 16,
+            "count": 1,
+            "location": "Amarr VIII (Oris) - Emperor Family Academy"
+          }
+        ]
+      },
+      {
+        "character": "Doran Shale",
+        "originals": 0,
+        "copies": 0,
+        "rows": 0,
+        "blueprints": []
+      },
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  },
   "wallet": {
     "characters": [
       {

@@ -22,6 +22,7 @@ const ALL = [
   "esi-wallet.read_character_wallet.v1",
   "esi-industry.read_character_jobs.v1",
   "esi-clones.read_clones.v1",
+  "esi-characters.read_blueprints.v1",
 ];
 const ANN = character(3001, "Ann Able", ALL);
 const BEN = character(3002, "Ben Baker", ALL);
@@ -44,6 +45,7 @@ const handler = (req: FakeRequest): FakeReply | undefined => {
     case "clones":
       return { body: { jump_clones: [] } };
     case "industry/jobs":
+    case "blueprints":
       return { body: [] };
   }
   return undefined;
@@ -105,7 +107,7 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
     assert.equal(r.headers["cache-control"], "no-store");
     assert.equal(r.headers["access-control-allow-origin"], undefined, "no CORS");
     const s = JSON.parse(r.body);
-    assert.deepEqual(Object.keys(s).sort(), ["clones", "generated_at", "generated_at_local", "industry", "logins", "pi", "pi_forecast", "pi_storage", "profile", "skill_queue", "timezone", "wallet", "wallet_activity"]);
+    assert.deepEqual(Object.keys(s).sort(), ["blueprints", "clones", "generated_at", "generated_at_local", "industry", "logins", "pi", "pi_forecast", "pi_storage", "profile", "skill_queue", "timezone", "wallet", "wallet_activity"]);
     assert.equal(s.timezone, localTimeZone());
     assert.match(s.generated_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.match(s.generated_at_local, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
@@ -121,6 +123,7 @@ test("/api/summary: all sections, timezone, generated_at and its _local twin, no
       [BEN.name, true],
     ]);
     assert.deepEqual(s.industry.characters.map((c: any) => c.count), [0, 0]);
+    assert.deepEqual(s.blueprints.characters.map((c: any) => [c.originals, c.copies, c.blueprints]), [[0, 0, []], [0, 0, []]]);
     assert.equal(s.wallet.characters[0].balance, 1234.5);
     assert.ok(s.wallet.characters[1].error, "per-character error kept inside the section");
     assert.equal(s.wallet.total, 1234.5);
@@ -157,7 +160,7 @@ test("/api/summary: whole-ESI failure (no characters) gives each section its own
   const d = await startDashboard({ ctx: fake.ctx, port: 0, webDir });
   try {
     const s = JSON.parse((await get(d, "/api/summary")).body);
-    for (const k of ["pi", "pi_storage", "pi_forecast", "skill_queue", "industry", "wallet", "wallet_activity", "clones"]) assert.match(s[k].error, /No characters logged in/, k);
+    for (const k of ["pi", "pi_storage", "pi_forecast", "skill_queue", "industry", "blueprints", "wallet", "wallet_activity", "clones"]) assert.match(s[k].error, /No characters logged in/, k);
     assert.ok(s.generated_at);
   } finally {
     await d.close();
@@ -189,7 +192,7 @@ test("/api/summary: concurrent requests share one computation", async () => {
     await gate;
     return { ok: 1 };
   };
-  const sections = { pi: slow, pi_storage: async () => ({}), pi_forecast: async () => ({}), skill_queue: async () => ({}), industry: async () => ({}), wallet: async () => ({}), wallet_activity: async () => ({}), clones: async () => ({}) };
+  const sections = { pi: slow, pi_storage: async () => ({}), pi_forecast: async () => ({}), skill_queue: async () => ({}), industry: async () => ({}), blueprints: async () => ({}), wallet: async () => ({}), wallet_activity: async () => ({}), clones: async () => ({}) };
   await withDashboard({ sections }, async (d) => {
     const reqs = Promise.all([get(d, "/api/summary"), get(d, "/api/summary"), get(d, "/api/summary")]);
     // Let all three requests reach the server before releasing the computation.
@@ -396,7 +399,7 @@ test("login: a summary being computed when the login ends is neither cached nor 
     await new Promise<void>((r) => releases.push(r));
     return { run };
   };
-  const sections = { pi, pi_storage: empty, pi_forecast: empty, skill_queue: empty, industry: empty, wallet: empty, wallet_activity: empty, clones: empty };
+  const sections = { pi, pi_storage: empty, pi_forecast: empty, skill_queue: empty, industry: empty, blueprints: empty, wallet: empty, wallet_activity: empty, clones: empty };
   await withDashboard({ sections, ...f }, async (d) => {
     const old = get(d, "/api/summary");
     await post(d);
@@ -600,7 +603,7 @@ test("pi profile: only PI sections are fetched, and only the PI scope can be mis
       ["generated_at", "generated_at_local", "logins", "pi", "pi_forecast", "pi_storage", "profile", "timezone"],
     );
     assert.deepEqual(s.logins.characters.map((c: { missing_scopes: string[] }) => c.missing_scopes), [[], [PI]]);
-    assert.deepEqual(fake.calls.filter((c) => /wallet|skillqueue|industry|clones/.test(c.path)), []);
+    assert.deepEqual(fake.calls.filter((c) => /wallet|skillqueue|industry|clones|blueprints/.test(c.path)), []);
 
     await post(d);
     await settle();

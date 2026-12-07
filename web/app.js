@@ -139,6 +139,17 @@ const STRINGS = {
     industry_probability: (p) => `${Math.round(p * 100)}% chance`,
     industry_no_chars: "No characters.",
 
+    blueprints_title: "Blueprints",
+    blueprints_none: "No blueprints.",
+    blueprints_no_chars: "No characters.",
+    blueprints_original: "BPO",
+    blueprints_copy: "BPC",
+    blueprints_totals: (o, c) => `${o} BPO · ${c} BPC`,
+    blueprints_runs: (n) => (n === 1 ? "1 run" : `${n} runs`),
+    blueprints_filter: "Filter by name",
+    blueprints_no_match: "No blueprint matches the filter.",
+    blueprints_truncated: (n) => `Only the first ${n} rows are shown; ask the blueprints tool with a search for the rest.`,
+
     wallet_title: "Wallet",
     wallet_total: "Total",
     wallet_isk: "ISK",
@@ -703,6 +714,85 @@ function renderIndustry(ind) {
   });
 }
 
+let blueprintFilter = "";
+const openBlueprintCards = new Set();
+
+function renderBlueprints(bp) {
+  setSection("blueprints", S.blueprints_title, () => {
+    const err = sectionError(bp);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(bp);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    if (!chars.length) return { nodes: [el("div", { class: "empty" }, S.blueprints_no_chars)] };
+
+    const filter = el("input", { type: "search", class: "bp-filter", placeholder: S.blueprints_filter, "aria-label": S.blueprints_filter, autocomplete: "off", "data-focus": "bp-filter" });
+    filter.value = blueprintFilter;
+    const cards = el("div", { class: "cards bp-cards" });
+    const rowsByCard = [];
+    let allOriginals = 0;
+    let allCopies = 0;
+    for (const c of chars) {
+      if (!isObj(c)) continue;
+      if (typeof c?.error === "string") {
+        cards.append(errorCard(c));
+        continue;
+      }
+      const list = Array.isArray(c.blueprints) ? c.blueprints.filter(isObj) : [];
+      const originals = Number(c.originals) || 0;
+      const copies = Number(c.copies) || 0;
+      allOriginals += originals;
+      allCopies += copies;
+      const name = charName(c);
+      const details = el("details", { class: "card bp-card" });
+      details.open = openBlueprintCards.has(name);
+      details.addEventListener("toggle", () => (details.open ? openBlueprintCards.add(name) : openBlueprintCards.delete(name)));
+      details.append(el("summary", { class: "card-title" }, el("span", { class: "name" }, name),
+        el("span", { class: "muted num" }, S.blueprints_totals(originals, copies))));
+      if (!list.length) details.append(el("div", { class: "empty" }, S.blueprints_none));
+      const rows = list.map((b) => {
+        const kind = b.kind === "copy" ? S.blueprints_copy : S.blueprints_original;
+        const meta = [
+          kind,
+          b.kind === "copy" && typeof b.runs === "number" ? S.blueprints_runs(b.runs) : null,
+          `ME ${b.me ?? 0}`,
+          `TE ${b.te ?? 0}`,
+          [b.location, b.container ? `(${b.container})` : null].filter(Boolean).join(" "),
+        ].filter(Boolean).join(" · ");
+        const row = el("div", { class: "job bp-row" },
+          el("div", { class: "job-top" }, el("span", { class: "product" }, b.blueprint ?? "?"),
+            el("span", { class: "muted num" }, `×${b.count ?? 1}`)),
+          el("div", { class: "job-meta" }, meta));
+        details.append(row);
+        return { row, text: String(b.blueprint ?? "").toLowerCase() };
+      });
+      const none = el("div", { class: "empty", hidden: "" }, S.blueprints_no_match);
+      details.append(none);
+      if (c.truncated) details.append(el("div", { class: "job-meta" }, S.blueprints_truncated(list.length)));
+      rowsByCard.push({ details, rows, none });
+      cards.append(details);
+    }
+    const apply = () => {
+      const q = blueprintFilter.trim().toLowerCase();
+      for (const { details, rows, none } of rowsByCard) {
+        let shown = 0;
+        for (const r of rows) {
+          const ok = !q || r.text.includes(q);
+          r.row.hidden = !ok;
+          if (ok) shown++;
+        }
+        none.hidden = !q || shown > 0 || !rows.length;
+        if (q && shown) details.open = true;
+      }
+    };
+    filter.addEventListener("input", () => {
+      blueprintFilter = filter.value;
+      apply();
+    });
+    apply();
+    return { nodes: [filter, cards], count: allOriginals + allCopies ? S.blueprints_totals(allOriginals, allCopies) : null };
+  });
+}
+
 const iskFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatIsk = (n) => `${iskFmt.format(n)} ${S.wallet_isk}`;
 
@@ -932,7 +1022,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", clones: "characters", wallet: "market", wallet_activity: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", wallet: "market", wallet_activity: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -1077,6 +1167,7 @@ function render(data) {
     ...(tabKeys.length === 1 ? [] : [
       () => renderSkills(data.skill_queue),
       () => renderIndustry(data.industry),
+      () => renderBlueprints(data.blueprints),
       () => renderWallet(data.wallet),
       () => renderClones(data.clones),
       () => renderTrading(data.wallet_activity),
