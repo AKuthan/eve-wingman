@@ -199,7 +199,7 @@ export async function marketOrders(ctx: Context, character?: string) {
 
 // ---- assets ------------------------------------------------------------------------
 
-interface Asset {
+export interface Asset {
   item_id: number;
   type_id: number;
   location_id: number;

@@ -1,7 +1,7 @@
 /**
  * Local dashboard: `eve-wingman dashboard`. Game data is read-only; the only action is starting an EVE SSO login.
  *
- *   GET  /api/summary       PI extractors and storage, skill queues, industry jobs, wallets, wallet activity, jump clones
+ *   GET  /api/summary       PI extractors and storage, skill queues, industry jobs, blueprints, wallets, wallet activity, jump clones
  *                           and each character's missing scopes in one JSON
  *   GET  /api/health        { ok: true }
  *   POST /api/login         starts an EVE SSO login, or reopens the sign-in page of the one in progress
@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { jumpClones, walletActivity } from "./activity.js";
 import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
+import { blueprints } from "./blueprints.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
 import { type CharacterRecord, type Profile, missingScopes } from "./config.js";
 import { piExpiring, piForecast, piStorage } from "./pi.js";
@@ -35,7 +36,7 @@ export const SUMMARY_TTL_MS = 60_000;
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 
-export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "skill_queue" | "industry" | "wallet" | "wallet_activity" | "clones";
+export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "skill_queue" | "industry" | "blueprints" | "wallet" | "wallet_activity" | "clones";
 export type Section = (ctx: Context) => Promise<unknown>;
 
 export const SECTIONS: Record<SectionName, Section> = {
@@ -44,6 +45,7 @@ export const SECTIONS: Record<SectionName, Section> = {
   pi_forecast: (ctx) => piForecast(ctx),
   skill_queue: (ctx) => skillQueue(ctx),
   industry: (ctx) => industryJobs(ctx),
+  blueprints: (ctx) => blueprints(ctx),
   wallet: (ctx) => wallet(ctx),
   wallet_activity: (ctx) => walletActivity(ctx),
   clones: (ctx) => jumpClones(ctx),

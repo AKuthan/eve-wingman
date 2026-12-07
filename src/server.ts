@@ -3,6 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { APP_NAME, APP_VERSION } from "./config.js";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
+import { BLUEPRINT_KINDS, BLUEPRINT_ROW_LIMIT, blueprints } from "./blueprints.js";
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
 import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
@@ -281,6 +282,27 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character }) => {
       try {
         return result(await industryJobs(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "blueprints",
+    {
+      title: "Blueprints",
+      description: `Blueprints per character: original (BPO) or copy (BPC), runs left on copies, material and time efficiency (ME / TE), count and the station / structure they are in (containers and ships resolved like assets). Optional name search and kind filter. At most ${BLUEPRINT_ROW_LIMIT} rows; truncated is set when cut.`,
+      inputSchema: {
+        character: characterArg,
+        search: z.string().min(1).max(100).optional().describe("Case-insensitive substring of the blueprint name, e.g. \"Analyzer\""),
+        kind: z.enum(BLUEPRINT_KINDS).optional().describe("Only originals (BPO) or only copies (BPC)"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, search, kind }) => {
+      try {
+        return result(await blueprints(ctx, character, search, kind));
       } catch (err) {
         return failure(err);
       }

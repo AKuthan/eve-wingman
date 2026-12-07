@@ -21,6 +21,7 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | `market_orders(character?)` | Open buy / sell orders: item, price, remaining / total volume, location, expiry. `best_price` and `outbid` for orders at Jita 4-4, and for PLEX orders anywhere against the global PLEX market | Yes |
 | `assets(character?, search?)` | With `search`: matching items grouped by location (items inside containers / ships are attributed to their station / structure). Without `search`: a per-location summary. At most 200 rows, `truncated` if cut | Yes |
 | `industry_jobs(character?)` | Active industry jobs: activity, product, runs, end date, hours left, status; jobs ready for delivery are flagged `ready` | Yes |
+| `blueprints(character?, search?, kind?)` | Blueprints: original (BPO) or copy (BPC), runs left on copies, ME / TE, count and the station / structure they are in (containers and ships resolved through the asset list when `esi-assets.read_assets.v1` is granted). `search` filters by name, `kind` is `original` or `copy`. Identical blueprints in one place are one row with `count`. At most 200 rows, `truncated` if cut | Yes |
 | `wallet_activity(character?, days?)` | Wallet journal and market transactions over the last `days` (1–30, default 30): income, expenses, net, fees and taxes, totals per journal `ref_type`, and sold / bought items (quantity, ISK, average price). `top_sold` ranks sales across all characters. ISK moved between your own logged-in characters is reported as `transfers_between_own_characters` and left out of income / expenses | Yes |
 | `jump_clones(character?)` | Home station, jump clones (location, implants), implants of the active clone, last clone jump and when the next one is possible (24 h minus 1 h per Infomorph Synchronizing level) | Yes |
 | `loyalty_points(character?)` | Loyalty points per NPC corporation, largest first, and the per-corporation sum across characters | Yes |
@@ -58,6 +59,7 @@ Character names are case-insensitive; part of a name is enough if it is unique. 
   - `esi-clones.read_implants.v1`
   - `esi-characters.read_loyalty.v1`
   - `esi-characters.read_standings.v1`
+  - `esi-characters.read_blueprints.v1`
 - Callback URL: `http://localhost:8642/callback`
 
 No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
@@ -67,6 +69,8 @@ No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
 > **Scope list changed (v3).** `jump_clones` needs `esi-clones.read_clones.v1` and `esi-clones.read_implants.v1`. Add both to the application on the developer page, then run `eve-wingman login` again for every character. Until then `jump_clones` (and the dashboard's Jump clones panel) shows a "missing scope" error for that character; all other tools keep working.
 
 > **Scope list changed (v4).** `loyalty_points` needs `esi-characters.read_loyalty.v1` and `standings` needs `esi-characters.read_standings.v1`. Add both to the application on the developer page, then run `eve-wingman login` again for every character.
+
+> **Scope list changed (v5).** `blueprints` (and the dashboard's Blueprints panel) needs `esi-characters.read_blueprints.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character. Until then that character shows a "missing scope" error there; all other tools keep working.
 
 ### 2. Build and register
 
@@ -217,7 +221,7 @@ At the top there is one tile per character, always visible: the time left on the
 Below the tiles are three tabs. A number on a tab is how many things in it need attention, also when the tab is not selected. The selected tab is part of the URL (`#/pi`, `#/characters`, `#/market`), so it survives a reload and can be bookmarked; arrow keys move between tabs.
 
 1. **PI.** One row per planet: character, planet, every extractor with its end time (local) and live countdown, the estimated fill level of every non-empty launchpad, storage facility and command center at the time of the last update (hover one for its contents and the level when viewed) with the time left until it is full, and how long ago the colony was viewed in the game client ("As of"; the estimate starts there, hover for the exact time). If the forecast fails, the levels from that moment are shown instead. Sort by **Ends soonest** (stopped colonies first) or **Fullest**. A planet is red when an extractor has expired or has less than 3 h left, no program is running, or a storage is at 80% or more or full within 3 h; yellow below 24 h (extractor or full storage) or from 60%. Planets without extractors are shown as factory planets and not as a problem.
-2. **Characters.** *Skill queues*: the current skill and level and time until the queue ends; empty and paused queues are highlighted. *Industry jobs*: jobs ready for delivery are highlighted; the rest show their remaining time. *Jump clones*: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
+2. **Characters.** *Skill queues*: the current skill and level and time until the queue ends; empty and paused queues are highlighted. *Industry jobs*: jobs ready for delivery are highlighted; the rest show their remaining time. *Blueprints*: one collapsible card per character with its BPO / BPC totals; each row shows the kind, runs left, ME / TE, count and location, and a name filter narrows all cards at once. *Jump clones*: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
 3. **Wallet & Trading.** Balance per character and the total. Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
 
 ### Logging in from the dashboard
@@ -232,7 +236,7 @@ Below the tiles are three tabs. A number on a tab is how many things in it need 
 
 The page re-fetches every 5 minutes; there is also a Refresh button. A character's error (for example a missing scope) is shown on that character's card and does not break the rest of the page.
 
-Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `wallet`, `wallet_activity` (30 days), `jump_clones` (keys `industry`, `wallet_activity`, `clones`) `pi_storage` and `pi_forecast` in their usual shape, plus `logins` (each character's missing scopes), `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s, and dropped when a login ends. `POST /api/login` starts a login and `GET /api/login/status` reports it. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data (logging in is turned off there).
+Data comes from one JSON endpoint, `GET /api/summary`, which combines the output of `pi_expiring` (all extractors), `skill_queue`, `industry_jobs`, `blueprints`, `wallet`, `wallet_activity` (30 days), `jump_clones` (keys `industry`, `wallet_activity`, `clones`) `pi_storage` and `pi_forecast` in their usual shape, plus `logins` (each character's missing scopes), `generated_at`, `generated_at_local` and `timezone`. If a whole section fails, its key holds `{ "error": "<message>" }`. The result is cached in memory for 60 s, and dropped when a login ends. `POST /api/login` starts a login and `GET /api/login/status` reports it. `GET /api/health` returns `{ "ok": true }`. The front end in `web/` is plain HTML/CSS/JS with no build step; open it with `?sample` to use `web/sample-summary.json` instead of live data (logging in is turned off there).
 
 The dashboard is for this computer only:
 
@@ -283,7 +287,7 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
-Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `activity`, `standings`, `lp`, `appraise`, `intel`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `blueprints`, `activity`, `standings`, `lp`, `appraise`, `intel`, `notify`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
 Summary output (subtests hidden):
 
