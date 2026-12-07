@@ -1,5 +1,5 @@
-import type { Scope } from "./config.js";
 import { type Asset, SCOPE, rootLocation, structureAccess } from "./character.js";
+import type { CharacterRecord, Scope } from "./config.js";
 import { type Context, authOpts, findCharacters, requireScope } from "./tools.js";
 
 /**
@@ -16,7 +16,7 @@ export const BLUEPRINT_ROW_LIMIT = 200;
 export const BLUEPRINT_KINDS = ["original", "copy"] as const;
 export type BlueprintKind = (typeof BLUEPRINT_KINDS)[number];
 
-interface EsiBlueprint {
+export interface EsiBlueprint {
   item_id: number;
   location_flag: string;
   location_id: number;
@@ -38,6 +38,12 @@ interface Row {
   container: string | null;
 }
 
+/** All blueprints of one character; throws when the scope is missing. */
+export function loadBlueprints(ctx: Context, c: CharacterRecord): Promise<EsiBlueprint[]> {
+  requireScope(c, BLUEPRINT_SCOPE);
+  return ctx.esi.getAllPages<EsiBlueprint>(`/characters/${c.id}/blueprints`, authOpts(ctx, c));
+}
+
 export const blueprintKind = (b: Pick<EsiBlueprint, "quantity">): BlueprintKind => (b.quantity === -2 ? "copy" : "original");
 
 export async function blueprints(ctx: Context, character?: string, search?: string, kind?: BlueprintKind) {
@@ -47,9 +53,8 @@ export async function blueprints(ctx: Context, character?: string, search?: stri
   const loaded = await Promise.all(
     chars.map(async (c) => {
       try {
-        requireScope(c, BLUEPRINT_SCOPE);
         const [bps, items] = await Promise.all([
-          ctx.esi.getAllPages<EsiBlueprint>(`/characters/${c.id}/blueprints`, authOpts(ctx, c)),
+          loadBlueprints(ctx, c),
           // Optional: only used to find the station / structure around containers and ships.
           c.scopes.includes(SCOPE.assets)
             ? ctx.esi.getAllPages<Asset>(`/characters/${c.id}/assets`, authOpts(ctx, c)).catch(() => null)

@@ -23,6 +23,7 @@ import { marketHistory } from "../market.js";
 import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
 import { pilotIntel, systemThreat } from "../intel.js";
+import { RefClient } from "../ref.js";
 import { ZkbClient } from "../zkb.js";
 
 const esi = new EsiClient();
@@ -30,6 +31,7 @@ const ctx: Context = {
   esi,
   names: new NameResolver(esi, null), // don't touch the on-disk cache from tests
   zkb: new ZkbClient(),
+  ref: new RefClient(),
   characters: async () => (await loadConfig()).characters,
   token: (id) => getAccessToken(id),
 };
@@ -48,6 +50,7 @@ const ALL_TOOLS = [
   "assets",
   "industry_jobs",
   "blueprints",
+  "blueprint_cost",
   "wallet_activity",
   "jump_clones",
   "loyalty_points",
