@@ -353,6 +353,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
 .bp-card > summary .name { flex: 1; }
 .bp-card[open] > summary { margin-bottom: 4px; }
 .bp-row[hidden] { display: none; }
+.cost-table .badge { margin-left: 6px; font-size: 10px; }
+.cost-note { margin-top: 8px; }
 .job.ready { background: var(--green-bg); margin: 0 -10px; padding: 6px 10px; }
 .job.ready .remaining { color: var(--green); font-weight: 600; }
 

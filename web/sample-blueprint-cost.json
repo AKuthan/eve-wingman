@@ -1,0 +1,432 @@
+{
+  "buy": {
+    "generated_at": "2026-11-23T18:00:00Z",
+    "generated_at_local": "2026-11-23T21:00:00+03:00",
+    "basis": "buy",
+    "search": null,
+    "system": null,
+    "fees": {
+      "character": "Aria Venn",
+      "sales_tax_percent": 3.37,
+      "broker_fee_percent": 1.5
+    },
+    "note": "Sample data.",
+    "blueprints_owned": 7,
+    "matched": 7,
+    "rows_shown": 7,
+    "total_rows": 7,
+    "blueprints": [
+      {
+        "blueprint": "Large Trimark Armor Pump II Blueprint",
+        "kind": "copy",
+        "product": "Large Trimark Armor Pump II",
+        "units_per_run": 1,
+        "runs": 1,
+        "owners": [
+          {
+            "character": "Kestrel Moro",
+            "runs": 1
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 61400000,
+          "job_cost": null,
+          "revenue": 82677000,
+          "profit": 21277000
+        },
+        "total": {
+          "material_cost": 61400000,
+          "job_cost": null,
+          "revenue": 82677000,
+          "profit": 21277000
+        },
+        "margin_percent": 34.7,
+        "hours_per_run": 2.67
+      },
+      {
+        "blueprint": "Hammerhead II Blueprint",
+        "kind": "copy",
+        "product": "Hammerhead II",
+        "units_per_run": 1,
+        "runs": 30,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 30
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 660000,
+          "job_cost": null,
+          "revenue": 846300,
+          "profit": 186300
+        },
+        "total": {
+          "material_cost": 19800000,
+          "job_cost": null,
+          "revenue": 25389000,
+          "profit": 5589000
+        },
+        "margin_percent": 28.2,
+        "hours_per_run": 1.67
+      },
+      {
+        "blueprint": "Hobgoblin II Blueprint",
+        "kind": "copy",
+        "product": "Hobgoblin II",
+        "units_per_run": 1,
+        "runs": 40,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 40
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 240000,
+          "job_cost": null,
+          "revenue": 304575,
+          "profit": 64575
+        },
+        "total": {
+          "material_cost": 9600000,
+          "job_cost": null,
+          "revenue": 12183000,
+          "profit": 2583000
+        },
+        "margin_percent": 26.9,
+        "hours_per_run": 0.83
+      },
+      {
+        "blueprint": "Rifter Blueprint",
+        "kind": "original",
+        "product": "Rifter",
+        "units_per_run": 1,
+        "runs": null,
+        "owners": [
+          {
+            "character": "Kestrel Moro"
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 412000,
+          "job_cost": null,
+          "revenue": 423150,
+          "profit": 11150
+        },
+        "margin_percent": 2.7,
+        "hours_per_run": 1.67
+      },
+      {
+        "blueprint": "Hammerhead I Blueprint",
+        "kind": "original",
+        "product": "Hammerhead I",
+        "units_per_run": 10,
+        "runs": null,
+        "owners": [
+          {
+            "character": "Aria Venn"
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 21500,
+          "job_cost": null,
+          "revenue": 23064,
+          "profit": 1564
+        },
+        "margin_percent": 7.3,
+        "hours_per_run": 0.33
+      },
+      {
+        "blueprint": "Zeugma Integrated Analyzer Blueprint",
+        "kind": "copy",
+        "product": "Zeugma Integrated Analyzer",
+        "units_per_run": 1,
+        "runs": 2,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 2
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 90500000,
+          "job_cost": null,
+          "revenue": 61000000,
+          "profit": -29500000
+        },
+        "total": {
+          "material_cost": 181000000,
+          "job_cost": null,
+          "revenue": 122000000,
+          "profit": -59000000
+        },
+        "margin_percent": -32.6,
+        "thin_market": true,
+        "hours_per_run": 1
+      },
+      {
+        "blueprint": "Ligature Integrated Analyzer Blueprint",
+        "kind": "copy",
+        "product": "Ligature Integrated Analyzer",
+        "units_per_run": 1,
+        "runs": 4,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 4
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 59000000,
+          "job_cost": null,
+          "revenue": 39757500,
+          "profit": -19242500
+        },
+        "total": {
+          "material_cost": 236000000,
+          "job_cost": null,
+          "revenue": 159030000,
+          "profit": -76970000
+        },
+        "margin_percent": -32.6,
+        "hours_per_run": 1
+      }
+    ],
+    "errors": [
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  },
+  "sell": {
+    "generated_at": "2026-11-23T18:00:00Z",
+    "generated_at_local": "2026-11-23T21:00:00+03:00",
+    "basis": "sell",
+    "search": null,
+    "system": null,
+    "fees": {
+      "character": "Aria Venn",
+      "sales_tax_percent": 3.37,
+      "broker_fee_percent": 1.5
+    },
+    "note": "Sample data.",
+    "blueprints_owned": 7,
+    "matched": 7,
+    "rows_shown": 7,
+    "total_rows": 7,
+    "blueprints": [
+      {
+        "blueprint": "Large Trimark Armor Pump II Blueprint",
+        "kind": "copy",
+        "product": "Large Trimark Armor Pump II",
+        "units_per_run": 1,
+        "runs": 1,
+        "owners": [
+          {
+            "character": "Kestrel Moro",
+            "runs": 1
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 61400000,
+          "job_cost": null,
+          "revenue": 88900000,
+          "profit": 27500000
+        },
+        "total": {
+          "material_cost": 61400000,
+          "job_cost": null,
+          "revenue": 88900000,
+          "profit": 27500000
+        },
+        "margin_percent": 44.8,
+        "hours_per_run": 2.67
+      },
+      {
+        "blueprint": "Zeugma Integrated Analyzer Blueprint",
+        "kind": "copy",
+        "product": "Zeugma Integrated Analyzer",
+        "units_per_run": 1,
+        "runs": 2,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 2
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 90500000,
+          "job_cost": null,
+          "revenue": 98000000,
+          "profit": 7500000
+        },
+        "total": {
+          "material_cost": 181000000,
+          "job_cost": null,
+          "revenue": 196000000,
+          "profit": 15000000
+        },
+        "margin_percent": 8.3,
+        "thin_market": true,
+        "hours_per_run": 1
+      },
+      {
+        "blueprint": "Hammerhead II Blueprint",
+        "kind": "copy",
+        "product": "Hammerhead II",
+        "units_per_run": 1,
+        "runs": 30,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 30
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 660000,
+          "job_cost": null,
+          "revenue": 910000,
+          "profit": 250000
+        },
+        "total": {
+          "material_cost": 19800000,
+          "job_cost": null,
+          "revenue": 27300000,
+          "profit": 7500000
+        },
+        "margin_percent": 37.9,
+        "hours_per_run": 1.67
+      },
+      {
+        "blueprint": "Hobgoblin II Blueprint",
+        "kind": "copy",
+        "product": "Hobgoblin II",
+        "units_per_run": 1,
+        "runs": 40,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 40
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 240000,
+          "job_cost": null,
+          "revenue": 327500,
+          "profit": 87500
+        },
+        "total": {
+          "material_cost": 9600000,
+          "job_cost": null,
+          "revenue": 13100000,
+          "profit": 3500000
+        },
+        "margin_percent": 36.5,
+        "hours_per_run": 0.83
+      },
+      {
+        "blueprint": "Rifter Blueprint",
+        "kind": "original",
+        "product": "Rifter",
+        "units_per_run": 1,
+        "runs": null,
+        "owners": [
+          {
+            "character": "Kestrel Moro"
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 412000,
+          "job_cost": null,
+          "revenue": 455000,
+          "profit": 43000
+        },
+        "margin_percent": 10.4,
+        "hours_per_run": 1.67
+      },
+      {
+        "blueprint": "Hammerhead I Blueprint",
+        "kind": "original",
+        "product": "Hammerhead I",
+        "units_per_run": 10,
+        "runs": null,
+        "owners": [
+          {
+            "character": "Aria Venn"
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 21500,
+          "job_cost": null,
+          "revenue": 24800,
+          "profit": 3300
+        },
+        "margin_percent": 15.3,
+        "hours_per_run": 0.33
+      },
+      {
+        "blueprint": "Ligature Integrated Analyzer Blueprint",
+        "kind": "copy",
+        "product": "Ligature Integrated Analyzer",
+        "units_per_run": 1,
+        "runs": 4,
+        "owners": [
+          {
+            "character": "Aria Venn",
+            "runs": 4
+          }
+        ],
+        "product_sell_min": null,
+        "product_buy_max": null,
+        "per_run": {
+          "material_cost": 59000000,
+          "job_cost": null,
+          "revenue": 42750000,
+          "profit": -16250000
+        },
+        "total": {
+          "material_cost": 236000000,
+          "job_cost": null,
+          "revenue": 171000000,
+          "profit": -65000000
+        },
+        "margin_percent": -27.5,
+        "hours_per_run": 1
+      }
+    ],
+    "errors": [
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  }
+}
