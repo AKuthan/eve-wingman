@@ -150,6 +150,26 @@ const STRINGS = {
     blueprints_no_match: "No blueprint matches the filter.",
     blueprints_truncated: (n) => `Only the first ${n} rows are shown; ask the blueprints tool with a search for the rest.`,
 
+    cost_title: "Blueprint profit",
+    cost_basis_label: "Product sold",
+    cost_basis_buy: "At once (buy orders)",
+    cost_basis_sell: "By sell order",
+    cost_loading: "Pricing every blueprint at Jita. The first run can take about a minute.",
+    cost_refreshing: "Updating prices…",
+    cost_none: "No blueprint that can be built.",
+    cost_col_blueprint: "Blueprint",
+    cost_col_materials: "Materials",
+    cost_col_revenue: "Revenue",
+    cost_col_profit: "Profit",
+    cost_col_margin: "Margin",
+    cost_per_run: "per run",
+    cost_thin: "thin market",
+    cost_thin_hint: "The best buy order is far below the lowest sell price, so the sell price may never be paid.",
+    cost_missing: "no price",
+    cost_count: (shown, total) => (shown < total ? `top ${shown} of ${total}` : `${total}`),
+    cost_skipped: (n) => `${n} without manufacturing data left out.`,
+    cost_note: "Materials at the lowest Jita 4-4 sell price with the blueprint's own ME; the product at Jita 4-4 after tax. BPC rows cover every run on hand, BPO rows one run. Job cost, facility tax and structure bonuses are not included.",
+
     wallet_title: "Wallet",
     wallet_total: "Total",
     wallet_isk: "ISK",
@@ -793,6 +813,106 @@ function renderBlueprints(bp) {
   });
 }
 
+// Blueprint profit has its own endpoint: pricing every blueprint is slow, so it loads apart from the summary.
+const COST_BASES = ["buy", "sell"];
+const COST_STALE_MS = 15 * 60_000;
+const costUrl = (basis) => (SAMPLE ? "sample-blueprint-cost.json" : `/api/blueprint-cost?basis=${basis}`);
+let costBasis = "buy";
+const costState = { buy: {}, sell: {} }; // per basis: { data, error, loading, at }
+
+async function loadCost(basis) {
+  const st = costState[basis];
+  if (st.loading || (st.at && Date.now() - st.at < COST_STALE_MS)) return;
+  st.loading = true;
+  renderBlueprintCost();
+  try {
+    const res = await fetch(costUrl(basis), { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(S.http_error(res.status));
+    let data = await res.json();
+    if (SAMPLE) data = data?.[basis];
+    if (!isObj(data)) throw new Error("unexpected response");
+    Object.assign(st, { data, error: null, at: Date.now() });
+  } catch (err) {
+    console.warn("blueprint cost fetch failed:", err);
+    Object.assign(st, { error: err?.message ?? String(err), at: null });
+  } finally {
+    st.loading = false;
+    renderBlueprintCost();
+  }
+}
+
+/** Loads the chosen basis once the Characters tab is on screen; a failed load is retried on the next call. */
+function ensureCost() {
+  if (tabKeys.length > 1 && currentTab === "characters") void loadCost(costBasis);
+}
+
+function renderBlueprintCost() {
+  setSection("blueprint-cost", S.cost_title, () => {
+    const st = costState[costBasis];
+    const buttons = COST_BASES.map((key) => {
+      const b = el("button", { type: "button", class: "sort", "aria-pressed": String(key === costBasis), "data-focus": `cost-${key}` }, S[`cost_basis_${key}`]);
+      b.addEventListener("click", () => {
+        costBasis = key;
+        renderBlueprintCost();
+        document.querySelector(`[data-focus="cost-${key}"]`)?.focus({ preventScroll: true });
+        ensureCost();
+      });
+      return b;
+    });
+    const nodes = [el("div", { class: "sorts" }, el("span", { class: "muted" }, S.cost_basis_label), ...buttons)];
+    if (st.error) nodes.push(errorBox(S.section_error(st.error)));
+    const d = st.data;
+    if (!isObj(d)) {
+      if (!st.error) nodes.push(el("div", { class: "empty" }, S.cost_loading));
+      return { nodes };
+    }
+    if (st.loading) nodes.push(el("div", { class: "job-meta" }, S.cost_refreshing));
+    for (const e of Array.isArray(d.errors) ? d.errors.filter(isObj) : []) nodes.push(errorBox(`${charName(e)}: ${e.error ?? "?"}`));
+
+    const rows = Array.isArray(d.blueprints) ? d.blueprints.filter(isObj) : [];
+    if (!rows.length) nodes.push(el("div", { class: "empty" }, S.cost_none));
+    else {
+      const money = (x) => (typeof x === "number" ? el("td", { class: "r num", title: formatIsk(x) }, iskShort(x)) : el("td", { class: "r num muted" }, "?"));
+      nodes.push(el("table", { class: "data-table cost-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.cost_col_blueprint),
+          el("th", { class: "r hide-narrow" }, S.cost_col_materials),
+          el("th", { class: "r hide-narrow" }, S.cost_col_revenue),
+          el("th", { class: "r" }, S.cost_col_profit),
+          el("th", { class: "r" }, S.cost_col_margin))),
+        el("tbody", null, rows.map((b) => {
+          const copy = isObj(b.total);
+          const v = copy ? b.total : isObj(b.per_run) ? b.per_run : {};
+          const owners = (Array.isArray(b.owners) ? b.owners : []).map(charName).join(", ");
+          const meta = [
+            copy ? `${S.blueprints_copy} · ${S.blueprints_runs(b.runs ?? 0)}` : `${S.blueprints_original} · ${S.cost_per_run}`,
+            owners,
+          ].filter(Boolean).join(" · ");
+          const missing = Array.isArray(b.missing_prices) ? b.missing_prices : [];
+          const profit = money(v.profit);
+          if (typeof v.profit === "number") profit.classList.add(v.profit >= 0 ? "pos" : "neg");
+          const materials = money(v.material_cost);
+          const revenue = money(v.revenue);
+          materials.classList.add("hide-narrow");
+          revenue.classList.add("hide-narrow");
+          return el("tr", null,
+            el("td", null,
+              el("span", { class: "product" }, b.blueprint ?? "?"),
+              b.thin_market ? el("span", { class: "badge badge-yellow", title: S.cost_thin_hint }, S.cost_thin) : null,
+              missing.length ? el("span", { class: "badge badge-red", title: missing.join(", ") }, S.cost_missing) : null,
+              el("div", { class: "job-meta" }, meta)),
+            materials, revenue, profit,
+            el("td", { class: "r num" }, typeof b.margin_percent === "number" ? `${qtyFmt.format(Math.round(b.margin_percent))}%` : "?"));
+        })),
+      ));
+    }
+    const skipped = Array.isArray(d.skipped) ? d.skipped.length : 0;
+    nodes.push(el("div", { class: "job-meta cost-note" }, [S.cost_note, skipped ? S.cost_skipped(skipped) : null].filter(Boolean).join(" ")));
+    const total = Number(d.total_rows) || rows.length;
+    return { nodes, count: total ? S.cost_count(rows.length, total) : null };
+  });
+}
+
 const iskFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatIsk = (n) => `${iskFmt.format(n)} ${S.wallet_isk}`;
 
@@ -996,6 +1116,7 @@ function setProfile(profile) {
 function selectTab(key) {
   history.replaceState(null, "", `#/${key}`);
   showTab(key);
+  ensureCost();
 }
 
 function initTabs() {
@@ -1016,7 +1137,10 @@ function initTabs() {
     selectTab(key);
     tabButton(key).focus({ preventScroll: true });
   });
-  window.addEventListener("hashchange", () => showTab(tabFromHash()));
+  window.addEventListener("hashchange", () => {
+    showTab(tabFromHash());
+    ensureCost();
+  });
   showTab(tabFromHash());
 }
 
@@ -1168,12 +1292,14 @@ function render(data) {
       () => renderSkills(data.skill_queue),
       () => renderIndustry(data.industry),
       () => renderBlueprints(data.blueprints),
+      () => renderBlueprintCost(),
       () => renderWallet(data.wallet),
       () => renderClones(data.clones),
       () => renderTrading(data.wallet_activity),
     ]),
   ];
   for (const s of sections) s(); // each section catches its own errors
+  ensureCost();
   renderStrip(data, colonies);
   // The rebuilt controls replace the focused one; put the focus back on its successor.
   if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });

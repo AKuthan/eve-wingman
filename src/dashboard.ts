@@ -3,6 +3,8 @@
  *
  *   GET  /api/summary       PI extractors and storage, skill queues, industry jobs, blueprints, wallets, wallet activity, jump clones
  *                           and each character's missing scopes in one JSON
+ *   GET  /api/blueprint-cost  build cost and profit of the owned blueprints (?basis=sell|buy); slow, so it is
+ *                           loaded apart from the summary and cached longer
  *   GET  /api/health        { ok: true }
  *   POST /api/login         starts an EVE SSO login, or reopens the sign-in page of the one in progress
  *   GET  /api/login/status  state of the last login, plus the CSRF token POST /api/login wants
@@ -23,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { jumpClones, walletActivity } from "./activity.js";
 import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
+import { type CostBasis, blueprintCost } from "./blueprintCost.js";
 import { blueprints } from "./blueprints.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
 import { type CharacterRecord, type Profile, missingScopes } from "./config.js";
@@ -32,6 +35,12 @@ import type { Context } from "./tools.js";
 
 export const DEFAULT_DASHBOARD_PORT = 8643;
 export const SUMMARY_TTL_MS = 60_000;
+/** Pricing every blueprint takes hundreds of requests on a cold cache, so its result is kept longer. */
+export const BLUEPRINT_COST_TTL_MS = 15 * 60_000;
+export const BLUEPRINT_COST_ROWS = 50;
+
+export type BlueprintCostFn = (ctx: Context, basis: CostBasis) => Promise<unknown>;
+const defaultBlueprintCost: BlueprintCostFn = (ctx, basis) => blueprintCost(ctx, { basis, limit: BLUEPRINT_COST_ROWS, withMaterials: false });
 
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
@@ -136,6 +145,10 @@ export interface DashboardOptions {
   now?: () => number;
   /** Section implementations (tests). */
   sections?: Record<SectionName, Section>;
+  /** Blueprint cost implementation (tests). */
+  blueprintCost?: BlueprintCostFn;
+  /** Blueprint cost cache lifetime (default 15 min). */
+  costTtlMs?: number;
   /** Scope profile, read for every summary and login result (default "full"). */
   profile?: () => Promise<Profile>;
   /** Login implementation. Without it POST /api/login answers 501. */
@@ -202,6 +215,29 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     generation++;
     cached = undefined;
     inflight = undefined;
+    costs.clear();
+  };
+
+  const costTtl = opts.costTtlMs ?? BLUEPRINT_COST_TTL_MS;
+  const costFn = opts.blueprintCost ?? defaultBlueprintCost;
+  /** One entry per basis (`at` null while computing); a failed one is dropped so the next request retries. */
+  const costs = new Map<CostBasis, { at: number | null; body: Promise<string> }>();
+  const cost = (basis: CostBasis): Promise<string> => {
+    const hit = costs.get(basis);
+    if (hit && (hit.at === null || now() - hit.at < costTtl)) return hit.body;
+    const entry: { at: number | null; body: Promise<string> } = {
+      at: null,
+      body: (async () => costFn(opts.ctx, basis))().then((r) => {
+        const generatedAt = new Date().toISOString();
+        entry.at = now();
+        return JSON.stringify({ generated_at: generatedAt, generated_at_local: toLocal(generatedAt), ...(r as object) });
+      }),
+    };
+    entry.body.catch(() => {
+      if (costs.get(basis) === entry) costs.delete(basis);
+    });
+    costs.set(basis, entry);
+    return entry.body;
   };
   const summary = (): Promise<string> => {
     if (cached && now() - cached.at < ttl) return Promise.resolve(cached.body);
@@ -340,6 +376,17 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       } catch (err) {
         console.error(`dashboard: summary failed: ${(err as Error)?.message ?? err}`);
         return sendError(res, head, 500, "Summary failed");
+      }
+    }
+    if (urlPath === "/api/blueprint-cost") {
+      const basis = new URLSearchParams(rawUrl.split("#")[0].split("?").slice(1).join("?")).get("basis") ?? "sell";
+      if (basis !== "sell" && basis !== "buy") return sendError(res, head, 400, "basis must be sell or buy");
+      if ((await profile()) !== "full") return sendError(res, head, 404, "Not available in the pi profile");
+      try {
+        return sendJson(res, head, 200, await cost(basis));
+      } catch (err) {
+        console.error(`dashboard: blueprint cost failed: ${(err as Error)?.message ?? err}`);
+        return sendError(res, head, 500, "Blueprint cost failed");
       }
     }
     if (urlPath === "/api" || urlPath.startsWith("/api/")) return sendError(res, head, 404, "Not found");

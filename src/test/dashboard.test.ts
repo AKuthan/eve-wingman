@@ -355,10 +355,12 @@ test("login: success, then the cached summary is dropped", async () => {
   const f = fakeLogin();
   const chars = [ANN, BEN];
   const fake = fakeContext(handler, chars);
-  const d = await startDashboard({ ctx: fake.ctx, port: 0, webDir, now: () => 1_000_000, ...f });
+  let costRuns = 0;
+  const d = await startDashboard({ ctx: fake.ctx, port: 0, webDir, now: () => 1_000_000, blueprintCost: async () => ({ run: ++costRuns }), ...f });
   try {
     assert.equal((await status(d)).state, "idle");
     const before = await get(d, "/api/summary");
+    await get(d, "/api/blueprint-cost");
     assert.equal((await get(d, "/api/summary")).body, before.body, "cached");
 
     const r = await post(d, { body: JSON.stringify({ character_id: ANN.id }) });
@@ -382,6 +384,7 @@ test("login: success, then the cached summary is dropped", async () => {
 
     const after = JSON.parse((await get(d, "/api/summary")).body);
     assert.deepEqual(after.logins.characters[0].missing_scopes, [], "recomputed although the clock did not move");
+    assert.equal(JSON.parse((await get(d, "/api/blueprint-cost")).body).run, 2, "the cached blueprint cost is dropped too");
 
     assert.equal((await post(d)).status, 202, "a finished login does not block the next one");
     assert.equal(f.runs.length, 2);
@@ -620,5 +623,59 @@ test("full profile: the summary says so and keeps every section", async () => {
     const s = JSON.parse((await get(d, "/api/summary")).body);
     assert.equal(s.profile, "full");
     for (const name of Object.keys(SECTIONS)) assert.ok(name in s, name);
+  });
+});
+
+test("/api/blueprint-cost: one computation per basis, cached, own timestamp, no-store", async () => {
+  let clock = 1_000_000;
+  const seen: string[] = [];
+  const blueprintCost = async (_ctx: unknown, basis: string) => {
+    seen.push(basis);
+    return { basis, blueprints: [{ blueprint: "Rifter Blueprint" }] };
+  };
+  await withDashboard({ now: () => clock, blueprintCost, costTtlMs: 1000 }, async (d, { calls }) => {
+    const [a, b] = await Promise.all([get(d, "/api/blueprint-cost"), get(d, "/api/blueprint-cost?basis=sell")]);
+    assert.equal(a.status, 200);
+    assert.equal(a.headers["cache-control"], "no-store");
+    assert.equal(b.body, a.body, "concurrent requests share one computation; the default basis is sell");
+    const body = JSON.parse(a.body);
+    assert.equal(body.basis, "sell");
+    assert.deepEqual(body.blueprints, [{ blueprint: "Rifter Blueprint" }]);
+    assert.ok(!Number.isNaN(Date.parse(body.generated_at)) && typeof body.generated_at_local === "string");
+    assert.equal(JSON.parse((await get(d, "/api/blueprint-cost?basis=buy")).body).basis, "buy");
+    clock += 999;
+    await get(d, "/api/blueprint-cost?basis=sell");
+    assert.deepEqual(seen, ["sell", "buy"], "cached within the TTL");
+    clock += 2;
+    await get(d, "/api/blueprint-cost?basis=sell");
+    assert.deepEqual(seen, ["sell", "buy", "sell"], "recomputed after the TTL");
+    assert.equal(calls.length, 0, "the summary was not built");
+  });
+});
+
+test("/api/blueprint-cost: bad basis is 400, a failure is 500 without the message and is not cached", async () => {
+  let fail = true;
+  const blueprintCost = async () => {
+    if (fail) throw new Error("secret detail");
+    return { ok: true };
+  };
+  await withDashboard({ blueprintCost }, async (d) => {
+    assert.equal((await get(d, "/api/blueprint-cost?basis=best")).status, 400);
+    const bad = await get(d, "/api/blueprint-cost");
+    assert.equal(bad.status, 500);
+    assert.deepEqual(JSON.parse(bad.body), { error: "Blueprint cost failed" });
+    fail = false;
+    const good = await get(d, "/api/blueprint-cost");
+    assert.equal(good.status, 200);
+    assert.equal(JSON.parse(good.body).ok, true);
+    assert.equal((await get(d, "/api/blueprint-cost", { method: "POST" })).status, 405);
+  });
+});
+
+test("/api/blueprint-cost: not offered in the pi profile", async () => {
+  let ran = 0;
+  await withDashboard({ profile: async () => "pi", blueprintCost: async () => ({ n: ++ran }) }, async (d) => {
+    assert.equal((await get(d, "/api/blueprint-cost")).status, 404);
+    assert.equal(ran, 0);
   });
 });
