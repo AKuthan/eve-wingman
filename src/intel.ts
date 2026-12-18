@@ -8,9 +8,11 @@ import { type Context, round } from "./tools.js";
  *                  and what they kill, who they fly with, who kills them
  *   system_threat  how dangerous a solar system is: gates, last-hour ESI activity, who
  *                  kills there, recent kills, jump counts to chosen systems
+ *   route_threat   the stargate route between two systems and the recent kills in
+ *                  every system on it
  *
  *   zKillboard  /stats/{type}ID/{id}/   /kills/{type}ID/{id}/   /losses/{type}ID/{id}/
- *               /kills/solarSystemID/{id}/
+ *               /kills/solarSystemID/{id}/   /kills/solarSystemID/{id}/pastSeconds/{s}/
  *   ESI         POST /universe/ids, /characters/{id}, /corporations/{id}, /alliances/{id},
  *               /universe/systems/{id}, /universe/constellations/{id}, /universe/stargates/{id},
  *               /universe/system_kills, /universe/system_jumps, /route/{from}/{to},
@@ -455,4 +457,176 @@ async function jumpsTo(ctx: Context, fromId: number, names: string[]) {
       }
     }),
   );
+}
+
+// ---- route_threat -----------------------------------------------------------------
+
+/** Systems on a route whose zKillboard kills are fetched (one request each, 0.5 s apart). */
+export const MAX_ROUTE_SCAN = 30;
+export const MAX_AVOID = 20;
+export const ROUTE_HOT_ROWS = 5;
+/** Bare killmails fetched from ESI per system on a route. */
+const ROUTE_HYDRATE = 20;
+export type RoutePrefer = "shortest" | "secure" | "insecure";
+const ROUTE_FLAGS: RoutePrefer[] = ["shortest", "secure", "insecure"];
+
+export interface RouteOptions {
+  prefer?: RoutePrefer;
+  /** Exact system names the route must not pass through. */
+  avoid?: string[];
+  /** How far back to count zKillboard kills, 1–168 hours. */
+  hours?: number;
+  myGroup?: string;
+}
+
+async function routeIds(ctx: Context, from: number, to: number, flag: RoutePrefer, avoid: number[]) {
+  const { data } = await ctx.esi.request<number[]>(`/route/${from}/${to}`, {
+    query: { flag, avoid: avoid.length ? avoid.join(",") : undefined },
+  });
+  return data;
+}
+
+/**
+ * Which route positions get a zKillboard lookup when the route is longer than `max`:
+ * null-sec first, then low-sec, then high-sec; inside a band, the systems with the
+ * most ESI kills in the last hour, then route order.
+ */
+export function scanOrder(rows: { band: "high" | "low" | "null"; lastHourKills: number }[], max = MAX_ROUTE_SCAN): Set<number> {
+  const rank = { null: 0, low: 1, high: 2 };
+  return new Set(
+    rows
+      .map((r, i) => ({ ...r, i }))
+      .sort((a, b) => rank[a.band] - rank[b.band] || b.lastHourKills - a.lastHourKills || a.i - b.i)
+      .slice(0, max)
+      .map((r) => r.i),
+  );
+}
+
+export async function routeThreat(ctx: Context, from: string, to: string, opts: RouteOptions = {}) {
+  const prefer = opts.prefer ?? "shortest";
+  const hours = Math.min(168, Math.max(1, Math.round(opts.hours ?? 24)));
+  const system = async (name: string) => {
+    const hit = (await lookupName(ctx, name)).system;
+    if (!hit) throw new Error(`No solar system named "${name}" (the name must be exact).`);
+    return hit;
+  };
+  const [a, b, avoid, mine] = await Promise.all([
+    system(from),
+    system(to),
+    Promise.all((opts.avoid ?? []).slice(0, MAX_AVOID).map(system)),
+    opts.myGroup ? ownGroup(ctx, opts.myGroup) : null,
+  ]);
+  if (a.id === b.id) throw new Error(`"${a.name}" is both the start and the destination; use system_threat for one system.`);
+  const avoidIds = avoid.map((s) => s.id);
+
+  const [route, others, sysKills, sysJumps] = await Promise.all([
+    routeIds(ctx, a.id, b.id, prefer, avoidIds).catch((err: Error) => {
+      throw new Error(`No ${prefer} stargate route from ${a.name} to ${b.name}${avoid.length ? " with those systems avoided" : ""} (${err.message}).`);
+    }),
+    Promise.all(
+      ROUTE_FLAGS.filter((f) => f !== prefer).map(async (f) => ({
+        prefer: f,
+        jumps: await routeIds(ctx, a.id, b.id, f, avoidIds).then((r) => r.length - 1, () => null),
+      })),
+    ),
+    ctx.esi.request<{ system_id: number; ship_kills: number; pod_kills: number; npc_kills: number }[]>("/universe/system_kills"),
+    ctx.esi.request<{ system_id: number; ship_jumps: number }[]>("/universe/system_jumps"),
+  ]);
+
+  const infos = await systemInfos(ctx, route);
+  const killRow = new Map(sysKills.data.map((r) => [r.system_id, r]));
+  const jumpRow = new Map(sysJumps.data.map((r) => [r.system_id, r.ship_jumps]));
+  const lastHour = (id: number) => ({
+    ship_kills: killRow.get(id)?.ship_kills ?? 0,
+    pod_kills: killRow.get(id)?.pod_kills ?? 0,
+    ship_jumps: jumpRow.get(id) ?? 0,
+  });
+  const scan = scanOrder(route.map((id) => ({ band: infos.get(id)!.band, lastHourKills: lastHour(id).ship_kills + lastHour(id).pod_kills })));
+
+  const since = Date.now() - hours * 3_600_000;
+  const lists = await Promise.all(
+    route.map(async (id, i) => {
+      if (!scan.has(i)) return null;
+      try {
+        const { killmails } = await loadKillmails(ctx, `/kills/solarSystemID/${id}/pastSeconds/${hours * 3600}/`, ROUTE_HYDRATE);
+        // A full page means zKillboard has more kills in the window than it returned.
+        return { kms: killmails.filter((km) => Date.parse(km.killmail_time) >= since), capped: killmails.length >= ZKB_PAGE };
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  const byMine = (km: Killmail) => !!mine && km.attackers.some((x) => x.character_id && mine.has(x));
+  const lossOfMine = (km: Killmail) => !!mine && mine.has(km.victim);
+  const pvp = (kms: Killmail[]) => kms.filter((km) => !km.zkb.npc && !isInternal(km));
+  /** Player kills that threaten the traveller: not made by the user's own group on outsiders. */
+  const hostile = (kms: Killmail[]) => pvp(kms).filter((km) => !byMine(km) || lossOfMine(km));
+  const attackerGroups = (km: Killmail) => [...new Set(km.attackers.filter((x) => x.character_id && !mine?.has(x)).map(groupOf))];
+
+  const allHostile = lists.flatMap((l) => (l ? hostile(l.kms) : []));
+  const nm = await nameAll(ctx, allHostile.flatMap((km) => km.attackers.map(groupOf)));
+  const named = (rows: [number, number][]) => rows.map(([id, count]) => ({ group: nm.get(id)!, count }));
+
+  const systems = route.map((id, i) => {
+    const s = infos.get(id)!;
+    const kms = lists[i]?.kms ?? null;
+    const threats = kms ? hostile(kms) : [];
+    return {
+      jump: i,
+      system: s.name,
+      security: s.security,
+      band: s.band,
+      last_hour: lastHour(id),
+      /** null: not looked up on zKillboard (route too long, or the request failed). */
+      kills: kms && {
+        player_kills: threats.length,
+        ...(lists[i]!.capped && { capped: true }),
+        ...(threats.length > 0 && {
+          pods: threats.filter((km) => km.victim.ship_type_id === 670 || km.victim.ship_type_id === 33328).length,
+          value: round(threats.reduce((sum, km) => sum + (km.zkb.totalValue ?? 0), 0), 0),
+          newest: threats[0].killmail_time,
+          newest_local: toLocal(threats[0].killmail_time),
+          top_attacker_groups: named(topCounts(threats.flatMap(attackerGroups), 3)),
+          ...(mine && { my_losses: threats.filter(lossOfMine).length }),
+          url: `https://zkillboard.com/system/${id}/`,
+        }),
+      },
+    };
+  });
+
+  const bands = { high: 0, low: 0, null: 0 };
+  for (const s of systems) bands[s.band]++;
+  const lowest = systems.reduce((m, s) => (s.security < m.security ? s : m));
+  const firstUnsafe = systems.find((s) => s.band !== "high");
+  const hot = systems
+    .filter((s) => s.kills && s.kills.player_kills > 0)
+    .sort((x, y) => y.kills!.player_kills - x.kills!.player_kills || x.jump - y.jump)
+    .slice(0, ROUTE_HOT_ROWS)
+    .map((s) => ({ jump: s.jump, system: s.system, security: s.security, player_kills: s.kills!.player_kills }));
+
+  return {
+    timezone: localTimeZone(),
+    from: a.name,
+    to: b.name,
+    prefer,
+    avoided: avoid.map((s) => s.name),
+    hours,
+    ...(mine && { my_group: mine.name }),
+    jumps: route.length - 1,
+    other_routes: others,
+    summary: {
+      security_bands: bands,
+      lowest_security: { system: lowest.system, security: lowest.security },
+      first_low_or_null: firstUnsafe ? { jump: firstUnsafe.jump, system: firstUnsafe.system, security: firstUnsafe.security } : null,
+      last_hour_kills: systems.reduce((sum, s) => sum + s.last_hour.ship_kills + s.last_hour.pod_kills, 0),
+      player_kills: allHostile.length,
+      systems_checked: lists.filter((l) => l !== null).length,
+      systems_not_checked: lists.filter((l) => l === null).length,
+      hot_systems: hot,
+      top_attacker_groups: named(topCounts(allHostile.flatMap(attackerGroups))),
+    },
+    systems,
+    note: `Stargate route from ESI (${prefer}); jump 0 is the start. last_hour is ESI's rolling hour per system. kills come from zKillboard for the last ${hours} h, at most ${ZKB_PAGE} killmails per system (capped: true where there were more, so the count is a minimum): player_kills leave out NPC-only kills and internal kills (every player attacker in the victim's own group)${mine ? `, and kills by ${mine.name} on outsiders` : ""}. On routes over ${MAX_ROUTE_SCAN} systems only ${MAX_ROUTE_SCAN} are looked up (null-sec, then low-sec, then the busiest high-sec); the rest have kills: null. Groups are alliances, else corporations, counted once per killmail. Past kills show where camps tend to sit, not who is on the gate now. other_routes gives the jump count of the other route preferences.`,
+  };
 }

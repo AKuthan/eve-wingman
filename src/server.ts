@@ -11,7 +11,7 @@ import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
 import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
 import { DEFAULT_FORECAST_HOURS, MAX_FORECAST_HOURS, piColonies, piExpiring, piForecast, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
-import { MAX_ROUTES, pilotIntel, systemThreat } from "./intel.js";
+import { MAX_AVOID, MAX_ROUTES, pilotIntel, routeThreat, systemThreat } from "./intel.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
 
 function result(value: unknown) {
@@ -469,6 +469,31 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ system, routes_to, my_group }) => {
       try {
         return result(await systemThreat(ctx, system, routes_to, my_group));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "route_threat",
+    {
+      title: "Route threat",
+      description:
+        "How dangerous a trip is: the stargate route between two solar systems (shortest, secure or insecure; systems can be avoided) and, for every system on it, security, ESI kills and jumps in the last hour and zKillboard player kills in the last `hours` (default 24) with who did the killing. The summary lists the hot systems, the first low / null-sec system, the groups killing along the route and the jump count of the other route preferences. Use it before hauling or moving a ship. Names must be exact (case-insensitive).",
+      inputSchema: {
+        from: z.string().min(1).max(100).describe('Exact name of the starting solar system, e.g. "Jita"'),
+        to: z.string().min(1).max(100).describe("Exact name of the destination solar system"),
+        prefer: z.enum(["shortest", "secure", "insecure"]).optional().describe("Route preference as in the game's autopilot: shortest (default), secure (prefer high-sec) or insecure (prefer low / null-sec)"),
+        avoid: z.array(z.string().min(1).max(100)).max(MAX_AVOID).optional().describe(`Up to ${MAX_AVOID} solar systems the route must not pass through`),
+        hours: z.number().int().min(1).max(168).optional().describe("How far back to count zKillboard kills, 1-168 hours (default 24)"),
+        my_group: z.string().min(1).max(100).optional().describe("The user's own corporation or alliance (exact name): its kills on outsiders are not counted as threats and its losses are reported per system"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ from, to, prefer, avoid, hours, my_group }) => {
+      try {
+        return result(await routeThreat(ctx, from, to, { prefer, avoid, hours, myGroup: my_group }));
       } catch (err) {
         return failure(err);
       }
