@@ -22,7 +22,7 @@ import { lpOffers } from "../lp.js";
 import { marketHistory } from "../market.js";
 import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
-import { pilotIntel, systemThreat } from "../intel.js";
+import { pilotIntel, routeThreat, systemThreat } from "../intel.js";
 import { RefClient } from "../ref.js";
 import { ZkbClient } from "../zkb.js";
 
@@ -58,6 +58,7 @@ const ALL_TOOLS = [
   "standings",
   "pilot_intel",
   "system_threat",
+  "route_threat",
 ];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
@@ -380,6 +381,24 @@ test("system_threat: Jita is high-sec in The Forge and has gates and kills", asy
   assert.equal(route.to, "Amarr");
   assert.ok(route.jumps > 5);
   console.log(`  Jita: ${r.kills.player_kills_7d} player kills in 7 d, ${route.jumps} jumps to Amarr`);
+});
+
+test("route_threat: Jita to Amarr, shortest goes through low-sec and secure does not", async () => {
+  const r = await routeThreat(ctx, "jita", "amarr", { hours: 6 });
+  assert.equal(r.from, "Jita");
+  assert.equal(r.to, "Amarr");
+  assert.equal(r.systems.length, r.jumps + 1);
+  assert.equal(r.systems[0].system, "Jita");
+  assert.equal(r.systems[r.jumps].system, "Amarr");
+  assert.equal(r.summary.systems_not_checked, 0);
+  const secure = r.other_routes.find((o) => o.prefer === "secure")!;
+  assert.ok(secure.jumps !== null && secure.jumps >= r.jumps);
+  for (const s of r.systems) if (s.kills && s.kills.player_kills > 0) sameInstant(s.kills.newest, s.kills.newest_local, s.system);
+  console.log(`  Jita -> Amarr: ${r.jumps} jumps (secure ${secure.jumps}), ${r.summary.player_kills} player kills in 6 h, hot: ${r.summary.hot_systems.map((h) => h.system).join(", ")}`);
+
+  const avoided = await routeThreat(ctx, "Jita", "Perimeter", { avoid: ["New Caldari"], hours: 1 });
+  assert.equal(avoided.jumps, 1);
+  assert.deepEqual(avoided.avoided, ["New Caldari"]);
 });
 
 test("pilot_intel: CCP's own corporation resolves and has a profile", async () => {
