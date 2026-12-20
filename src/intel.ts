@@ -48,7 +48,7 @@ export interface Killmail {
 type ZkbRow = Partial<Killmail> & { killmail_id: number; zkb: Killmail["zkb"] };
 
 export type EntityKind = "character" | "corporation" | "alliance";
-const ZKB_KEY: Record<EntityKind, string> = { character: "characterID", corporation: "corporationID", alliance: "allianceID" };
+export const ZKB_KEY: Record<EntityKind, string> = { character: "characterID", corporation: "corporationID", alliance: "allianceID" };
 
 /** Security status as the game shows it: one decimal, and anything in (0, 0.05) shows as 0.1. */
 export function displaySecurity(sec: number): number {
@@ -108,7 +108,7 @@ async function systemInfo(ctx: Context, id: number): Promise<SystemInfo> {
   };
 }
 
-async function systemInfos(ctx: Context, ids: number[]): Promise<Map<number, SystemInfo>> {
+export async function systemInfos(ctx: Context, ids: number[]): Promise<Map<number, SystemInfo>> {
   const unique = [...new Set(ids)];
   // Abyssal / unknown systems 404 on ESI; keep them as "#id" in null-sec instead of failing.
   const infos = await Promise.all(
@@ -122,7 +122,7 @@ async function systemInfos(ctx: Context, ids: number[]): Promise<Map<number, Sys
 }
 
 /** POST /universe/ids for one name; exact (case-insensitive) hits per category. */
-async function lookupName(ctx: Context, name: string) {
+export async function lookupName(ctx: Context, name: string) {
   const { data } = await ctx.esi.request<Partial<Record<string, { id: number; name: string }[]>>>("/universe/ids", {
     method: "POST",
     body: [name.trim()],
@@ -163,7 +163,7 @@ export async function loadKillmails(ctx: Context, path: string, maxHydrate = MAX
 }
 
 /** Names for every id the summaries mention (ships, groups, regions). Unknown ids become "#id". */
-async function nameAll(ctx: Context, ids: Iterable<number | undefined>) {
+export async function nameAll(ctx: Context, ids: Iterable<number | undefined>) {
   const wanted = [...new Set([...ids].filter((x): x is number => typeof x === "number" && x > 0))];
   try {
     return await ctx.names.names(wanted);

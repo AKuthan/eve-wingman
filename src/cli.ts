@@ -6,7 +6,8 @@ import { login, logout } from "./auth.js";
 import { type AppConfig, DEFAULT_CALLBACK_PORT, PROFILES, PROFILE_SCOPES, type Profile, configDir, configResolution, loadConfig, missingScopes, resolveProfile, saveConfig } from "./config.js";
 import { DEFAULT_DASHBOARD_PORT, startDashboard } from "./dashboard.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
-import { DEFAULT_EVERY_MINUTES, TASK_NAME, installTask, removeTask, taskStatus } from "./notifyTask.js";
+import { DEFAULT_EVERY_MINUTES, DEFAULT_RADAR_EVERY_MINUTES, RADAR_TASK_NAME, TASK_NAME, installRadarTask, installTask, radarTaskStatus, removeRadarTask, removeTask, taskStatus } from "./notifyTask.js";
+import { DEFAULT_JUMPS, MAX_WATCH, radarLogPath, radarSettings, radarStatePath, runRadar } from "./radar.js";
 import { serveStdio } from "./server.js";
 import { loadRefreshToken } from "./tokenStore.js";
 import { createContext } from "./tools.js";
@@ -27,6 +28,18 @@ Usage:
   eve-wingman notify-task install [--every <min>] [--hours <h>]
                                   Run notify every <min> minutes (default ${DEFAULT_EVERY_MINUTES}) via Task Scheduler
   eve-wingman notify-task remove | status
+  eve-wingman radar [--dry-run] [--log]
+                                  Kill radar: Windows toast for new kills by watched groups within
+                                  reach of your characters (positions from the game's Local chat
+                                  logs), kills in their own system, and chat lines with a keyword
+  eve-wingman radar set [--watch <name>]... [--keyword <word>]... [--jumps <n>]
+                        [--local-kills on|off] [--chatlogs <dir>]
+                                  Save radar settings. --watch / --keyword replace the saved list
+                                  (repeat the flag; "" clears it). Default ${DEFAULT_JUMPS} jumps
+  eve-wingman radar show              Saved radar settings and where your characters are
+  eve-wingman radar-task install [--every <min>]
+                                  Run radar every <min> minutes (default ${DEFAULT_RADAR_EVERY_MINUTES}) via Task Scheduler
+  eve-wingman radar-task remove | status
   eve-wingman dashboard [--port <n>] [--no-open]
                                   Local dashboard at http://127.0.0.1:<n>/ (default ${DEFAULT_DASHBOARD_PORT}):
                                   PI extractors, skill queues, industry jobs, wallets; character login button
@@ -115,6 +128,79 @@ async function dashboard(args: string[]) {
   process.once("SIGTERM", stop);
 }
 
+/** Every value given for a repeated flag; undefined when the flag is absent. */
+function argList(args: string[], flag: string): string[] | undefined {
+  const out: string[] = [];
+  let seen = false;
+  args.forEach((a, i) => {
+    if (a !== flag) return;
+    seen = true;
+    const v = args[i + 1]?.trim();
+    if (v) out.push(v);
+  });
+  return seen ? out : undefined;
+}
+
+async function radar(rest: string[]) {
+  const [sub] = rest;
+  if (sub === "set") {
+    const cfg = await loadConfig();
+    const next = { ...cfg.radar };
+    const watch = argList(rest, "--watch");
+    const keywords = argList(rest, "--keyword");
+    if (watch) {
+      if (watch.length > MAX_WATCH) throw new Error(`At most ${MAX_WATCH} watched names`);
+      next.watch = watch;
+    }
+    if (keywords) next.keywords = keywords;
+    const jumps = arg(rest, "--jumps");
+    if (jumps !== undefined) {
+      if (!Number.isInteger(+jumps) || +jumps < 0 || +jumps > 30) throw new Error("--jumps must be an integer 0-30");
+      next.jumps = +jumps;
+    }
+    const local = arg(rest, "--local-kills");
+    if (local !== undefined) {
+      if (local !== "on" && local !== "off") throw new Error("--local-kills must be on or off");
+      next.localKills = local === "on";
+    }
+    const dir = arg(rest, "--chatlogs");
+    if (dir !== undefined) next.chatlogs = dir || undefined;
+    if (!watch && !keywords && jumps === undefined && local === undefined && dir === undefined) {
+      throw new Error("Usage: eve-wingman radar set [--watch <name>]... [--keyword <word>]... [--jumps <n>] [--local-kills on|off] [--chatlogs <dir>]");
+    }
+    await saveConfig({ ...cfg, radar: next });
+  }
+  const settings = radarSettings(await loadConfig());
+  if (sub === "set" || sub === "show") {
+    console.log(
+      [
+        `Watching: ${settings.watch.join(", ") || "(nobody)"}`,
+        `Chat keywords: ${settings.keywords.join(", ") || "(none)"}`,
+        `Reach: ${settings.jumps} jumps; kills in your own system: ${settings.localKills ? "on" : "off"}`,
+        `Chat logs: ${settings.chatlogs ?? "(default folder)"}`,
+      ].join("\n"),
+    );
+    if (sub === "set") return;
+  }
+  const toLog = rest.includes("--log");
+  try {
+    const r = await runRadar(createContext(), { settings, dryRun: sub === "show" || rest.includes("--dry-run") });
+    const where = r.positions.map((p) => `${p.character} in ${p.system}${p.known_system ? "" : " (unknown system)"}`).join(", ") || "no character seen in the chat logs";
+    const summary = `${r.kills.length} new kill(s), ${r.chat.length} new chat line(s), ${r.errors.length} error(s)${r.dry_run ? " [dry run]" : ""} | ${where}`;
+    const errors = r.errors.length ? ` | errors: ${r.errors.join("; ")}` : "";
+    if (toLog) await appendLog(summary + errors + (r.message ? ` | ${r.message.title} | ${r.message.body.join(" / ")}` : ""), radarLogPath());
+    else {
+      console.log(sub === "show" ? `Characters: ${where}` : summary);
+      for (const e of r.errors) console.log(`  error: ${e}`);
+      if (r.message) console.log(`\n${r.message.title}\n${r.message.body.map((l) => `  ${l}`).join("\n")}`);
+      if (!r.dry_run) console.log(`\nState: ${radarStatePath()}`);
+    }
+  } catch (err) {
+    if (toLog) await appendLog(`ERROR ${(err as Error).message ?? err}`, radarLogPath());
+    throw err;
+  }
+}
+
 function arg(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
@@ -196,6 +282,22 @@ async function main() {
       } else if (sub === "status") {
         console.log(taskStatus());
       } else throw new Error("Usage: eve-wingman notify-task install [--every <min>] [--hours <h>] | remove | status");
+      return;
+    }
+    case "radar":
+      return radar(rest);
+    case "radar-task": {
+      const [sub] = rest;
+      if (sub === "install") {
+        const every = arg(rest, "--every") !== undefined ? Number(arg(rest, "--every")) : DEFAULT_RADAR_EVERY_MINUTES;
+        const r = await installRadarTask(every);
+        console.log(`Installed "${r.task}": every ${r.every_minutes} min.\nConfig dir used by the task: ${r.config_dir}\nLauncher: ${r.launcher}\nLog: ${path.join(r.config_dir, path.basename(radarLogPath()))}`);
+      } else if (sub === "remove") {
+        const r = await removeRadarTask();
+        console.log(r.removed ? `Removed "${RADAR_TASK_NAME}".` : `"${RADAR_TASK_NAME}" was not installed.`);
+      } else if (sub === "status") {
+        console.log(radarTaskStatus());
+      } else throw new Error("Usage: eve-wingman radar-task install [--every <min>] | remove | status");
       return;
     }
     case "doctor":
