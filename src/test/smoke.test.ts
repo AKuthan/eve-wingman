@@ -59,6 +59,7 @@ const ALL_TOOLS = [
   "pilot_intel",
   "system_threat",
   "route_threat",
+  "radar_check",
 ];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;

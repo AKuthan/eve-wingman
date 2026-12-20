@@ -20,6 +20,14 @@ export interface AppConfig {
   /** Which scopes a login asks for; see resolveProfile(). */
   profile?: Profile;
   characters: CharacterRecord[];
+  /** Kill radar settings (`eve-wingman radar set`); see radar.ts. */
+  radar?: {
+    watch?: string[];
+    keywords?: string[];
+    jumps?: number;
+    localKills?: boolean;
+    chatlogs?: string;
+  };
 }
 
 export const APP_NAME = "eve-wingman";

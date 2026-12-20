@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { APP_NAME, APP_VERSION } from "./config.js";
+import { APP_NAME, APP_VERSION, loadConfig } from "./config.js";
 import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
 import { BLUEPRINT_KINDS, BLUEPRINT_ROW_LIMIT, blueprints } from "./blueprints.js";
 import { DEFAULT_COST_ROWS, MAX_COST_ROWS, blueprintCost } from "./blueprintCost.js";
@@ -11,6 +11,7 @@ import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
 import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
 import { DEFAULT_FORECAST_HOURS, MAX_FORECAST_HOURS, piColonies, piExpiring, piForecast, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
+import { DEFAULT_JUMPS, DEFAULT_MINUTES, MAX_WATCH, radarScan, radarSettings } from "./radar.js";
 import { MAX_AVOID, MAX_ROUTES, pilotIntel, routeThreat, systemThreat } from "./intel.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
 
@@ -494,6 +495,29 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ from, to, prefer, avoid, hours, my_group }) => {
       try {
         return result(await routeThreat(ctx, from, to, { prefer, avoid, hours, myGroup: my_group }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "radar_check",
+    {
+      title: "Kill radar",
+      description:
+        "Where the user's characters are right now (read from the game's own Local chat logs on this PC, no login) and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps of a character, and kills by anyone in a character's own system. `watch` defaults to the list saved with `eve-wingman radar set`. Use it for \"is it safe where I am\", \"are my enemies active nearby\", or to find the current system before route_threat / system_threat. Read-only; does not raise notifications.",
+      inputSchema: {
+        watch: z.array(z.string().min(1).max(100)).max(MAX_WATCH).optional().describe("Exact names of alliances, corporations or characters to watch; default: the saved list"),
+        jumps: z.number().int().min(0).max(30).optional().describe(`How many stargate jumps from a character a watched kill may be (default: saved setting, else ${DEFAULT_JUMPS})`),
+        minutes: z.number().int().min(5).max(720).optional().describe(`How far back to look for kills (default ${DEFAULT_MINUTES})`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ watch, jumps, minutes }) => {
+      try {
+        const saved = radarSettings(await loadConfig());
+        return result(await radarScan(ctx, { settings: { ...saved, watch: watch ?? saved.watch, jumps: jumps ?? saved.jumps }, minutes }));
       } catch (err) {
         return failure(err);
       }
