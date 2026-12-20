@@ -1,12 +1,13 @@
 /**
  * Offline fixture tests for pilot_intel and system_threat: name lookup, zKillboard
  * totals, where / what / with whom a pilot kills, bare killmails filled in from ESI,
- * NPC-only kills kept out of the player counts, dead-end detection and routes.
+ * NPC-only kills kept out of the player counts, dead-end detection and routes, and
+ * route_threat's per-system kills, summary, avoid list and lookup budget.
  * Fake ESI and fake zKillboard, no network.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { displaySecurity, pilotIntel, securityBand, systemThreat, topCounts } from "../intel.js";
+import { displaySecurity, pilotIntel, routeThreat, scanOrder, securityBand, systemThreat, topCounts } from "../intel.js";
 import { type FakeReply, type FakeRequest, fakeContext, isoIn, namesReply } from "./fake.js";
 
 const PILOT = 9001;
@@ -112,6 +113,11 @@ function esi(req: FakeRequest): FakeReply | undefined {
   if (req.path === "/universe/system_kills") return { body: [{ system_id: USSAD, ship_kills: 1, pod_kills: 0, npc_kills: 3 }] };
   if (req.path === "/universe/system_jumps") return { body: [{ system_id: USSAD, ship_jumps: 7 }] };
   if (req.path === `/route/${USSAD}/${AMOD}` && req.query.get("flag") === "shortest") return { body: [USSAD, IBASH, 1, 2, AMOD] };
+  if (req.path === `/route/${AMOD}/${NULL_SYS}`) {
+    if (req.query.get("avoid") === String(IBASH)) return undefined;
+    if (req.query.get("flag") === "shortest") return { body: [AMOD, IBASH, USSAD, NULL_SYS] };
+    if (req.query.get("flag") === "secure") return { body: [AMOD, 1, 2, IBASH, USSAD, NULL_SYS] };
+  }
   return undefined;
 }
 
@@ -132,6 +138,12 @@ function zkb(path: string): unknown {
       return USSAD_KILLS;
     case `/kills/solarSystemID/${IBASH}/`:
       return IBASH_KILLS;
+    case `/kills/solarSystemID/${IBASH}/pastSeconds/86400/`:
+      return IBASH_KILLS;
+    case `/kills/solarSystemID/${USSAD}/pastSeconds/86400/`:
+      return USSAD_KILLS;
+    case `/kills/solarSystemID/${AMOD}/pastSeconds/86400/`:
+      return [];
   }
   return undefined;
 }
@@ -255,4 +267,83 @@ test("system_threat: my_group shows only who threatens the group, and its losses
     [[false, true], [true, false], [false, true], [false, false], [true, false]],
   );
   await assert.rejects(systemThreat(ctx, "Ibash", [], "Nobody Here"), /No corporation or alliance named "Nobody Here"/);
+});
+
+test("scanOrder: null-sec, then low-sec, then the busiest high-sec, within the budget", () => {
+  const rows = [
+    { band: "high" as const, lastHourKills: 0 },
+    { band: "high" as const, lastHourKills: 5 },
+    { band: "low" as const, lastHourKills: 0 },
+    { band: "null" as const, lastHourKills: 0 },
+    { band: "high" as const, lastHourKills: 0 },
+  ];
+  assert.deepEqual([...scanOrder(rows, 3)], [3, 2, 1]);
+  assert.deepEqual([...scanOrder(rows, 4)], [3, 2, 1, 0]);
+  assert.equal(scanOrder(rows).size, 5);
+});
+
+test("route_threat: route, per-system kills in the window, summary, other routes", async () => {
+  const { ctx, zkbCalls } = fakeContext(esi, [], zkb);
+  const r = await routeThreat(ctx, "amod", "xhq-7v");
+  assert.equal(r.from, "Amod");
+  assert.equal(r.to, "XHQ-7V");
+  assert.equal(r.jumps, 3);
+  assert.equal(r.hours, 24);
+  assert.deepEqual(r.other_routes, [{ prefer: "secure", jumps: 5 }, { prefer: "insecure", jumps: null }]);
+  assert.deepEqual(r.systems.map((s) => [s.jump, s.system, s.band]), [[0, "Amod", "low"], [1, "Ibash", "low"], [2, "Ussad", "low"], [3, "XHQ-7V", "null"]]);
+  assert.equal(zkbCalls.length, 4);
+
+  const [amod, ibash, ussad, xhq] = r.systems;
+  assert.deepEqual(amod.kills, { player_kills: 0 });
+  // The internal Hunters fight is left out; the capsule counts as a pod.
+  assert.equal(ibash.kills!.player_kills, 4);
+  assert.equal(ibash.kills!.pods, 1);
+  assert.equal(ibash.kills!.value, 4e6);
+  assert.deepEqual(ibash.kills!.top_attacker_groups, [
+    { group: "Hunters Alliance", count: 2 },
+    { group: "Friends Alliance", count: 2 },
+    { group: "Miners Alliance", count: 1 },
+  ]);
+  // In Ussad the NPC kill and the 30-hour-old kill are outside the count.
+  assert.equal(ussad.kills!.player_kills, 1);
+  assert.deepEqual(ussad.last_hour, { ship_kills: 1, pod_kills: 0, ship_jumps: 7 });
+  assert.equal(Date.parse(ussad.kills!.newest_local!), Date.parse(ussad.kills!.newest!));
+  // zKillboard answered 404 for the last system: not checked, not "no kills".
+  assert.equal(xhq.kills, null);
+
+  assert.deepEqual(r.summary, {
+    security_bands: { high: 0, low: 3, null: 1 },
+    lowest_security: { system: "XHQ-7V", security: -0.2 },
+    first_low_or_null: { jump: 0, system: "Amod", security: 0.3 },
+    last_hour_kills: 1,
+    player_kills: 5,
+    systems_checked: 3,
+    systems_not_checked: 1,
+    hot_systems: [
+      { jump: 1, system: "Ibash", security: 0.2, player_kills: 4 },
+      { jump: 2, system: "Ussad", security: 0.2, player_kills: 1 },
+    ],
+    top_attacker_groups: [
+      { group: "Hunters Alliance", count: 3 },
+      { group: "Friends Alliance", count: 3 },
+      { group: "Miners Alliance", count: 1 },
+    ],
+  });
+});
+
+test("route_threat: my_group, avoid and bad input", async () => {
+  const { ctx } = fakeContext(esi, [], zkb);
+  const r = await routeThreat(ctx, "Amod", "XHQ-7V", { myGroup: "Hunters Alliance" });
+  assert.equal(r.my_group, "Hunters Alliance");
+  const [, ibash, ussad] = r.systems as any[];
+  // Left in Ibash: the Hunters loss to Miners and the Friends kill on a miner.
+  assert.equal(ibash.kills.player_kills, 2);
+  assert.equal(ibash.kills.my_losses, 1);
+  assert.deepEqual(ibash.kills.top_attacker_groups, [{ group: "Miners Alliance", count: 1 }, { group: "Friends Alliance", count: 1 }]);
+  assert.deepEqual(ussad.kills, { player_kills: 0 });
+  assert.equal(r.summary.player_kills, 2);
+
+  await assert.rejects(routeThreat(ctx, "Amod", "XHQ-7V", { avoid: ["Ibash"] }), /No shortest stargate route from Amod to XHQ-7V with those systems avoided/);
+  await assert.rejects(routeThreat(ctx, "Amod", "XHQ-7V", { avoid: ["Nowhere"] }), /No solar system named "Nowhere"/);
+  await assert.rejects(routeThreat(ctx, "Amod", "amod"), /both the start and the destination/);
 });
