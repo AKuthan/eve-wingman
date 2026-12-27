@@ -36,11 +36,7 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | `route_threat(from, to, prefer?, avoid?, hours?, my_group?)` | How dangerous a trip is: the stargate route between two systems (`prefer` shortest / secure / insecure, `avoid` up to 20 systems) and for every system on it security, ESI kills and jumps in the last hour and zKillboard player kills in the last `hours` (1–168, default 24) with the groups that did the killing. The summary has high / low / null counts, the first low / null-sec system, the hot systems, the groups killing along the route and the jump count of the other route preferences. On routes over 30 systems only 30 are looked up on zKillboard (null-sec, then low-sec, then the busiest high-sec). A system with 200 or more kills in the window is marked `capped` (the count is a minimum). `my_group` works as in `system_threat` | No |
 | `radar_check(watch?, jumps?, minutes?)` | Where your characters are right now, read from the game's own Local chat logs on this PC (no login, no ESI scope), and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps (default 5) of a character, and kills by anyone in a character's own system, in the last `minutes` (default 60). `watch` defaults to the list saved with `eve-wingman radar set`. See [Kill radar](#kill-radar) | No |
 
-<<<<<<< Updated upstream
-Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `timestamp`, `since`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
-=======
-Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `since`, `date_issued`, `date_expired`, `date_completed`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
->>>>>>> Stashed changes
+Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `timestamp`, `since`, `date_issued`, `date_expired`, `date_completed`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
 
 Character names are case-insensitive; part of a name is enough if it is unique. In multi-character tools one character's error (e.g. a missing scope) does not affect the others; that character gets an `error` field.
 
@@ -70,11 +66,8 @@ Character names are case-insensitive; part of a name is enough if it is unique. 
   - `esi-characters.read_loyalty.v1`
   - `esi-characters.read_standings.v1`
   - `esi-characters.read_blueprints.v1`
-<<<<<<< Updated upstream
   - `esi-mail.read_mail.v1`
-=======
   - `esi-contracts.read_character_contracts.v1`
->>>>>>> Stashed changes
 - Callback URL: `http://localhost:8642/callback`
 
 No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
@@ -87,11 +80,9 @@ No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
 
 > **Scope list changed (v5).** `blueprints` (and the dashboard's Blueprints panel) needs `esi-characters.read_blueprints.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character. Until then that character shows a "missing scope" error there; all other tools keep working.
 
-<<<<<<< Updated upstream
 > **Scope list changed (v6).** `mail` needs `esi-mail.read_mail.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character whose mail you want to read. Until then `mail` shows a "missing scope" error for that character; all other tools keep working.
-=======
-> **Scope list changed (v6).** `contracts` (and the dashboard's Contracts panel) needs `esi-contracts.read_character_contracts.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character. Until then that character shows a "missing scope" error there; all other tools, `buyback` included, keep working.
->>>>>>> Stashed changes
+
+> **Scope list changed (v7).** `contracts` (and the dashboard's Contracts panel) needs `esi-contracts.read_character_contracts.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character. Until then that character shows a "missing scope" error there; all other tools, `buyback` included, keep working.
 
 ### 2. Build and register
 
@@ -331,11 +322,7 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
-<<<<<<< Updated upstream
-Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `blueprints`, `blueprintCost`, `activity`, `standings`, `mail`, `lp`, `appraise`, `intel`, `notify`, `radar`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
-=======
-Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `blueprints`, `blueprintCost`, `activity`, `standings`, `lp`, `appraise`, `buyback`, `intel`, `notify`, `radar`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
->>>>>>> Stashed changes
+Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `blueprints`, `blueprintCost`, `activity`, `standings`, `mail`, `lp`, `appraise`, `buyback`, `intel`, `notify`, `radar`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
 Summary output (subtests hidden):
 

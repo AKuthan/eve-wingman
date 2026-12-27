@@ -48,11 +48,8 @@ export const SCOPES = [
   "esi-characters.read_loyalty.v1",
   "esi-characters.read_standings.v1",
   "esi-characters.read_blueprints.v1",
-<<<<<<< Updated upstream
   "esi-mail.read_mail.v1",
-=======
   "esi-contracts.read_character_contracts.v1",
->>>>>>> Stashed changes
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];
