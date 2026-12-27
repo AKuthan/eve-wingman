@@ -718,6 +718,48 @@ test("/api/market: bad input is 400, a failure is 500 without the message, POST 
   });
 });
 
+test("/api/radar: one scan shared and cached, own timestamp; a failure is 500 with its message and not cached", async () => {
+  let clock = 1_000_000;
+  let runs = 0;
+  let fail = false;
+  const radar = async () => {
+    runs++;
+    if (fail) throw new Error("EVE chat log folder not found");
+    return { positions: [{ character: "Ann Able", system: "Ussad" }], kills: [], run: runs };
+  };
+  await withDashboard({ now: () => clock, radar, radarTtlMs: 1000 }, async (d, { calls }) => {
+    const [a, b] = await Promise.all([get(d, "/api/radar"), get(d, "/api/radar")]);
+    assert.equal(a.status, 200);
+    assert.equal(a.headers["cache-control"], "no-store");
+    assert.equal(b.body, a.body, "concurrent requests share one scan");
+    const body = JSON.parse(a.body);
+    assert.deepEqual(body.positions, [{ character: "Ann Able", system: "Ussad" }]);
+    assert.ok(!Number.isNaN(Date.parse(body.generated_at)) && typeof body.generated_at_local === "string");
+    clock += 999;
+    assert.equal(JSON.parse((await get(d, "/api/radar")).body).run, 1, "cached within the TTL");
+    clock += 2;
+    assert.equal(JSON.parse((await get(d, "/api/radar")).body).run, 2, "scanned again after the TTL");
+
+    fail = true;
+    clock += 2000;
+    const bad = await get(d, "/api/radar");
+    assert.equal(bad.status, 500);
+    assert.equal(JSON.parse(bad.body).error, "EVE chat log folder not found");
+    fail = false;
+    assert.equal((await get(d, "/api/radar")).status, 200, "the failure was not cached");
+    assert.equal((await get(d, "/api/radar", { method: "POST" })).status, 405);
+    assert.equal(calls.length, 0, "the summary was not built and ESI was not asked");
+  });
+});
+
+test("/api/radar: not offered in the pi profile", async () => {
+  let ran = 0;
+  await withDashboard({ profile: async () => "pi", radar: async () => ({ n: ++ran }) }, async (d) => {
+    assert.equal((await get(d, "/api/radar")).status, 404);
+    assert.equal(ran, 0);
+  });
+});
+
 test("/api/market: not offered in the pi profile", async () => {
   let ran = 0;
   await withDashboard({ profile: async () => "pi", market: async () => ({ n: ++ran }) }, async (d) => {

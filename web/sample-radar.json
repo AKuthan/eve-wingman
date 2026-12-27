@@ -1,0 +1,151 @@
+{
+  "generated_at": "2026-11-23T18:00:00Z",
+  "generated_at_local": "2026-11-23T21:00:00+03:00",
+  "timezone": "Europe/Istanbul",
+  "positions": [
+    {
+      "character": "Aria Venn",
+      "system": "Amamake",
+      "since": "2026-11-23T16:42:10Z",
+      "last_seen": "2026-11-23T17:59:30Z",
+      "since_local": "2026-11-23T19:42:10+03:00",
+      "last_seen_local": "2026-11-23T20:59:30+03:00",
+      "known_system": true
+    },
+    {
+      "character": "Doran Shale",
+      "system": "Dodixie",
+      "since": "2026-11-23T12:05:44Z",
+      "last_seen": "2026-11-23T17:58:02Z",
+      "since_local": "2026-11-23T15:05:44+03:00",
+      "last_seen_local": "2026-11-23T20:58:02+03:00",
+      "known_system": true
+    },
+    {
+      "character": "Kestrel Moro",
+      "system": "Vard",
+      "since": "2026-11-23T17:31:05Z",
+      "last_seen": "2026-11-23T17:59:41Z",
+      "since_local": "2026-11-23T20:31:05+03:00",
+      "last_seen_local": "2026-11-23T20:59:41+03:00",
+      "known_system": true
+    }
+  ],
+  "watching": [
+    {
+      "name": "Rustline Raiders",
+      "kind": "alliance"
+    },
+    {
+      "name": "Gatecamp Collective",
+      "kind": "corporation"
+    },
+    {
+      "name": "Tovil Brandt",
+      "kind": "character"
+    }
+  ],
+  "jumps": 5,
+  "minutes": 60,
+  "local_kills": true,
+  "kills": [
+    {
+      "killmail_id": 131000004,
+      "time": "2026-11-23T17:52:00Z",
+      "time_local": "2026-11-23T20:52:00+03:00",
+      "minutes_ago": 8,
+      "system": "Vard",
+      "security": 0.4,
+      "watched": [
+        "Tovil Brandt",
+        "Rustline Raiders"
+      ],
+      "priority": true,
+      "nearest": {
+        "character": "Kestrel Moro",
+        "from": "Vard",
+        "jumps": 0
+      },
+      "victim_ship": "Retriever",
+      "victim_group": "Quiet Rocks Mining",
+      "pod": false,
+      "attacker_group": "Rustline Raiders",
+      "attackers": 2,
+      "value": 41250000,
+      "url": "https://zkillboard.com/kill/131000004/"
+    },
+    {
+      "killmail_id": 131000003,
+      "time": "2026-11-23T17:38:00Z",
+      "time_local": "2026-11-23T20:38:00+03:00",
+      "minutes_ago": 22,
+      "system": "Auga",
+      "security": 0.3,
+      "watched": [
+        "Rustline Raiders"
+      ],
+      "priority": false,
+      "nearest": {
+        "character": "Aria Venn",
+        "from": "Amamake",
+        "jumps": 2
+      },
+      "victim_ship": "Epithal",
+      "victim_group": "Slow Boat Logistics",
+      "pod": false,
+      "attacker_group": "Rustline Raiders",
+      "attackers": 4,
+      "value": 18900000,
+      "url": "https://zkillboard.com/kill/131000003/"
+    },
+    {
+      "killmail_id": 131000002,
+      "time": "2026-11-23T17:36:00Z",
+      "time_local": "2026-11-23T20:36:00+03:00",
+      "minutes_ago": 24,
+      "system": "Auga",
+      "security": 0.3,
+      "watched": [
+        "Rustline Raiders"
+      ],
+      "priority": false,
+      "nearest": {
+        "character": "Aria Venn",
+        "from": "Amamake",
+        "jumps": 2
+      },
+      "victim_ship": "Capsule",
+      "victim_group": "Slow Boat Logistics",
+      "pod": true,
+      "attacker_group": "Rustline Raiders",
+      "attackers": 3,
+      "value": 310000000,
+      "url": "https://zkillboard.com/kill/131000002/"
+    },
+    {
+      "killmail_id": 131000001,
+      "time": "2026-11-23T17:14:00Z",
+      "time_local": "2026-11-23T20:14:00+03:00",
+      "minutes_ago": 46,
+      "system": "Amamake",
+      "security": 0.4,
+      "watched": [],
+      "priority": false,
+      "nearest": {
+        "character": "Aria Venn",
+        "from": "Amamake",
+        "jumps": 0
+      },
+      "victim_ship": "Thrasher",
+      "victim_group": "Null Hypothesis",
+      "pod": false,
+      "attacker_group": "Brave Ventures",
+      "attackers": 6,
+      "value": 9600000,
+      "url": "https://zkillboard.com/kill/131000001/"
+    }
+  ],
+  "chat": [],
+  "errors": [],
+  "note": "Sample data."
+}

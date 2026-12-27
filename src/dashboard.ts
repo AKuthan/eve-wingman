@@ -7,6 +7,8 @@
  *                           loaded apart from the summary and cached longer
  *   GET  /api/market        the item list in ?q= (one item per line) priced at the five trade hubs, with
  *                           its 30-day history in The Forge
+ *   GET  /api/radar         where the characters are (Local chat logs) and the recent kills around them; asks
+ *                           zKillboard, so it is loaded apart from the summary and cached for two minutes
  *   GET  /api/health        { ok: true }
  *   POST /api/login         starts an EVE SSO login, or reopens the sign-in page of the one in progress
  *   GET  /api/login/status  state of the last login, plus the CSRF token POST /api/login wants
@@ -32,8 +34,9 @@ import { type CostBasis, blueprintCost } from "./blueprintCost.js";
 import { blueprints } from "./blueprints.js";
 import { contracts } from "./buyback.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
-import { type CharacterRecord, type Profile, missingScopes } from "./config.js";
+import { type CharacterRecord, type Profile, loadConfig, missingScopes } from "./config.js";
 import { piExpiring, piForecast, piStorage } from "./pi.js";
+import { radarScan, radarSettings } from "./radar.js";
 import { localTimeZone, toLocal } from "./time.js";
 import type { Context } from "./tools.js";
 
@@ -45,6 +48,13 @@ export const BLUEPRINT_COST_ROWS = 50;
 
 export type BlueprintCostFn = (ctx: Context, basis: CostBasis) => Promise<unknown>;
 const defaultBlueprintCost: BlueprintCostFn = (ctx, basis) => blueprintCost(ctx, { basis, limit: BLUEPRINT_COST_ROWS, withMaterials: false });
+
+/** A radar scan asks zKillboard once per watched name and per system, so its result is shared for a while. */
+export const RADAR_TTL_MS = 2 * 60_000;
+
+export type RadarFn = (ctx: Context) => Promise<unknown>;
+/** Read-only scan with the saved settings: no notification, no state file, no chat lines. */
+const defaultRadar: RadarFn = async (ctx) => radarScan(ctx, { settings: radarSettings(await loadConfig()) });
 
 /** Limits of ?q= on /api/market: every line costs an order book request per hub. */
 export const MARKET_MAX_LINES = 30;
@@ -160,6 +170,10 @@ export interface DashboardOptions {
   blueprintCost?: BlueprintCostFn;
   /** Blueprint cost cache lifetime (default 15 min). */
   costTtlMs?: number;
+  /** Radar scan implementation (tests). */
+  radar?: RadarFn;
+  /** Radar cache lifetime (default 2 min). */
+  radarTtlMs?: number;
   /** Market lookup implementation (tests). */
   market?: MarketLookupFn;
   /** Scope profile, read for every summary and login result (default "full"). */
@@ -250,6 +264,25 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       if (costs.get(basis) === entry) costs.delete(basis);
     });
     costs.set(basis, entry);
+    return entry.body;
+  };
+  const radarTtl = opts.radarTtlMs ?? RADAR_TTL_MS;
+  /** `at` null while scanning; a failed scan is dropped so the next request retries. */
+  let radarEntry: { at: number | null; body: Promise<string> } | undefined;
+  const radar = (): Promise<string> => {
+    if (radarEntry && (radarEntry.at === null || now() - radarEntry.at < radarTtl)) return radarEntry.body;
+    const entry: { at: number | null; body: Promise<string> } = {
+      at: null,
+      body: (async () => (opts.radar ?? defaultRadar)(opts.ctx))().then((r) => {
+        const generatedAt = new Date().toISOString();
+        entry.at = now();
+        return JSON.stringify({ generated_at: generatedAt, generated_at_local: toLocal(generatedAt), ...(r as object) });
+      }),
+    };
+    entry.body.catch(() => {
+      if (radarEntry === entry) radarEntry = undefined;
+    });
+    radarEntry = entry;
     return entry.body;
   };
   const summary = (): Promise<string> => {
@@ -405,6 +438,17 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       } catch (err) {
         console.error(`dashboard: market lookup failed: ${(err as Error)?.message ?? err}`);
         return sendError(res, head, 500, "Market lookup failed");
+      }
+    }
+    if (urlPath === "/api/radar") {
+      if ((await profile()) !== "full") return sendError(res, head, 404, "Not available in the pi profile");
+      try {
+        return sendJson(res, head, 200, await radar());
+      } catch (err) {
+        // Sent as it is, like a summary section's error: it says what to turn on when the chat logs are missing.
+        const message = (err as Error)?.message ?? String(err);
+        console.error(`dashboard: radar failed: ${message}`);
+        return sendError(res, head, 500, message);
       }
     }
     if (urlPath === "/api/blueprint-cost") {

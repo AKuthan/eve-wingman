@@ -76,6 +76,7 @@ const STRINGS = {
     tab_pi: "PI",
     tab_characters: "Characters",
     tab_market: "Wallet & Trading",
+    tab_radar: "Radar",
     tab_alerts: (n) => (n === 1 ? "1 needs attention" : `${n} need attention`),
 
     strip_label: "Characters: next extractor to end and what needs attention",
@@ -261,6 +262,36 @@ const STRINGS = {
     contracts_more: (n) => ` +${n} more`,
     contracts_reward: "reward",
     contracts_truncated: "Only the first rows are shown; ask the contracts tool for the rest.",
+    radar_title: "Kill radar",
+    radar_loading: "Reading the chat logs and asking zKillboard…",
+    radar_refreshing: "Updating…",
+    radar_window: (min) => `last ${min} min`,
+    radar_positions: "Your characters",
+    radar_no_positions: "No character seen in the chat logs in the last 12 hours.",
+    radar_unknown_system: "unknown system",
+    radar_in_since: (age) => `for ${age}`,
+    radar_watching: "Watching",
+    radar_watching_none: "Nobody is on the watch list. Add names with: eve-wingman radar set --add-watch <name>",
+    radar_reach: (jumps, local) => `within ${jumps} jumps${local ? "; any kill in your own system" : ""}`,
+    radar_kills: "Kills near you",
+    radar_no_kills: "No kills near your characters in this period.",
+    radar_col_when: "When",
+    radar_col_where: "System",
+    radar_col_distance: "Distance",
+    radar_col_by: "By",
+    radar_col_victim: "Victim",
+    radar_col_value: "Value",
+    radar_ago: (age) => `${age} ago`,
+    radar_same_system: "same system",
+    radar_jumps: (n) => (n === 1 ? "1 jump" : `${n} jumps`),
+    radar_priority: "Watched pilot",
+    radar_watched: "Watched",
+    radar_pod: "pod",
+    radar_attackers: (n) => (n === 1 ? "1 attacker" : `${n} attackers`),
+    radar_open_kill: "Open on zKillboard",
+    radar_note: "Positions come from the game's Local chat logs on this PC. zKillboard receives a kill some minutes after it happens, so this shows where hostiles were just active, not who is in local now.",
+    alert_radar: (n) => (n === 1 ? "1 kill nearby" : `${n} kills nearby`),
+    alert_radar_priority: "Watched pilot nearby",
     alert_contracts: (n) => (n === 1 ? "1 contract to accept" : `${n} contracts to accept`),
 
     expired: "Expired",
@@ -366,7 +397,7 @@ const parseMs = (iso) => {
 
 // ---- sample-mode time shift ---------------------------------------------------------
 
-const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update)(_local)?$/;
+const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update|^time|^since|^last_seen)(_local)?$/;
 
 /** Re-renders an offset ISO string shifted by `delta` ms, keeping its UTC offset. */
 function shiftIso(iso, delta) {
@@ -1387,9 +1418,123 @@ function renderContracts(ct) {
   });
 }
 
+// ---- radar ---------------------------------------------------------------------------
+
+const RADAR_URL = SAMPLE ? "sample-radar.json" : "/api/radar";
+const RADAR_STALE_MS = 2 * 60_000;
+const radarState = { data: null, error: null, loading: false, at: null };
+const radarKills = () => objects(radarState.data?.kills);
+/** A kill that deserves red: by a pilot watched by name, or in a character's own system. */
+const radarUrgent = (k) => k.priority === true || k.nearest?.jumps === 0;
+
+async function loadRadar() {
+  const st = radarState;
+  if (st.loading || (st.at && Date.now() - st.at < RADAR_STALE_MS)) return;
+  st.loading = true;
+  renderRadar();
+  try {
+    const res = await fetch(RADAR_URL, { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+    let data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(sectionError(data) ?? S.http_error(res.status));
+    if (!isObj(data)) throw new Error("unexpected response");
+    if (SAMPLE) {
+      const gen = parseMs(data.generated_at);
+      if (gen !== null) data = shiftTimes(data, Math.round((Date.now() - gen) / 60_000) * 60_000);
+    }
+    Object.assign(st, { data, error: null, at: Date.now() });
+  } catch (err) {
+    console.warn("radar fetch failed:", err);
+    Object.assign(st, { error: err?.message ?? String(err), at: null });
+  } finally {
+    st.loading = false;
+    renderRadar();
+    runTickers(); // character tiles and the tab badge read the radar too
+  }
+}
+
+/** Keeps the radar fresh while the page is visible; the pi profile has no radar. */
+function ensureRadar() {
+  if (tabKeys.includes("radar") && document.visibilityState === "visible") void loadRadar();
+}
+
+function renderRadar() {
+  setSection("radar", S.radar_title, () => {
+    const st = radarState;
+    const nodes = [];
+    if (st.error) nodes.push(errorBox(S.section_error(st.error)));
+    const d = st.data;
+    if (!isObj(d)) {
+      if (!st.error) nodes.push(el("div", { class: "empty" }, S.radar_loading));
+      return { nodes };
+    }
+    if (st.loading) nodes.push(el("div", { class: "job-meta" }, S.radar_refreshing));
+    for (const e of Array.isArray(d.errors) ? d.errors : []) nodes.push(errorBox(String(e)));
+    const now = Date.now();
+    const kills = radarKills().slice().sort((a, b) => Number(radarUrgent(b)) - Number(radarUrgent(a)) || String(b.time).localeCompare(String(a.time)));
+
+    nodes.push(el("h3", { class: "subhead" }, S.radar_positions));
+    const positions = objects(d.positions);
+    if (!positions.length) nodes.push(el("div", { class: "empty" }, S.radar_no_positions));
+    else {
+      const cards = el("div", { class: "cards" });
+      for (const p of positions) {
+        const near = kills.filter((k) => k.nearest?.character === p.character);
+        const since = parseMs(p.since);
+        cards.append(el("div", { class: `card ${near.some(radarUrgent) ? "bad" : near.length ? "warn" : ""}`.trim() },
+          el("div", { class: "card-title" }, el("span", { class: "name" }, charName(p)),
+            near.length ? el("span", { class: `badge ${near.some(radarUrgent) ? "badge-red" : "badge-yellow"}` }, S.alert_radar(near.length)) : null),
+          el("div", { class: "kv" }, el("span", null, p.system ?? "?"),
+            el("span", { class: "num" }, p.known_system === false ? S.radar_unknown_system : since === null ? "" : S.radar_in_since(formatAge(now - since)))),
+        ));
+      }
+      nodes.push(cards);
+    }
+
+    const watching = objects(d.watching);
+    nodes.push(el("h3", { class: "subhead" }, S.radar_watching));
+    if (!watching.length) nodes.push(el("div", { class: "empty" }, S.radar_watching_none));
+    else {
+      nodes.push(el("div", { class: "radar-watch" },
+        watching.map((w) => el("span", { class: `badge ${w.kind === "character" ? "badge-red" : ""}`.trim(), title: w.kind ?? null }, w.name ?? "?")),
+        el("span", { class: "muted" }, S.radar_reach(d.jumps ?? "?", d.local_kills !== false))));
+    }
+
+    nodes.push(el("h3", { class: "subhead" }, S.radar_kills));
+    if (!kills.length) nodes.push(el("div", { class: "empty" }, S.radar_no_kills));
+    else {
+      nodes.push(el("table", { class: "data-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.radar_col_when), el("th", null, S.radar_col_where), el("th", null, S.radar_col_distance),
+          el("th", null, S.radar_col_by), el("th", null, S.radar_col_victim), el("th", { class: "r hide-narrow" }, S.radar_col_value))),
+        el("tbody", null, kills.map((k) => {
+          const at = parseMs(k.time);
+          const watched = Array.isArray(k.watched) ? k.watched : [];
+          const jumps = k.nearest?.jumps;
+          const link = typeof k.url === "string" && k.url.startsWith("https://zkillboard.com/")
+            ? el("a", { href: k.url, target: "_blank", rel: "noopener noreferrer", title: S.radar_open_kill }, k.victim_ship ?? "?")
+            : k.victim_ship ?? "?";
+          return el("tr", null,
+            el("td", null, formatLocalClock(k.time_local), el("div", { class: "when" }, at === null ? "" : S.radar_ago(formatAge(Math.max(0, now - at))))),
+            el("td", null, k.system ?? "?", el("div", { class: "when num" }, typeof k.security === "number" ? (k.security + 0).toFixed(1) : "")),
+            el("td", null, jumps === 0 ? S.radar_same_system : typeof jumps === "number" ? S.radar_jumps(jumps) : "?",
+              el("div", { class: "when" }, k.nearest?.character ?? "")),
+            el("td", null,
+              k.priority ? el("span", { class: "badge badge-red" }, S.radar_priority) : watched.length ? el("span", { class: "badge badge-yellow" }, S.radar_watched) : null,
+              ` ${watched.join(", ") || k.attacker_group || "?"}`,
+              el("div", { class: "when" }, S.radar_attackers(Number(k.attackers) || 0))),
+            el("td", null, link, k.pod ? el("span", { class: "badge" }, S.radar_pod) : null, el("div", { class: "when" }, k.victim_group ?? "")),
+            el("td", { class: "r num hide-narrow", title: typeof k.value === "number" ? formatIsk(k.value) : null }, typeof k.value === "number" ? iskShort(k.value) : "?"));
+        })),
+      ));
+    }
+    nodes.push(el("div", { class: "job-meta cost-note" }, S.radar_note));
+    return { nodes, count: typeof d.minutes === "number" ? S.radar_window(d.minutes) : null };
+  });
+}
+
 // ---- tabs ----------------------------------------------------------------------------
 
-const TABS = { pi: S.tab_pi, characters: S.tab_characters, market: S.tab_market };
+const TABS = { pi: S.tab_pi, characters: S.tab_characters, market: S.tab_market, radar: S.tab_radar };
 const TAB_KEYS = Object.keys(TABS);
 const tabButton = (key) => document.getElementById(`tab-${key}`);
 
@@ -1431,6 +1576,7 @@ function selectTab(key) {
   history.replaceState(null, "", `#/${key}`);
   showTab(key);
   ensureCost();
+  ensureRadar();
 }
 
 function initTabs() {
@@ -1479,9 +1625,14 @@ function characterAlerts(data, colonies, name, now) {
   const queue = queueState(ofChar(data.skill_queue, name));
   const ready = objects(ofChar(data.industry, name)?.jobs).filter((j) => jobReady(j, now)).length;
   const missing = ofChar(data.logins, name)?.missing_scopes?.length ?? 0;
+  const nearKills = tabKeys.includes("radar") ? radarKills().filter((k) => k.nearest?.character === name) : [];
+  const nearPriority = nearKills.some((k) => k.priority === true);
+  const nearOther = nearKills.filter((k) => k.priority !== true);
   const toAccept = objects(ofChar(data.contracts, name)?.contracts).filter((k) => contractToAccept(k, now)).length;
   const failed = Object.keys(SECTION_TAB).find((s) => failedIn(data[s]).includes(name));
   return [
+    nearPriority && ["red", S.alert_radar_priority, "radar"],
+    nearOther.length && [nearOther.some(radarUrgent) ? "red" : "yellow", S.alert_radar(nearOther.length), "radar"],
     expired && ["red", S.alert_expired(expired), "pi"],
     soon && ["red", S.alert_soon(soon), "pi"],
     stopped && ["red", S.alert_stopped(stopped), "pi"],
@@ -1560,8 +1711,9 @@ function renderStrip(data, colonies) {
       characters: charsOf(data.skill_queue).filter((q) => queueState(q)).length
         + charsOf(data.industry).flatMap((c) => objects(c.jobs)).filter((j) => jobReady(j, now)).length,
       market: new Set(charsOf(data.contracts).flatMap((c) => objects(c.contracts)).filter((k) => contractToAccept(k, now)).map((k) => k.contract_id)).size,
+      radar: radarKills().length,
     };
-    const failed = { pi: new Set(), characters: new Set(), market: new Set() };
+    const failed = { pi: new Set(), characters: new Set(), market: new Set(), radar: new Set(radarState.error ? ["section:radar"] : []) };
     for (const [section, tab] of Object.entries(SECTION_TAB)) {
       if (!isObj(data[section]) || sectionError(data[section]) !== null) failed[tab].add(`section:${section}`);
       for (const name of failedIn(data[section])) failed[tab].add(name);
@@ -1570,7 +1722,8 @@ function renderStrip(data, colonies) {
       const n = counts[key] + failed[key].size;
       const badge = tabButton(key).querySelector(".tab-badge");
       badge.hidden = n === 0;
-      badge.className = `tab-badge ${key === "pi" && counts.pi ? "tab-badge-red" : ""}`.trim();
+      const red = (key === "pi" && counts.pi) || (key === "radar" && radarKills().some(radarUrgent));
+      badge.className = `tab-badge ${red ? "tab-badge-red" : ""}`.trim();
       badge.replaceChildren(el("span", { "aria-hidden": "true" }, n), el("span", { class: "sr-only" }, ` (${S.tab_alerts(n)})`));
     }
   });
@@ -1614,10 +1767,12 @@ function render(data) {
       () => renderMarket(),
       () => renderTrading(data.wallet_activity),
       () => renderContracts(data.contracts),
+      () => renderRadar(),
     ]),
   ];
   for (const s of sections) s(); // each section catches its own errors
   ensureCost();
+  ensureRadar();
   renderStrip(data, colonies);
   // The rebuilt controls replace the focused one; put the focus back on its successor.
   if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
@@ -1817,7 +1972,7 @@ function init() {
     notice.append(S.demo_notice, link);
     notice.hidden = false;
   }
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["radar", S.radar_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   $("#strip").setAttribute("aria-label", S.strip_label);
@@ -1832,11 +1987,13 @@ function init() {
   if (!SAMPLE) resumeLogin();
   setInterval(() => load(), REFETCH_MS);
   setInterval(runTickers, TICK_MS);
+  setInterval(ensureRadar, TICK_MS);
   // Catch up right away when a background tab becomes visible again (timers get throttled).
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     if (lastLoadedAt && Date.now() - lastLoadedAt >= REFETCH_MS) load();
     else runTickers();
+    ensureRadar();
   });
 }
 
