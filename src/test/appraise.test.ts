@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HUBS, type Hub, MAX_APPRAISE_LINES, appraise, candidates, parseQuantity, sellInto } from "../appraise.js";
+import { HUBS, HUB_NAMES, type Hub, MAX_APPRAISE_LINES, appraise, candidates, marketLookup, parseQuantity, sellInto } from "../appraise.js";
 import { SCOPES } from "../config.js";
 import { ACCOUNTING, BROKER_RELATIONS } from "../lp.js";
 import { type FakeReply, type FakeRequest, character, fakeContext } from "./fake.js";
@@ -69,6 +69,11 @@ function handler(req: FakeRequest): FakeReply | undefined {
   if (m) {
     const id = req.query.get("type_id");
     return id === "999" ? { status: 400 } : { body: BOOKS[`${m[1]}/${id}`] ?? [] };
+  }
+  if (req.path === "/markets/10000002/history") {
+    if (req.query.get("type_id") === "587") return { status: 500 };
+    const date = new Date().toISOString().slice(0, 10);
+    return { body: req.query.get("type_id") === "34" ? [{ date, average: 5, highest: 6, lowest: 4, order_count: 10, volume: 1000 }] : [] };
   }
   m = /^\/universe\/types\/(\d+)$/.exec(req.path);
   if (m) return { body: VOLUMES[Number(m[1])] ?? { volume: 1 } };
@@ -182,4 +187,23 @@ test("appraise: PLEX, no orders, one failing item, bad input", async () => {
   assert.equal(r.failed![0].item, "Broken Thing");
   await assert.rejects(run(" \n[Empty Low slot]"), /empty/);
   await assert.rejects(run("Tritanium\n".repeat(MAX_APPRAISE_LINES + 1)), /Too many lines/);
+});
+
+test("marketLookup: every hub, with the 30-day history of the priced items", async () => {
+  const fake = fakeContext(handler, []);
+  const r = await marketLookup(fake.ctx, "Tritanium x10\nNo Such Item");
+  assert.deepEqual(r.totals.map((t) => t.hub), HUB_NAMES);
+  assert.deepEqual(r.items[0].prices.map((p) => p.sell_min), [5, 6, null, null, null]);
+  assert.deepEqual(r.unresolved, ["No Such Item"]);
+  const history = r.history as { days: number; items: { name: string; average_price: number; avg_daily_volume: number }[] };
+  assert.equal(history.days, 30);
+  assert.deepEqual(history.items.map((i) => [i.name, i.average_price, i.avg_daily_volume]), [["Tritanium", 5, 1000]]);
+
+  const none = await marketLookup(fake.ctx, "No Such Item");
+  assert.deepEqual(none.items, []);
+  assert.equal(none.history, null, "nothing priced: no history request");
+
+  const broken = await marketLookup(fake.ctx, "Rifter");
+  assert.equal(broken.items[0].prices[0].sell_min, 500_000, "prices survive a failing history");
+  assert.equal(typeof (broken.history as { error: string }).error, "string");
 });

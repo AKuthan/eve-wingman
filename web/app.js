@@ -4,6 +4,8 @@
 // EVE's sign-in page in the default browser; the page then polls GET /api/login/status. It never
 // sees the sign-in URL or any EVE token. Login is off in sample mode.
 //
+// The Market prices panel sends the typed item list to GET /api/market, which only reads public prices.
+//
 // Data source: GET /api/summary (same origin). With `?sample` in the URL the page loads
 // ./sample-summary.json instead. Sample mode time shift: every timestamp in the sample is
 // relative to a fixed generated_at (2026-11-23T18:00:00Z). On load the app shifts all
@@ -204,6 +206,38 @@ const STRINGS = {
     trading_col_char: "Character",
     trading_col_tx: "Trades",
     trading_none: "No market sales in this period.",
+
+    market_title: "Market prices",
+    market_input_label: "Items to price",
+    market_placeholder: "Item name, or a pasted list (one item per line)",
+    market_lookup: "Look up",
+    market_hint: "Type an item name or paste a list (inventory copy, \"Name x10\", EFT fit), then press Enter. Shift+Enter starts a new line.",
+    market_loading: "Reading the order books of the five trade hubs…",
+    market_sample: "Sample data: every search shows the same made-up result.",
+    market_too_many: (n) => `At most ${n} lines per search.`,
+    market_side_label: "Prices",
+    market_side_sell: "To buy (lowest sell)",
+    market_side_buy: "To sell (highest buy)",
+    market_col_item: "Item",
+    market_col_qty: "Qty",
+    market_hubs: { jita: "Jita", amarr: "Amarr", dodixie: "Dodixie", rens: "Rens", hek: "Hek" },
+    market_total: "Total",
+    market_incomplete: (items) => `Not included (no orders, or not enough): ${items}`,
+    market_no_items: "No item on the list was found.",
+    market_unresolved: (lines) => `Not found: ${lines}`,
+    market_failed: (item, msg) => `${item}: ${msg}`,
+    market_count: (n) => (n === 1 ? "1 item" : `${n} items`),
+    market_history_title: (days) => `Last ${days} days in The Forge`,
+    market_history_error: (msg) => `Could not load the price history: ${msg}`,
+    market_col_average: "Average",
+    market_col_range: "Low – high",
+    market_col_volume: "Daily volume",
+    market_col_change: "Change",
+    market_col_now: "Jita now vs average",
+    market_change_hint: "Last daily average against the first one in the period.",
+    market_now_hint: "The Jita 4-4 price shown above against the period's average price.",
+    market_no_trades: "no trades",
+    market_note: "Unit prices at each hub's main station; the best one in each row is highlighted. Totals cover the whole quantity and, when selling, walk down the buy orders. PLEX is priced on its global market. The history covers the whole The Forge region.",
 
     contracts_title: "Contracts",
     contracts_days: (n) => `open + last ${n} days`,
@@ -1097,6 +1131,181 @@ function renderTrading(wa) {
   });
 }
 
+// ---- market prices --------------------------------------------------------------------
+// Has its own endpoint: the lookup runs only when asked for, with the list in ?q=.
+
+const MARKET_MAX_LINES = 30;
+const MARKET_SIDES = ["sell", "buy"];
+/** Smaller moves than this are not coloured. */
+const MARKET_NOTABLE_PCT = 5;
+let marketSide = "sell";
+const marketState = { data: null, error: null, loading: false, seq: 0 };
+
+// Built once and reused by every render, so the typed text and the caret survive.
+const marketInput = el("textarea", { class: "market-input", rows: 2, spellcheck: "false", "aria-label": S.market_input_label, placeholder: S.market_placeholder, "data-focus": "market-input" });
+const marketButton = el("button", { type: "button", class: "btn btn-primary", "data-focus": "market-lookup" }, S.market_lookup);
+const marketForm = el("div", { class: "market-form" }, marketInput, marketButton);
+marketInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  void loadMarket();
+});
+marketButton.addEventListener("click", () => void loadMarket());
+/** The box grows with a pasted list, up to eight lines. */
+const fitMarketInput = () => {
+  marketInput.rows = Math.min(8, Math.max(2, marketInput.value.split("\n").length));
+};
+marketInput.addEventListener("input", fitMarketInput);
+
+async function loadMarket() {
+  const lines = marketInput.value.split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return;
+  const st = marketState;
+  if (lines.length > MARKET_MAX_LINES) {
+    st.error = S.market_too_many(MARKET_MAX_LINES);
+    renderMarket();
+    return;
+  }
+  const seq = ++st.seq;
+  Object.assign(st, { loading: true, error: null });
+  renderMarket();
+  try {
+    const url = SAMPLE ? "sample-market.json" : `/api/market?q=${encodeURIComponent(lines.join("\n"))}`;
+    const res = await fetch(url, { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(typeof data?.error === "string" ? data.error : S.http_error(res.status));
+    if (!isObj(data)) throw new Error("unexpected response");
+    if (seq === st.seq) Object.assign(st, { data, error: null });
+  } catch (err) {
+    console.warn("market lookup failed:", err);
+    if (seq === st.seq) st.error = err?.message ?? String(err);
+  } finally {
+    if (seq === st.seq) {
+      st.loading = false;
+      renderMarket();
+    }
+  }
+}
+
+/** "4.52", "950.00", "18.68 M": unit prices keep their decimals below 1000 ISK. */
+const priceShort = (n) => (Math.abs(n) < 1000 ? iskFmt.format(n) : iskShort(n));
+
+function renderMarket() {
+  const focused = document.activeElement;
+  const focusKey = focused && document.getElementById("market").contains(focused) ? focused.dataset?.focus : null;
+  setSection("market", S.market_title, () => {
+    const st = marketState;
+    marketButton.disabled = st.loading;
+    const nodes = [marketForm];
+    if (SAMPLE) nodes.push(el("div", { class: "job-meta" }, S.market_sample));
+    if (st.error) nodes.push(errorBox(S.section_error(st.error)));
+    if (st.loading) nodes.push(el("div", { class: "empty" }, S.market_loading));
+    const d = st.data;
+    if (!isObj(d)) {
+      if (!st.loading && !st.error) nodes.push(el("div", { class: "job-meta" }, S.market_hint));
+      return { nodes };
+    }
+
+    const sell = marketSide === "sell";
+    const unitKey = sell ? "sell_min" : "buy_max";
+    const totalKey = sell ? "sell_total" : "instant_total";
+    const missingKey = sell ? "no_sell_orders" : "not_fully_sold_at_once";
+    /** Index of the best number: the lowest when buying, the highest when selling. */
+    const best = (values) => {
+      let at = -1;
+      values.forEach((v, i) => {
+        if (typeof v === "number" && v > 0 && (at < 0 || (sell ? v < values[at] : v > values[at]))) at = i;
+      });
+      return at;
+    };
+    const cell = (value, isBest, title, extra) =>
+      el("td", { class: `r num${isBest ? " best" : ""}${typeof value === "number" ? "" : " muted"}`, title: title ?? null },
+        typeof value === "number" ? priceShort(value) : S.none, extra ?? null);
+
+    const items = objects(d.items);
+    const totals = objects(d.totals);
+    const hubs = totals.map((t) => t.hub);
+    const unresolved = Array.isArray(d.unresolved) ? d.unresolved : [];
+    if (unresolved.length) nodes.push(el("div", { class: "market-warn" }, S.market_unresolved(unresolved.join(", "))));
+    for (const f of objects(d.failed)) nodes.push(errorBox(S.market_failed(f.item ?? "?", f.error ?? "?")));
+
+    if (!items.length) nodes.push(el("div", { class: "empty" }, S.market_no_items));
+    else {
+      const buttons = MARKET_SIDES.map((key) => {
+        const b = el("button", { type: "button", class: "sort", "aria-pressed": String(key === marketSide), "data-focus": `market-${key}` }, S[`market_side_${key}`]);
+        b.addEventListener("click", () => {
+          marketSide = key;
+          renderMarket();
+        });
+        return b;
+      });
+      nodes.push(el("div", { class: "sorts" }, el("span", { class: "muted" }, S.market_side_label), ...buttons));
+
+      const priceOf = (item, hub) => objects(item.prices).find((p) => p.hub === hub) ?? {};
+      const tbody = el("tbody", null, items.map((item) => {
+        const prices = hubs.map((h) => priceOf(item, h));
+        const top = best(prices.map((p) => p[unitKey]));
+        return el("tr", null,
+          el("td", null, item.item ?? "?"),
+          el("td", { class: "r num" }, qtyFmt.format(Number(item.quantity) || 1)),
+          prices.map((p, i) => cell(p[unitKey], i === top, typeof p[unitKey] === "number" ? formatIsk(p[unitKey]) : null)));
+      }));
+      if (items.length > 1 || items.some((i) => Number(i.quantity) > 1)) {
+        // A hub that lacks orders for part of the list has a smaller total, so it cannot be the best one.
+        const missing = totals.map((t) => (Array.isArray(t[missingKey]) ? t[missingKey] : []));
+        const top = best(totals.map((t, i) => (missing[i].length ? null : t[totalKey])));
+        tbody.append(el("tr", { class: "total" },
+          el("td", { colspan: 2 }, S.market_total),
+          totals.map((t, i) => cell(t[totalKey] || null, i === top,
+            [typeof t[totalKey] === "number" ? formatIsk(t[totalKey]) : null, missing[i].length ? S.market_incomplete(missing[i].join(", ")) : null].filter(Boolean).join("\n") || null,
+            missing[i].length ? el("span", { class: "market-partial", "aria-hidden": "true" }, "*") : null))));
+      }
+      nodes.push(el("div", { class: "table-scroll" }, el("table", { class: "data-table market-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.market_col_item), el("th", { class: "r" }, S.market_col_qty),
+          hubs.map((h) => el("th", { class: "r" }, S.market_hubs[h] ?? h)))),
+        tbody)));
+
+      const h = d.history;
+      const herr = sectionError(h);
+      if (herr) nodes.push(errorBox(S.market_history_error(herr)));
+      const rows = isObj(h) ? objects(h.items) : [];
+      if (rows.length) {
+        const byName = new Map(items.map((i) => [i.item, i]));
+        const pct = (x, goodWhenUp) => {
+          if (typeof x !== "number" || !Number.isFinite(x)) return el("td", { class: "r num muted" }, S.none);
+          const r = Math.round(x) || 0; // no "-0%"
+          return el("td", { class: `r num ${Math.abs(r) < MARKET_NOTABLE_PCT ? "" : (r > 0) === goodWhenUp ? "pos" : "neg"}`.trim() }, `${r > 0 ? "+" : ""}${qtyFmt.format(r)}%`);
+        };
+        nodes.push(el("h3", { class: "subhead" }, S.market_history_title(h.days ?? 30)));
+        nodes.push(el("div", { class: "table-scroll" }, el("table", { class: "data-table market-table" },
+          el("thead", null, el("tr", null,
+            el("th", null, S.market_col_item), el("th", { class: "r" }, S.market_col_average),
+            el("th", { class: "r hide-narrow" }, S.market_col_range), el("th", { class: "r" }, S.market_col_volume),
+            el("th", { class: "r hide-narrow", title: S.market_change_hint }, S.market_col_change),
+            el("th", { class: "r", title: S.market_now_hint }, S.market_col_now))),
+          el("tbody", null, rows.map((r) => {
+            if (!r.days_with_data) return el("tr", null, el("td", null, r.name ?? "?"), el("td", { class: "r muted", colspan: 5, title: r.note ?? null }, S.market_no_trades));
+            const now = priceOf(byName.get(r.name) ?? {}, "jita")[unitKey];
+            const change = pct(r.change_pct, true);
+            change.classList.add("hide-narrow");
+            return el("tr", null,
+              el("td", null, r.name ?? "?"),
+              el("td", { class: "r num", title: formatIsk(r.average_price) }, priceShort(r.average_price)),
+              el("td", { class: "r num hide-narrow" }, `${priceShort(r.lowest)} – ${priceShort(r.highest)}`),
+              el("td", { class: "r num" }, qtyFmt.format(Math.round(r.avg_daily_volume))),
+              change,
+              // Below the average is good news for a buyer, above it for a seller.
+              pct(typeof now === "number" && r.average_price ? ((now - r.average_price) / r.average_price) * 100 : null, !sell));
+          })))));
+      }
+      nodes.push(el("div", { class: "job-meta cost-note" }, S.market_note));
+    }
+    return { nodes, count: items.length ? S.market_count(items.length) : null };
+  });
+  if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+}
+
 const CONTRACT_BADGE = { open: "badge-yellow", finished: "badge-green", failed: "badge-red" };
 /** An open contract somebody else issued to this character and that can still be accepted. */
 const contractToAccept = (k, now) => k.state === "open" && k.status === "outstanding" && k.role === "assignee" && (parseMs(k.date_expired) ?? 0) > now;
@@ -1402,6 +1611,7 @@ function render(data) {
       () => renderBlueprintCost(),
       () => renderWallet(data.wallet),
       () => renderClones(data.clones),
+      () => renderMarket(),
       () => renderTrading(data.wallet_activity),
       () => renderContracts(data.contracts),
     ]),
@@ -1612,6 +1822,11 @@ function init() {
   }
   $("#strip").setAttribute("aria-label", S.strip_label);
   initTabs();
+  if (SAMPLE) {
+    marketInput.value = "Tritanium x1000000\nWarrior II x10\nSecurity Connections";
+    fitMarketInput();
+    void loadMarket();
+  }
   renderLastUpdated();
   load();
   if (!SAMPLE) resumeLogin();
