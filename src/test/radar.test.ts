@@ -12,7 +12,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { characterPositions, chatlogCandidates, decodeLog, lastSystem, parseLog, parseLogName, recentLogs } from "../chatlog.js";
 import { radarLauncherScript, taskXml } from "../notifyTask.js";
-import { type RadarSettings, formatRadar, loadRadarState, radarScan, radarSettings, runRadar } from "../radar.js";
+import { type RadarSettings, editWatch, formatRadar, loadRadarState, radarScan, radarSettings, runRadar } from "../radar.js";
 import { type FakeReply, type FakeRequest, fakeContext, namesReply } from "./fake.js";
 
 delete process.env.EVE_WINGMAN_TIMEZONE;
@@ -51,6 +51,7 @@ function esi(req: FakeRequest): FakeReply | undefined {
   if (req.path === "/universe/ids" && req.method === "POST") {
     const n = (req.body as string[])[0].toLowerCase();
     if (n === "hunters alliance") return { body: { alliances: [{ id: HUNTERS, name: "Hunters Alliance" }] } };
+    if (n === "hunter pilot") return { body: { characters: [{ id: 9001, name: "Hunter Pilot" }] } };
     const sys = Object.entries(SYSTEMS).find(([, s]) => s.name.toLowerCase() === n);
     return { body: sys ? { systems: [{ id: Number(sys[0]), name: sys[1].name }] } : {} };
   }
@@ -77,6 +78,8 @@ function zkb(path: string): unknown {
         km(2, 5, NULL_SYS, miner(RETRIEVER), [hunter]), // no stargate route
         km(3, 90, USSAD, miner(RETRIEVER), [hunter]), // outside the window
       ];
+    case "/kills/characterID/9001/pastSeconds/3600/":
+      return [km(1, 10, USSAD, miner(RETRIEVER), [hunter])]; // the same kill, found through the pilot
     case `/kills/solarSystemID/${IBASH}/pastSeconds/3600/`:
       return [
         km(4, 20, IBASH, { ...hunter, ship_type_id: CAPSULE }, [miner(RETRIEVER)]), // someone else, in Alpha's system
@@ -209,6 +212,7 @@ test("radar_check: watched kills within reach, same-system kills, chat alerts, e
     assert.deepEqual(r.kills.map((k) => k.killmail_id), [1, 4]);
     const [watched, local] = r.kills;
     assert.deepEqual(watched.watched, ["Hunters Alliance"]);
+    assert.equal(watched.priority, false, "watched only through the alliance");
     assert.deepEqual(watched.nearest, { character: "Alpha One", from: "Ibash", jumps: 1 });
     assert.deepEqual([watched.system, watched.security, watched.minutes_ago, watched.victim_ship, watched.victim_group, watched.pod], ["Ussad", 0.2, 10, "Retriever", "Miners Alliance", false]);
     assert.equal(Date.parse(watched.time_local!), Date.parse(watched.time));
@@ -218,6 +222,10 @@ test("radar_check: watched kills within reach, same-system kills, chat alerts, e
 
     // One alert for the line both characters logged; older lines, the user's own characters and non-matching lines are out.
     assert.deepEqual(r.chat.map((c) => [c.channel, c.sender, c.text, c.matched]), [["Corp", "Friend", "NEUT in Ussad, Talos", "neut"]]);
+
+    const named = await radarScan(ctx, { settings: { ...SETTINGS, watch: ["Hunters Alliance", "hunter pilot"] }, now: NOW, files });
+    assert.deepEqual(named.watching, [{ name: "Hunters Alliance", kind: "alliance" }, { name: "Hunter Pilot", kind: "character" }]);
+    assert.deepEqual(named.kills.map((k) => [k.killmail_id, k.priority, k.watched]), [[1, true, ["Hunter Pilot", "Hunters Alliance"]], [4, false, []]]);
 
     const near = await radarScan(ctx, { settings: { ...SETTINGS, jumps: 0, localKills: false }, now: NOW, files });
     assert.deepEqual(near.kills, [], "one jump away is outside a reach of 0, and same-system kills are off");
@@ -277,7 +285,7 @@ test("radar settings defaults, message overflow and the task launcher", () => {
   assert.deepEqual(radarSettings({ radar: { watch: ["A"], jumps: 0, localKills: false } }), { watch: ["A"], keywords: [], jumps: 0, localKills: false, chatlogs: undefined });
 
   const kill = (id: number, jumps: number) => ({
-    killmail_id: id, time: iso(id), time_local: "2026-12-18T12:00:00+03:00", minutes_ago: id, system: "Ussad", security: -0, watched: ["Hunters Alliance"],
+    killmail_id: id, time: iso(id), time_local: "2026-12-18T12:00:00+03:00", minutes_ago: id, system: "Ussad", security: -0, watched: ["Hunters Alliance"], priority: false,
     nearest: { character: "Alpha One", from: "Ibash", jumps }, victim_ship: null, victim_group: null, pod: false, attacker_group: null, attackers: 1, value: 0, url: "",
   });
   const m = formatRadar([kill(1, 4), kill(2, 2), kill(3, 3), kill(4, 5), kill(5, 1)], []);
@@ -285,6 +293,15 @@ test("radar settings defaults, message overflow and the task launcher", () => {
   assert.equal(m.body.length, 4);
   assert.equal(m.body[0], "Ussad 0.0 · 1 jump (Alpha One) · Hunters Alliance → ? · 12:00");
   assert.equal(m.body[3], "+2 daha");
+
+  const p = formatRadar([kill(1, 1), { ...kill(2, 5), priority: true, watched: ["Hunter Pilot", "Hunters Alliance"] }], []);
+  assert.equal(p.title, "EVE radar ⚠ PİLOT: Hunter Pilot · Ussad (5 jump) +1", "a named pilot leads even when farther away");
+  assert.equal(p.body[0], "⚠ Ussad 0.0 · 5 jump (Alpha One) · Hunter Pilot, Hunters Alliance → ? · 12:00");
+  assert.ok(!p.body[1].startsWith("⚠"));
+
+  assert.deepEqual(editWatch(["A Corp", "B Pilot"], ["a corp", " C Pilot "], ["b pilot"]), ["A Corp", "C Pilot"]);
+  assert.throws(() => editWatch(["A Corp"], [], ["Nobody"]), /Not on the watch list: Nobody/);
+  assert.throws(() => editWatch(Array.from({ length: 10 }, (_, i) => `N${i}`), ["One More"], []), /At most 10/);
 
   const s = radarLauncherScript("C:\\Program Files\\nodejs\\node.exe", "D:\\Projects\\eve mcp\\dist\\cli.js", "C:\\Cfg\\eve-wingman");
   assert.match(s, /sh\.Run """C:\\Program Files\\nodejs\\node\.exe"" ""D:\\Projects\\eve mcp\\dist\\cli\.js"" radar --log", 0, False/);

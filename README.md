@@ -34,7 +34,7 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | `pilot_intel(name, kind?)` | Public PvP profile of a character, corporation or alliance from [zKillboard](https://zkillboard.com) and ESI: corp / alliance, security status, all-time kills / losses / ISK / danger ratio; from the latest 200 kills, where they hunt (regions, systems, high / low / null), what they kill, ships flown, groups they fly with, median fleet size and the last 10 kills; from the latest 200 losses, who kills them. `kind` picks character / corporation / alliance when a name is ambiguous | No |
 | `system_threat(system, routes_to?, my_group?)` | How dangerous a solar system is: security, region, stargates (`dead_end` with one gate), ESI kills and jumps in the last hour, and from zKillboard's latest 200 kills there: player kills in 24 h / 7 d / 30 d, NPC-only kills, internal kills (every player attacker in the victim's own group, e.g. practice fights; left out of the player counts), the groups that do the killing, what gets killed and the last 10 kills. `my_group` (your corporation or alliance) leaves your group's kills on outsiders out of the threat lists and reports your losses and who caused them. `routes_to` (up to 10 systems) adds the shortest jump count to each | No |
 | `route_threat(from, to, prefer?, avoid?, hours?, my_group?)` | How dangerous a trip is: the stargate route between two systems (`prefer` shortest / secure / insecure, `avoid` up to 20 systems) and for every system on it security, ESI kills and jumps in the last hour and zKillboard player kills in the last `hours` (1–168, default 24) with the groups that did the killing. The summary has high / low / null counts, the first low / null-sec system, the hot systems, the groups killing along the route and the jump count of the other route preferences. On routes over 30 systems only 30 are looked up on zKillboard (null-sec, then low-sec, then the busiest high-sec). A system with 200 or more kills in the window is marked `capped` (the count is a minimum). `my_group` works as in `system_threat` | No |
-| `radar_check(watch?, jumps?, minutes?)` | Where your characters are right now, read from the game's own Local chat logs on this PC (no login, no ESI scope), and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps (default 5) of a character, and kills by anyone in a character's own system, in the last `minutes` (default 60). `watch` defaults to the list saved with `eve-wingman radar set`. See [Kill radar](#kill-radar) | No |
+| `radar_check(watch?, jumps?, minutes?)` | Where your characters are right now, read from the game's own Local chat logs on this PC (no login, no ESI scope), and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps (default 5) of a character, and kills by anyone in a character's own system, in the last `minutes` (default 60). `priority` marks a kill by a pilot who is on the watch list by name. `watch` defaults to the list saved with `eve-wingman radar set`. See [Kill radar](#kill-radar) | No |
 
 Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `timestamp`, `since`, `date_issued`, `date_expired`, `date_completed`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
 
@@ -224,11 +224,13 @@ If the project folder is moved or renamed, run `notify-task install` again (the 
 
 - **Where you are** comes from the Local chat log, which records every system change. Every character whose client wrote a chat log in the last 12 hours counts; no login is needed, so it also works for characters that are not logged in to EVE Wingman.
 - **Watched kills**: new kills by an alliance, corporation or pilot on your watch list within reach (default 5 stargate jumps) of any of your characters.
+- **Priority kills**: a kill by a pilot you watch by name (not only through a corporation or alliance) leads the notification, marked `⚠ PİLOT` in the title, even when another kill is nearer.
 - **Kills in your own system** by anyone (NPC-only kills and kills inside one group are left out). Turn off with `--local-kills off`.
 - **Chat**: lines written by someone other than your own characters, in any logged channel, that contain a keyword or a watched name.
 
 ```
 eve-wingman radar set --watch "Some Alliance" --watch "Some Corp" --keyword neut --jumps 5
+eve-wingman radar set --add-watch "Some Pilot" --remove-watch "Some Corp"
 eve-wingman radar show        # settings and where your characters are, no notification
 eve-wingman radar --dry-run   # what would be notified
 eve-wingman radar             # one check: one Windows notification for everything new
@@ -236,7 +238,7 @@ eve-wingman radar-task install            # run the check every 2 minutes (--eve
 eve-wingman radar-task status | remove
 ```
 
-`--watch` and `--keyword` replace the saved list; names must be exact. Every kill and chat line is notified once (`radar-state.json` in the config folder; task runs are summarised in `radar.log`). The first run reports no chat history.
+`--watch` and `--keyword` replace the saved list; `--add-watch` and `--remove-watch` change it one name at a time, and `--add-watch` checks with ESI that the name exists. Names must be exact; at most 10 are watched. Every kill and chat line is notified once (`radar-state.json` in the config folder; task runs are summarised in `radar.log`). The first run reports no chat history.
 
 Limits: zKillboard receives a kill some minutes after it happens, so the radar shows where hostiles were just active, not who is in local now. A character that logged off less than 12 hours ago is still watched, at the system it left from. Wormhole systems have no stargate route, so there only same-system kills are reported. If the chat logs are somewhere else, set `--chatlogs <dir>` or `EVE_CHATLOG_DIR`.
 
