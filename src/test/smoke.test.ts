@@ -18,6 +18,7 @@ import { BLUEPRINT_ROW_LIMIT, BLUEPRINT_SCOPE, blueprints } from "../blueprints.
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
 import { HUB_NAMES, HUBS, appraise } from "../appraise.js";
+import { CONTRACT_SCOPE, buyback, contracts } from "../buyback.js";
 import { lpOffers } from "../lp.js";
 import { marketHistory } from "../market.js";
 import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
@@ -51,6 +52,8 @@ const ALL_TOOLS = [
   "industry_jobs",
   "blueprints",
   "blueprint_cost",
+  "buyback",
+  "contracts",
   "wallet_activity",
   "jump_clones",
   "loyalty_points",
@@ -116,6 +119,26 @@ test("appraise prices a list at every hub, with the compressed form", async () =
   const c = (gas as { if_compressed?: { item: string; volume_m3: number; sell_total: number | null } }).if_compressed!;
   assert.equal(c.item, "Compressed Fullerite-C32");
   assert.ok(c.volume_m3 < gas.volume_m3 && c.sell_total! > 0);
+});
+
+test("buyback pays a percent of the Jita buy price", async () => {
+  const r = await buyback(ctx, "Tritanium\t1.000\nnot an item", 85);
+  assert.deepEqual(r.unresolved, ["not an item"]);
+  const [trit] = r.items;
+  assert.ok(trit.jita_buy! > 0 && Math.abs(trit.payout! - trit.jita_buy_total! * 0.85) < 0.01);
+  assert.equal(r.contract_price, Math.round(r.jita_buy_total * 0.85));
+});
+
+test("contracts answers for every character (data or a missing-scope error)", async () => {
+  const chars = await ctx.characters();
+  if (!chars.length) return;
+  const r = await contracts(ctx, { percent: 85 });
+  assert.equal(r.characters.length, chars.length);
+  for (const [i, c] of chars.entries()) {
+    const row = r.characters[i] as { error?: string; contracts?: unknown[] };
+    if (c.scopes.includes(CONTRACT_SCOPE)) assert.ok(Array.isArray(row.contracts), row.error);
+    else assert.match(row.error ?? "", /esi-contracts/);
+  }
 });
 
 test("hub stations have the expected names", async () => {

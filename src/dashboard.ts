@@ -1,7 +1,7 @@
 /**
  * Local dashboard: `eve-wingman dashboard`. Game data is read-only; the only action is starting an EVE SSO login.
  *
- *   GET  /api/summary       PI extractors and storage, skill queues, industry jobs, blueprints, wallets, wallet activity, jump clones
+ *   GET  /api/summary       PI extractors and storage, skill queues, industry jobs, blueprints, wallets, wallet activity, contracts, jump clones
  *                           and each character's missing scopes in one JSON
  *   GET  /api/blueprint-cost  build cost and profit of the owned blueprints (?basis=sell|buy); slow, so it is
  *                           loaded apart from the summary and cached longer
@@ -27,6 +27,7 @@ import { jumpClones, walletActivity } from "./activity.js";
 import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
 import { type CostBasis, blueprintCost } from "./blueprintCost.js";
 import { blueprints } from "./blueprints.js";
+import { contracts } from "./buyback.js";
 import { industryJobs, skillQueue, wallet } from "./character.js";
 import { type CharacterRecord, type Profile, missingScopes } from "./config.js";
 import { piExpiring, piForecast, piStorage } from "./pi.js";
@@ -45,7 +46,7 @@ const defaultBlueprintCost: BlueprintCostFn = (ctx, basis) => blueprintCost(ctx,
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 
-export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "skill_queue" | "industry" | "blueprints" | "wallet" | "wallet_activity" | "clones";
+export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "skill_queue" | "industry" | "blueprints" | "wallet" | "wallet_activity" | "contracts" | "clones";
 export type Section = (ctx: Context) => Promise<unknown>;
 
 export const SECTIONS: Record<SectionName, Section> = {
@@ -57,6 +58,7 @@ export const SECTIONS: Record<SectionName, Section> = {
   blueprints: (ctx) => blueprints(ctx),
   wallet: (ctx) => wallet(ctx),
   wallet_activity: (ctx) => walletActivity(ctx),
+  contracts: (ctx) => contracts(ctx),
   clones: (ctx) => jumpClones(ctx),
 };
 
