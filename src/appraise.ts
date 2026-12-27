@@ -1,4 +1,5 @@
 import { bestFees } from "./lp.js";
+import { marketHistory } from "./market.js";
 import {
   type Context,
   JITA_44_STATION_ID,
@@ -262,4 +263,22 @@ export async function appraise(ctx: Context, text: string, hubs: Hub[] = ["jita"
     ...(failed.length > 0 && { failed }),
     unresolved,
   };
+}
+
+
+// ---- market lookup (dashboard) ---------------------------------------------------------
+
+export const MARKET_LOOKUP_DAYS = 30;
+
+/**
+ * The dashboard's Market panel: the list priced at every trade hub, plus the history of
+ * the items in The Forge over the last 30 days.
+ */
+export async function marketLookup(ctx: Context, text: string) {
+  const quote = await appraise(ctx, text, [...HUB_NAMES]);
+  const names = quote.items.map((i) => i.item);
+  const history = names.length
+    ? await marketHistory(ctx, names, MARKET_LOOKUP_DAYS).catch((err) => ({ error: (err as Error)?.message ?? String(err) }))
+    : null;
+  return { ...quote, history };
 }

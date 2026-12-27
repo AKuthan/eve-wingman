@@ -1,0 +1,285 @@
+{
+  "generated_at": "2026-11-23T18:00:00.000Z",
+  "generated_at_local": "2026-11-23T21:00:00+03:00",
+  "fees": {
+    "sales_tax_percent": 3.375,
+    "broker_fee_percent": 1.5,
+    "source": "Aria Venn"
+  },
+  "volume_m3": 10050.01,
+  "totals": [
+    {
+      "hub": "jita",
+      "station": "Jita IV - Moon 4",
+      "sell_total": 27323000.0,
+      "sell_after_fees": 25991003.75,
+      "instant_total": 24420000.0,
+      "instant_after_fees": 23595825.0,
+      "sell_isk_per_m3": 2718.7,
+      "instant_isk_per_m3": 2429.85
+    },
+    {
+      "hub": "amarr",
+      "station": "Amarr VIII (Oris)",
+      "sell_total": 31309000.0,
+      "sell_after_fees": 29782686.25,
+      "instant_total": 23011000.0,
+      "instant_after_fees": 22234378.75,
+      "sell_isk_per_m3": 3115.32,
+      "instant_isk_per_m3": 2289.65
+    },
+    {
+      "hub": "dodixie",
+      "station": "Dodixie IX - Moon 20",
+      "sell_total": 32440000.0,
+      "sell_after_fees": 30858550.0,
+      "instant_total": 9660000.0,
+      "instant_after_fees": 9333975.0,
+      "sell_isk_per_m3": 3227.86,
+      "instant_isk_per_m3": 961.19
+    },
+    {
+      "hub": "rens",
+      "station": "Rens VI - Moon 8",
+      "sell_total": 32350000.0,
+      "sell_after_fees": 30772937.5,
+      "instant_total": 7320000.0,
+      "instant_after_fees": 7072950.0,
+      "sell_isk_per_m3": 3218.9,
+      "instant_isk_per_m3": 728.36,
+      "no_sell_orders": [
+        "Warrior II"
+      ],
+      "not_fully_sold_at_once": [
+        "Security Connections"
+      ]
+    },
+    {
+      "hub": "hek",
+      "station": "Hek VIII - Moon 12",
+      "sell_total": 33968000.0,
+      "sell_after_fees": 32312060.0,
+      "instant_total": 21515000.0,
+      "instant_after_fees": 20788868.75,
+      "sell_isk_per_m3": 3379.9,
+      "instant_isk_per_m3": 2140.79
+    }
+  ],
+  "items": [
+    {
+      "item": "Security Connections",
+      "quantity": 1,
+      "volume_m3": 0.01,
+      "prices": [
+        {
+          "hub": "jita",
+          "sell_min": 18680000,
+          "buy_max": 16130000,
+          "sell_total": 18680000,
+          "instant_total": 16130000,
+          "sell_isk_per_m3": 1868000000.0,
+          "instant_isk_per_m3": 1613000000.0
+        },
+        {
+          "hub": "amarr",
+          "sell_min": 22470000,
+          "buy_max": 15010000,
+          "sell_total": 22470000,
+          "instant_total": 15010000,
+          "sell_isk_per_m3": 2247000000.0,
+          "instant_isk_per_m3": 1501000000.0
+        },
+        {
+          "hub": "dodixie",
+          "sell_min": 22790000,
+          "buy_max": 2000000,
+          "sell_total": 22790000,
+          "instant_total": 2000000,
+          "sell_isk_per_m3": 2279000000.0,
+          "instant_isk_per_m3": 200000000.0
+        },
+        {
+          "hub": "rens",
+          "sell_min": 27000000,
+          "buy_max": null,
+          "sell_total": 27000000,
+          "instant_total": null,
+          "instant_unsold": 1,
+          "sell_isk_per_m3": 2700000000.0,
+          "instant_isk_per_m3": null
+        },
+        {
+          "hub": "hek",
+          "sell_min": 24280000,
+          "buy_max": 14010000,
+          "sell_total": 24280000,
+          "instant_total": 14010000,
+          "sell_isk_per_m3": 2428000000.0,
+          "instant_isk_per_m3": 1401000000.0
+        }
+      ]
+    },
+    {
+      "item": "Tritanium",
+      "quantity": 1000000,
+      "volume_m3": 10000.0,
+      "prices": [
+        {
+          "hub": "jita",
+          "sell_min": 4.52,
+          "buy_max": 4.31,
+          "sell_total": 4520000.0,
+          "instant_total": 4310000.0,
+          "sell_isk_per_m3": 452.0,
+          "instant_isk_per_m3": 431.0
+        },
+        {
+          "hub": "amarr",
+          "sell_min": 4.78,
+          "buy_max": 4.2,
+          "sell_total": 4780000.0,
+          "instant_total": 4200000.0,
+          "sell_isk_per_m3": 478.0,
+          "instant_isk_per_m3": 420.0
+        },
+        {
+          "hub": "dodixie",
+          "sell_min": 5.1,
+          "buy_max": 3.95,
+          "sell_total": 5100000.0,
+          "instant_total": 3950000.0,
+          "sell_isk_per_m3": 510.0,
+          "instant_isk_per_m3": 395.0
+        },
+        {
+          "hub": "rens",
+          "sell_min": 5.35,
+          "buy_max": 3.8,
+          "sell_total": 5350000.0,
+          "instant_total": 3800000.0,
+          "sell_isk_per_m3": 535.0,
+          "instant_isk_per_m3": 380.0
+        },
+        {
+          "hub": "hek",
+          "sell_min": 5.2,
+          "buy_max": 3.9,
+          "sell_total": 5200000.0,
+          "instant_total": 3900000.0,
+          "sell_isk_per_m3": 520.0,
+          "instant_isk_per_m3": 390.0
+        }
+      ]
+    },
+    {
+      "item": "Warrior II",
+      "quantity": 10,
+      "volume_m3": 50,
+      "prices": [
+        {
+          "hub": "jita",
+          "sell_min": 412300,
+          "buy_max": 398000,
+          "sell_total": 4123000,
+          "instant_total": 3980000,
+          "sell_isk_per_m3": 82460.0,
+          "instant_isk_per_m3": 79600.0
+        },
+        {
+          "hub": "amarr",
+          "sell_min": 405900,
+          "buy_max": 380100,
+          "sell_total": 4059000,
+          "instant_total": 3801000,
+          "sell_isk_per_m3": 81180.0,
+          "instant_isk_per_m3": 76020.0
+        },
+        {
+          "hub": "dodixie",
+          "sell_min": 455000,
+          "buy_max": 371000,
+          "sell_total": 4550000,
+          "instant_total": 3710000,
+          "sell_isk_per_m3": 91000.0,
+          "instant_isk_per_m3": 74200.0
+        },
+        {
+          "hub": "rens",
+          "sell_min": null,
+          "buy_max": 352000,
+          "sell_total": null,
+          "instant_total": 3520000,
+          "sell_isk_per_m3": null,
+          "instant_isk_per_m3": 70400.0
+        },
+        {
+          "hub": "hek",
+          "sell_min": 448800,
+          "buy_max": 360500,
+          "sell_total": 4488000,
+          "instant_total": 3605000,
+          "sell_isk_per_m3": 89760.0,
+          "instant_isk_per_m3": 72100.0
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "history": {
+    "region": "The Forge",
+    "region_id": 10000002,
+    "days": 30,
+    "from": "2026-10-25",
+    "items": [
+      {
+        "query": "Tritanium",
+        "type_id": 34,
+        "name": "Tritanium",
+        "first_date": "2026-10-25",
+        "last_date": "2026-11-23",
+        "last_average": 4.52,
+        "average_price": 4.38,
+        "volume_weighted_average": 4.41,
+        "lowest": 3.92,
+        "highest": 4.95,
+        "avg_daily_volume": 9812450000,
+        "avg_daily_orders": 2140,
+        "change_pct": 6.3,
+        "days_with_data": 30
+      },
+      {
+        "query": "Security Connections",
+        "type_id": 3894,
+        "name": "Security Connections",
+        "first_date": "2026-10-25",
+        "last_date": "2026-11-23",
+        "last_average": 19541025.0,
+        "average_price": 19950000,
+        "volume_weighted_average": 19720000,
+        "lowest": 16000000,
+        "highest": 24500000,
+        "avg_daily_volume": 14,
+        "avg_daily_orders": 9,
+        "change_pct": -4.1,
+        "days_with_data": 30
+      },
+      {
+        "query": "Warrior II",
+        "type_id": 2488,
+        "name": "Warrior II",
+        "first_date": "2026-10-25",
+        "last_date": "2026-11-23",
+        "last_average": 414383.2,
+        "average_price": 431200,
+        "volume_weighted_average": 428900,
+        "lowest": 371000,
+        "highest": 498000,
+        "avg_daily_volume": 61300,
+        "avg_daily_orders": 720,
+        "change_pct": -7.8,
+        "days_with_data": 30
+      }
+    ],
+    "unresolved": []
+  }
+}

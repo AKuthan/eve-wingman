@@ -10,7 +10,7 @@ import { promises as fs, rmSync } from "node:fs";
 import { test } from "node:test";
 import { LoginError } from "../auth.js";
 import { type CharacterRecord, SCOPES } from "../config.js";
-import { type Dashboard, type LoginFn, SECTIONS, resolveStatic, startDashboard } from "../dashboard.js";
+import { type Dashboard, type LoginFn, MARKET_MAX_CHARS, MARKET_MAX_LINES, SECTIONS, resolveStatic, startDashboard } from "../dashboard.js";
 import { localTimeZone } from "../time.js";
 import { type FakeRequest, type FakeReply, character, fakeContext, namesReply } from "./fake.js";
 
@@ -678,6 +678,50 @@ test("/api/blueprint-cost: not offered in the pi profile", async () => {
   let ran = 0;
   await withDashboard({ profile: async () => "pi", blueprintCost: async () => ({ n: ++ran }) }, async (d) => {
     assert.equal((await get(d, "/api/blueprint-cost")).status, 404);
+    assert.equal(ran, 0);
+  });
+});
+
+test("/api/market: passes the list on, adds a timestamp, no-store", async () => {
+  const seen: string[] = [];
+  const market = async (_ctx: unknown, text: string) => {
+    seen.push(text);
+    return { items: [{ item: "Tritanium" }], unresolved: [] };
+  };
+  await withDashboard({ market }, async (d, { calls }) => {
+    const r = await get(d, `/api/market?q=${encodeURIComponent("Tritanium\t1,000  \r\n\n  \nRifter x2\n")}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers["cache-control"], "no-store");
+    assert.deepEqual(seen, ["Tritanium\t1,000\nRifter x2"], "blank lines dropped, tabs kept");
+    const body = JSON.parse(r.body);
+    assert.deepEqual(body.items, [{ item: "Tritanium" }]);
+    assert.ok(!Number.isNaN(Date.parse(body.generated_at)) && typeof body.generated_at_local === "string");
+    assert.equal(calls.length, 0, "the summary was not built");
+  });
+});
+
+test("/api/market: bad input is 400, a failure is 500 without the message, POST is 405", async () => {
+  let ran = 0;
+  const market = async () => {
+    ran++;
+    throw new Error("secret detail");
+  };
+  await withDashboard({ market }, async (d) => {
+    for (const q of ["", "?q=", `?q=${encodeURIComponent(" \n ")}`, `?q=${encodeURIComponent("a\n".repeat(MARKET_MAX_LINES + 1))}`, `?q=${"a".repeat(MARKET_MAX_CHARS + 1)}`]) {
+      assert.equal((await get(d, `/api/market${q}`)).status, 400, q.slice(0, 20));
+    }
+    assert.equal(ran, 0);
+    const bad = await get(d, "/api/market?q=Tritanium");
+    assert.equal(bad.status, 500);
+    assert.deepEqual(JSON.parse(bad.body), { error: "Market lookup failed" });
+    assert.equal((await get(d, "/api/market?q=Tritanium", { method: "POST" })).status, 405);
+  });
+});
+
+test("/api/market: not offered in the pi profile", async () => {
+  let ran = 0;
+  await withDashboard({ profile: async () => "pi", market: async () => ({ n: ++ran }) }, async (d) => {
+    assert.equal((await get(d, "/api/market?q=Tritanium")).status, 404);
     assert.equal(ran, 0);
   });
 });

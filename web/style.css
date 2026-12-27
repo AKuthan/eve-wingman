@@ -451,3 +451,22 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hide-narrow { display: none; }
 }
+
+/* ---- market prices ---- */
+
+.market-form { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.market-input {
+  flex: 1 1 auto; min-width: 0; max-width: 640px; min-height: 34px; padding: 6px 8px; resize: vertical;
+  font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.market-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.market-form .btn { flex: none; }
+.market-warn {
+  color: var(--yellow); background: var(--yellow-bg); border-left: 3px solid var(--yellow);
+  padding: 6px 10px; margin-bottom: 8px; border-radius: 0 var(--radius) var(--radius) 0; font-size: 13px; overflow-wrap: anywhere;
+}
+.table-scroll { overflow-x: auto; }
+.market-table td:first-child { min-width: 140px; }
+.market-table .best { color: var(--green); font-weight: 700; }
+.market-table tr.total td { border-bottom: 0; border-top: 2px solid var(--accent-dim); font-weight: 600; }
+.market-partial { color: var(--yellow); margin-left: 2px; }

@@ -5,6 +5,8 @@
  *                           and each character's missing scopes in one JSON
  *   GET  /api/blueprint-cost  build cost and profit of the owned blueprints (?basis=sell|buy); slow, so it is
  *                           loaded apart from the summary and cached longer
+ *   GET  /api/market        the item list in ?q= (one item per line) priced at the five trade hubs, with
+ *                           its 30-day history in The Forge
  *   GET  /api/health        { ok: true }
  *   POST /api/login         starts an EVE SSO login, or reopens the sign-in page of the one in progress
  *   GET  /api/login/status  state of the last login, plus the CSRF token POST /api/login wants
@@ -24,6 +26,7 @@ import { promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { jumpClones, walletActivity } from "./activity.js";
+import { marketLookup } from "./appraise.js";
 import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
 import { type CostBasis, blueprintCost } from "./blueprintCost.js";
 import { blueprints } from "./blueprints.js";
@@ -42,6 +45,12 @@ export const BLUEPRINT_COST_ROWS = 50;
 
 export type BlueprintCostFn = (ctx: Context, basis: CostBasis) => Promise<unknown>;
 const defaultBlueprintCost: BlueprintCostFn = (ctx, basis) => blueprintCost(ctx, { basis, limit: BLUEPRINT_COST_ROWS, withMaterials: false });
+
+/** Limits of ?q= on /api/market: every line costs an order book request per hub. */
+export const MARKET_MAX_LINES = 30;
+export const MARKET_MAX_CHARS = 4000;
+
+export type MarketLookupFn = (ctx: Context, text: string) => Promise<unknown>;
 
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
@@ -151,6 +160,8 @@ export interface DashboardOptions {
   blueprintCost?: BlueprintCostFn;
   /** Blueprint cost cache lifetime (default 15 min). */
   costTtlMs?: number;
+  /** Market lookup implementation (tests). */
+  market?: MarketLookupFn;
   /** Scope profile, read for every summary and login result (default "full"). */
   profile?: () => Promise<Profile>;
   /** Login implementation. Without it POST /api/login answers 501. */
@@ -380,8 +391,24 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
         return sendError(res, head, 500, "Summary failed");
       }
     }
+    const query = new URLSearchParams(rawUrl.split("#")[0].split("?").slice(1).join("?"));
+    if (urlPath === "/api/market") {
+      const q = query.get("q") ?? "";
+      const lines = q.split(/\r?\n/).map((l) => l.trimEnd()).filter((l) => l.trim());
+      if (!lines.length) return sendError(res, head, 400, "q is empty");
+      if (q.length > MARKET_MAX_CHARS || lines.length > MARKET_MAX_LINES) return sendError(res, head, 400, `At most ${MARKET_MAX_LINES} lines`);
+      if ((await profile()) !== "full") return sendError(res, head, 404, "Not available in the pi profile");
+      try {
+        const result = await (opts.market ?? marketLookup)(opts.ctx, lines.join("\n"));
+        const generatedAt = new Date().toISOString();
+        return sendJson(res, head, 200, JSON.stringify({ generated_at: generatedAt, generated_at_local: toLocal(generatedAt), ...(result as object) }));
+      } catch (err) {
+        console.error(`dashboard: market lookup failed: ${(err as Error)?.message ?? err}`);
+        return sendError(res, head, 500, "Market lookup failed");
+      }
+    }
     if (urlPath === "/api/blueprint-cost") {
-      const basis = new URLSearchParams(rawUrl.split("#")[0].split("?").slice(1).join("?")).get("basis") ?? "sell";
+      const basis = query.get("basis") ?? "sell";
       if (basis !== "sell" && basis !== "buy") return sendError(res, head, 400, "basis must be sell or buy");
       if ((await profile()) !== "full") return sendError(res, head, 404, "Not available in the pi profile");
       try {
