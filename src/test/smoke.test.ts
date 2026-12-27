@@ -56,6 +56,7 @@ const ALL_TOOLS = [
   "loyalty_points",
   "lp_offers",
   "standings",
+  "mail",
   "pilot_intel",
   "system_threat",
   "route_threat",
