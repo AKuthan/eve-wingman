@@ -23,6 +23,8 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | `industry_jobs(character?)` | Active industry jobs: activity, product, runs, end date, hours left, status; jobs ready for delivery are flagged `ready` | Yes |
 | `blueprints(character?, search?, kind?)` | Blueprints: original (BPO) or copy (BPC), runs left on copies, ME / TE, count and the station / structure they are in (containers and ships resolved through the asset list when `esi-assets.read_assets.v1` is granted). `search` filters by name, `kind` is `original` or `copy`. Identical blueprints in one place are one row with `count`. At most 200 rows, `truncated` if cut | Yes |
 | `blueprint_cost(character?, search?, system?, basis?, limit?, with_materials?)` | What building from the blueprints you own costs and returns, most profitable first. Materials, product and build time per run come from [EVE Ref](https://everef.net) reference data (only type ids are sent); quantities use the blueprint's own ME per job. Materials are bought at the lowest Jita 4-4 sell price; the product is sold at Jita 4-4 after sales tax and, for `basis` `sell` (default), broker fee. Copies get `per_run` and a `total` over every run on hand across characters; originals get `per_run`. `system` adds an estimated job cost: estimated item value x (that system's manufacturing cost index + 4% SCC surcharge). Structure and rig bonuses and the facility tax are not included. `thin_market` marks a product whose best buy order is under 60% of its lowest sell price, where the sell price may never be paid. `profit` is null when a material or the product has no Jita price (`missing_prices`); blueprints without manufacturing data are listed under `skipped`. Without `search` every blueprint is priced, which can take about a minute on the first call. `limit` 1-100, default 25 | Yes |
+| `buyback(text, percent)` | Prices a pasted item list for a buyback deal: every item at `percent` of the highest buy order at Jita 4-4 (the order book is not walked), the payout per item and `contract_price`, the total in whole ISK to type into an item exchange contract. Items without a Jita buy order are listed in `no_buy_orders` and count for nothing | No |
+| `contracts(character?, counterparty?, state?, days?, percent?)` | Contracts (item exchange, courier, auction) that are still open, plus those issued in the last `days` (1–90, default 30): status, `state` (`open` / `finished` / `failed`), issuer / assignee / acceptor, price, reward, location, expiry and the items inside. Items the issuer hands over are valued at today's highest Jita 4-4 buy order (`jita_buy_value`, `price_percent_of_jita_buy`); with `percent` each contract also gets `expected_price` and `difference` for a deal at that rate. `counterparty` filters by part of the other party's name. `summary` totals the item exchanges waiting to be accepted and the finished (paid) ones, issued and received. At most 100 rows | Yes |
 | `wallet_activity(character?, days?)` | Wallet journal and market transactions over the last `days` (1–30, default 30): income, expenses, net, fees and taxes, totals per journal `ref_type`, and sold / bought items (quantity, ISK, average price). `top_sold` ranks sales across all characters. ISK moved between your own logged-in characters is reported as `transfers_between_own_characters` and left out of income / expenses | Yes |
 | `jump_clones(character?)` | Home station, jump clones (location, implants), implants of the active clone, last clone jump and when the next one is possible (24 h minus 1 h per Infomorph Synchronizing level) | Yes |
 | `loyalty_points(character?)` | Loyalty points per NPC corporation, largest first, and the per-corporation sum across characters | Yes |
@@ -34,7 +36,11 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 | `route_threat(from, to, prefer?, avoid?, hours?, my_group?)` | How dangerous a trip is: the stargate route between two systems (`prefer` shortest / secure / insecure, `avoid` up to 20 systems) and for every system on it security, ESI kills and jumps in the last hour and zKillboard player kills in the last `hours` (1–168, default 24) with the groups that did the killing. The summary has high / low / null counts, the first low / null-sec system, the hot systems, the groups killing along the route and the jump count of the other route preferences. On routes over 30 systems only 30 are looked up on zKillboard (null-sec, then low-sec, then the busiest high-sec). A system with 200 or more kills in the window is marked `capped` (the count is a minimum). `my_group` works as in `system_threat` | No |
 | `radar_check(watch?, jumps?, minutes?)` | Where your characters are right now, read from the game's own Local chat logs on this PC (no login, no ESI scope), and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps (default 5) of a character, and kills by anyone in a character's own system, in the last `minutes` (default 60). `watch` defaults to the list saved with `eve-wingman radar set`. See [Kill radar](#kill-radar) | No |
 
+<<<<<<< Updated upstream
 Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `timestamp`, `since`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
+=======
+Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `since`, `date_issued`, `date_expired`, `date_completed`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
+>>>>>>> Stashed changes
 
 Character names are case-insensitive; part of a name is enough if it is unique. In multi-character tools one character's error (e.g. a missing scope) does not affect the others; that character gets an `error` field.
 
@@ -64,7 +70,11 @@ Character names are case-insensitive; part of a name is enough if it is unique. 
   - `esi-characters.read_loyalty.v1`
   - `esi-characters.read_standings.v1`
   - `esi-characters.read_blueprints.v1`
+<<<<<<< Updated upstream
   - `esi-mail.read_mail.v1`
+=======
+  - `esi-contracts.read_character_contracts.v1`
+>>>>>>> Stashed changes
 - Callback URL: `http://localhost:8642/callback`
 
 No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
@@ -77,7 +87,11 @@ No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
 
 > **Scope list changed (v5).** `blueprints` (and the dashboard's Blueprints panel) needs `esi-characters.read_blueprints.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character. Until then that character shows a "missing scope" error there; all other tools keep working.
 
+<<<<<<< Updated upstream
 > **Scope list changed (v6).** `mail` needs `esi-mail.read_mail.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character whose mail you want to read. Until then `mail` shows a "missing scope" error for that character; all other tools keep working.
+=======
+> **Scope list changed (v6).** `contracts` (and the dashboard's Contracts panel) needs `esi-contracts.read_character_contracts.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character. Until then that character shows a "missing scope" error there; all other tools, `buyback` included, keep working.
+>>>>>>> Stashed changes
 
 ### 2. Build and register
 
@@ -251,7 +265,7 @@ Below the tiles are three tabs. A number on a tab is how many things in it need 
 
 1. **PI.** One row per planet: character, planet, every extractor with its end time (local) and live countdown, the estimated fill level of every non-empty launchpad, storage facility and command center at the time of the last update (hover one for its contents and the level when viewed) with the time left until it is full, and how long ago the colony was viewed in the game client ("As of"; the estimate starts there, hover for the exact time). If the forecast fails, the levels from that moment are shown instead. Sort by **Ends soonest** (stopped colonies first) or **Fullest**. A planet is red when an extractor has expired or has less than 3 h left, no program is running, or a storage is at 80% or more or full within 3 h; yellow below 24 h (extractor or full storage) or from 60%. Planets without extractors are shown as factory planets and not as a problem.
 2. **Characters.** *Skill queues*: the current skill and level and time until the queue ends; empty and paused queues are highlighted. *Industry jobs*: jobs ready for delivery are highlighted; the rest show their remaining time. *Blueprints*: one collapsible card per character with its BPO / BPC totals; each row shows the kind, runs left, ME / TE, count and location, and a name filter narrows all cards at once. *Blueprint profit*: what building from those blueprints costs and returns at Jita 4-4, most profitable first (materials, revenue, profit and margin; every run on hand for copies, one run for originals), with a switch between selling the product at once into buy orders and by sell order. Products with a thin market or a missing price are marked. It is priced when the tab is opened, which can take about a minute the first time. *Jump clones*: countdown to the next clone jump (or "Jump ready"), home station, active implants, and each jump clone with its implants.
-3. **Wallet & Trading.** Balance per character and the total. Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character.
+3. **Wallet & Trading.** Balance per character and the total. Last 30 days: sales, purchases, fees and taxes, wallet net; the top 10 items sold across all characters; and sales / purchases / net per character. **Contracts**: ISK in item exchanges waiting for the buyer, paid to you, waiting for you and paid by you, and one row per contract with the other party, status, price, its share of today's Jita buy value and the end date. A contract somebody issued to you that is still open raises a chip on your character tile and counts in the tab badge.
 
 ### Logging in from the dashboard
 
@@ -317,7 +331,11 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
+<<<<<<< Updated upstream
 Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `blueprints`, `blueprintCost`, `activity`, `standings`, `mail`, `lp`, `appraise`, `intel`, `notify`, `radar`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+=======
+Fixture tests (`time`, `config`, `pi`, `piSim`, `market`, `character`, `blueprints`, `blueprintCost`, `activity`, `standings`, `lp`, `appraise`, `buyback`, `intel`, `notify`, `radar`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+>>>>>>> Stashed changes
 
 Summary output (subtests hidden):
 

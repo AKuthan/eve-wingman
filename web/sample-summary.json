@@ -768,5 +768,214 @@
         "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
       }
     ]
+  },
+  "contracts": {
+    "timezone": "Europe/Istanbul",
+    "days": 30,
+    "state": null,
+    "counterparty": null,
+    "percent": null,
+    "row_limit": 100,
+    "rows_shown": 5,
+    "total_rows": 5,
+    "summary": {
+      "issued": {
+        "open": {
+          "count": 1,
+          "price_total": 212500000,
+          "jita_buy_value": 250000000
+        },
+        "finished": {
+          "count": 2,
+          "price_total": 391000000,
+          "jita_buy_value": 455600000
+        },
+        "failed": {
+          "count": 0,
+          "price_total": 0,
+          "jita_buy_value": 0
+        }
+      },
+      "received": {
+        "open": {
+          "count": 1,
+          "price_total": 18000000,
+          "jita_buy_value": 21500000
+        },
+        "finished": {
+          "count": 0,
+          "price_total": 0,
+          "jita_buy_value": 0
+        },
+        "failed": {
+          "count": 0,
+          "price_total": 0,
+          "jita_buy_value": 0
+        }
+      }
+    },
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "count": 3,
+        "contracts": [
+          {
+            "contract_id": 210000001,
+            "type": "item_exchange",
+            "status": "outstanding",
+            "state": "open",
+            "role": "issuer",
+            "issuer": "Aria Venn",
+            "assignee": "Northwind Buyback",
+            "acceptor": null,
+            "availability": "personal",
+            "price": 212500000,
+            "volume_m3": 25000,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "date_issued": "2026-11-23T09:10:00Z",
+            "date_issued_local": "2026-11-23T12:10:00+03:00",
+            "date_expired": "2026-11-30T09:10:00Z",
+            "date_expired_local": "2026-11-30T12:10:00+03:00",
+            "hours_left": 159.2,
+            "items": [
+              {
+                "item": "Compressed Fullerite-C50",
+                "quantity": 25000
+              }
+            ],
+            "jita_buy_value": 250000000,
+            "price_percent_of_jita_buy": 85
+          },
+          {
+            "contract_id": 210000002,
+            "type": "item_exchange",
+            "status": "finished",
+            "state": "finished",
+            "role": "issuer",
+            "issuer": "Aria Venn",
+            "assignee": "Northwind Buyback",
+            "acceptor": "Northwind Buyback",
+            "availability": "personal",
+            "price": 255000000,
+            "volume_m3": 31000,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "date_issued": "2026-11-19T20:05:00Z",
+            "date_issued_local": "2026-11-19T23:05:00+03:00",
+            "date_expired": "2026-11-26T20:05:00Z",
+            "date_expired_local": "2026-11-26T23:05:00+03:00",
+            "date_completed": "2026-11-20T07:42:00Z",
+            "date_completed_local": "2026-11-20T10:42:00+03:00",
+            "items": [
+              {
+                "item": "Compressed Fullerite-C50",
+                "quantity": 28000
+              },
+              {
+                "item": "Compressed Fullerite-C60",
+                "quantity": 3000
+              }
+            ],
+            "jita_buy_value": 296500000,
+            "price_percent_of_jita_buy": 86
+          },
+          {
+            "contract_id": 210000003,
+            "type": "courier",
+            "status": "outstanding",
+            "state": "open",
+            "role": "issuer",
+            "issuer": "Aria Venn",
+            "assignee": "Slow Boat Logistics",
+            "acceptor": null,
+            "availability": "corporation",
+            "price": 0,
+            "reward": 12000000,
+            "collateral": 400000000,
+            "volume_m3": 58000,
+            "location": "Amamake VI - Moon 2 - Republic Security Services Assembly Plant",
+            "destination": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "date_issued": "2026-11-22T18:30:00Z",
+            "date_issued_local": "2026-11-22T21:30:00+03:00",
+            "date_expired": "2026-12-06T18:30:00Z",
+            "date_expired_local": "2026-12-06T21:30:00+03:00",
+            "hours_left": 312.5
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "count": 2,
+        "contracts": [
+          {
+            "contract_id": 210000004,
+            "type": "item_exchange",
+            "status": "outstanding",
+            "state": "open",
+            "role": "assignee",
+            "issuer": "Tovil Brandt",
+            "assignee": "Kestrel Moro",
+            "acceptor": null,
+            "availability": "personal",
+            "title": "Ice products",
+            "price": 18000000,
+            "volume_m3": 4200,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "date_issued": "2026-11-23T12:00:00Z",
+            "date_issued_local": "2026-11-23T15:00:00+03:00",
+            "date_expired": "2026-11-24T12:00:00Z",
+            "date_expired_local": "2026-11-24T15:00:00+03:00",
+            "hours_left": 18,
+            "items": [
+              {
+                "item": "Heavy Water",
+                "quantity": 42000
+              },
+              {
+                "item": "Liquid Ozone",
+                "quantity": 9000
+              }
+            ],
+            "jita_buy_value": 21500000,
+            "price_percent_of_jita_buy": 83.7
+          },
+          {
+            "contract_id": 210000005,
+            "type": "item_exchange",
+            "status": "finished",
+            "state": "finished",
+            "role": "issuer",
+            "issuer": "Kestrel Moro",
+            "assignee": "Northwind Buyback",
+            "acceptor": "Northwind Buyback",
+            "availability": "personal",
+            "price": 136000000,
+            "volume_m3": 16000,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "date_issued": "2026-11-15T16:20:00Z",
+            "date_issued_local": "2026-11-15T19:20:00+03:00",
+            "date_expired": "2026-11-22T16:20:00Z",
+            "date_expired_local": "2026-11-22T19:20:00+03:00",
+            "date_completed": "2026-11-15T19:03:00Z",
+            "date_completed_local": "2026-11-15T22:03:00+03:00",
+            "items": [
+              {
+                "item": "Compressed Blue Ice",
+                "quantity": 1600
+              }
+            ],
+            "jita_buy_value": 159100000,
+            "price_percent_of_jita_buy": 85.5
+          }
+        ]
+      },
+      {
+        "character": "Doran Shale",
+        "error": "Character Doran Shale is missing the esi-contracts.read_character_contracts.v1 scope. Run `eve-wingman login` again for this character."
+      },
+      {
+        "character": "Lyra Tesk",
+        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
   }
 }

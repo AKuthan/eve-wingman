@@ -160,11 +160,11 @@ const COMPRESSED = "Compressed ";
 /** Ore, ice and gas compress one to one; the other form is always named "Compressed <name>". */
 const otherFormName = (name: string) => (name.startsWith(COMPRESSED) ? name.slice(COMPRESSED.length) : COMPRESSED + name);
 
-export async function appraise(ctx: Context, text: string, hubs: Hub[] = ["jita"]) {
+/** Reads a pasted list: quantity per type id (same items summed) and the lines no item name matched. */
+export async function resolveList(ctx: Context, text: string) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim() && !isEmptySlot(l));
   if (!lines.length) throw new Error("The list is empty.");
   if (lines.length > MAX_APPRAISE_LINES) throw new Error(`Too many lines (${lines.length}); at most ${MAX_APPRAISE_LINES} per call.`);
-  const chosen = [...new Set(hubs)];
 
   const readings = lines.map((line) => ({ line: line.trim(), options: candidates(line) }));
   const resolved = await ctx.names.typeIds(readings.flatMap((r) => r.options.map((o) => o.name)));
@@ -181,6 +181,12 @@ export async function appraise(ctx: Context, text: string, hubs: Hub[] = ["jita"
     row.quantity += hit.quantity;
     items.set(type.id, row);
   }
+  return { items, unresolved };
+}
+
+export async function appraise(ctx: Context, text: string, hubs: Hub[] = ["jita"]) {
+  const { items, unresolved } = await resolveList(ctx, text);
+  const chosen = [...new Set(hubs)];
 
   const [fees, others] = await Promise.all([
     ctx.characters().then((all) => bestFees(ctx, all)),

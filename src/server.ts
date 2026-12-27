@@ -8,6 +8,7 @@ import { DEFAULT_COST_ROWS, MAX_COST_ROWS, blueprintCost } from "./blueprintCost
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
 import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
+import { CONTRACT_ROW_LIMIT, CONTRACT_STATES, DEFAULT_CONTRACT_DAYS, MAX_BUYBACK_PERCENT, MAX_CONTRACT_DAYS, buyback, contracts } from "./buyback.js";
 import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
 import { DEFAULT_FORECAST_HOURS, MAX_FORECAST_HOURS, piColonies, piExpiring, piForecast, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
@@ -29,7 +30,7 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     { name: APP_NAME, version: APP_VERSION },
     {
       instructions:
-        "Timestamps: every UTC time field (expiry_time, finish_date, end_date, issued, expires, last_update ...) has a twin with a _local suffix in the user's time zone, named by the top-level timezone field. Quote the _local times to the user.",
+        "Timestamps: every UTC time field (expiry_time, finish_date, end_date, issued, expires, last_update, date_issued ...) has a twin with a _local suffix in the user's time zone, named by the top-level timezone field. Quote the _local times to the user.",
     },
   );
 
@@ -330,6 +331,50 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character, search, system, basis, limit, with_materials }) => {
       try {
         return result(await blueprintCost(ctx, { character, search, system, basis, limit, withMaterials: with_materials }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "buyback",
+    {
+      title: "Buyback quote",
+      description:
+        'Prices a pasted item list (inventory copy, "Name x10", "10 Name" ...) for a buyback deal: each item at `percent` of the highest buy order at Jita 4-4, the payout per item and contract_price, the total to type into an item exchange contract. Use it when the user sells to (or buys from) someone at an agreed share of Jita buy, e.g. "85% of Jita buy".',
+      inputSchema: {
+        text: z.string().min(1).max(50_000).describe(`The list, one item per line, at most ${MAX_APPRAISE_LINES} lines; pass the user's paste unchanged, including tabs`),
+        percent: z.number().gt(0).max(MAX_BUYBACK_PERCENT).describe("Agreed share of the Jita buy price in percent, e.g. 85"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ text, percent }) => {
+      try {
+        return result(await buyback(ctx, text, percent));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "contracts",
+    {
+      title: "Contracts",
+      description: `Contracts per character (item exchange, courier, auction): open ones plus those issued in the last \`days\`, with status, issuer / assignee / acceptor, price, location, expiry, the items inside and their value at today's Jita 4-4 buy price (price_percent_of_jita_buy shows what share of it the contract price is). summary totals the item exchanges still waiting to be accepted and the ones finished (paid), issued and received. Use counterparty and percent to follow a buyback deal: expected_price and difference show whether each contract matches the agreed rate. At most ${CONTRACT_ROW_LIMIT} rows.`,
+      inputSchema: {
+        character: characterArg,
+        counterparty: z.string().min(1).max(100).optional().describe("Only contracts whose issuer, assignee or acceptor name contains this text (case-insensitive)"),
+        state: z.enum(CONTRACT_STATES).optional().describe("open = outstanding or in progress, finished = completed, failed = expired / rejected / cancelled; omit for all"),
+        days: z.number().int().optional().describe(`How far back closed contracts are listed, clamped to 1-${MAX_CONTRACT_DAYS} (default ${DEFAULT_CONTRACT_DAYS}); open ones are always listed`),
+        percent: z.number().gt(0).max(MAX_BUYBACK_PERCENT).optional().describe("Agreed share of the Jita buy value in percent, e.g. 85; adds expected_price and difference to each contract"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, counterparty, state, days, percent }) => {
+      try {
+        return result(await contracts(ctx, { character, counterparty, state, days, percent }));
       } catch (err) {
         return failure(err);
       }

@@ -205,6 +205,30 @@ const STRINGS = {
     trading_col_tx: "Trades",
     trading_none: "No market sales in this period.",
 
+    contracts_title: "Contracts",
+    contracts_days: (n) => `open + last ${n} days`,
+    contracts_none: "No contracts in this period.",
+    contracts_issued_open: "Waiting for the buyer",
+    contracts_issued_finished: "Paid to you",
+    contracts_received_open: "Waiting for you",
+    contracts_received_finished: "Paid by you",
+    contracts_count: (n) => (n === 1 ? "1 contract" : `${n} contracts`),
+    contracts_stats_hint: "Item exchange contracts only; each contract once.",
+    contracts_col_contract: "Contract",
+    contracts_col_with: "With",
+    contracts_col_status: "Status",
+    contracts_col_price: "Price",
+    contracts_col_percent: "% of Jita buy",
+    contracts_percent_hint: "Contract price against the items' value at today's highest Jita 4-4 buy orders.",
+    contracts_col_when: "Ends / done",
+    contracts_state: { open: "Waiting", finished: "Done", failed: "Failed" },
+    contracts_expired: "Expired",
+    contracts_types: { item_exchange: "Item exchange", courier: "Courier", auction: "Auction", loan: "Loan", unknown: "Contract" },
+    contracts_more: (n) => ` +${n} more`,
+    contracts_reward: "reward",
+    contracts_truncated: "Only the first rows are shown; ask the contracts tool for the rest.",
+    alert_contracts: (n) => (n === 1 ? "1 contract to accept" : `${n} contracts to accept`),
+
     expired: "Expired",
     less_than_minute: "< 1 m",
     dur_d: "d",
@@ -308,7 +332,7 @@ const parseMs = (iso) => {
 
 // ---- sample-mode time shift ---------------------------------------------------------
 
-const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^last_update)(_local)?$/;
+const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update)(_local)?$/;
 
 /** Re-renders an offset ISO string shifted by `delta` ms, keeping its UTC offset. */
 function shiftIso(iso, delta) {
@@ -1073,6 +1097,87 @@ function renderTrading(wa) {
   });
 }
 
+const CONTRACT_BADGE = { open: "badge-yellow", finished: "badge-green", failed: "badge-red" };
+/** An open contract somebody else issued to this character and that can still be accepted. */
+const contractToAccept = (k, now) => k.state === "open" && k.status === "outstanding" && k.role === "assignee" && (parseMs(k.date_expired) ?? 0) > now;
+
+function renderContracts(ct) {
+  setSection("contracts", S.contracts_title, () => {
+    const err = sectionError(ct);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(ct);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const num = (x) => (typeof x === "number" ? x : 0);
+    const bucket = (side, state) => (isObj(ct.summary?.[side]?.[state]) ? ct.summary[side][state] : {});
+    const stat = (label, b, cls) =>
+      el("div", { class: `stat ${cls ?? ""}`.trim(), title: S.contracts_stats_hint },
+        el("div", { class: "stat-label" }, label),
+        el("div", { class: "stat-value num", title: formatIsk(num(b.price_total)) }, `${iskShort(num(b.price_total))} ISK`),
+        el("div", { class: "when" }, S.contracts_count(num(b.count))));
+    const nodes = [
+      el("div", { class: "stats" },
+        stat(S.contracts_issued_open, bucket("issued", "open")),
+        stat(S.contracts_issued_finished, bucket("issued", "finished"), "pos"),
+        stat(S.contracts_received_open, bucket("received", "open")),
+        stat(S.contracts_received_finished, bucket("received", "finished"), "neg"),
+      ),
+    ];
+
+    const seen = new Set();
+    const tbody = el("tbody");
+    let truncated = ct.truncated === true;
+    for (const c of chars) {
+      if (!isObj(c)) continue;
+      if (typeof c.error === "string") {
+        tbody.append(el("tr", null, el("td", { colspan: 6 }, el("strong", null, charName(c)), errorBox(c.error))));
+        continue;
+      }
+      if (c.truncated) truncated = true;
+      for (const k of objects(c.contracts)) {
+        if (seen.has(k.contract_id)) continue;
+        seen.add(k.contract_id);
+        const given = objects(k.items).filter((i) => !i.requested);
+        const what = k.title
+          || (given.length ? `${given[0].item ?? "?"} × ${qtyFmt.format(num(given[0].quantity))}${given.length > 1 ? S.contracts_more(given.length - 1) : ""}` : null)
+          || S.contracts_types[k.type] || S.contracts_types.unknown;
+        const other = k.role === "issuer" ? k.acceptor ?? k.assignee : k.issuer;
+        const badge = el("span", { class: "badge" });
+        const end = parseMs(k.date_expired);
+        addTicker((now) => {
+          const expired = k.state === "open" && k.status === "outstanding" && end !== null && end <= now;
+          badge.className = `badge ${expired ? "badge-red" : CONTRACT_BADGE[k.state] ?? ""}`.trim();
+          badge.textContent = expired ? S.contracts_expired : S.contracts_state[k.state] ?? k.status ?? "?";
+        });
+        const amount = num(k.price) || num(k.reward);
+        const percent = typeof k.price_percent_of_jita_buy === "number" ? `${k.price_percent_of_jita_buy}%` : "";
+        tbody.append(el("tr", null,
+          el("td", null, what,
+            el("div", { class: "when" }, [S.contracts_types[k.type] ?? k.type, charName(c), k.location].filter(Boolean).join(" · "))),
+          el("td", null, other ?? "?"),
+          el("td", null, badge),
+          el("td", { class: "r num", title: formatIsk(amount) }, iskShort(amount),
+            !num(k.price) && num(k.reward) ? el("div", { class: "when" }, S.contracts_reward) : null),
+          el("td", { class: "r num hide-narrow", title: typeof k.jita_buy_value === "number" ? formatIsk(k.jita_buy_value) : null }, percent),
+          el("td", { class: "hide-narrow" }, formatLocal(k.date_completed_local ?? k.date_expired_local)),
+        ));
+      }
+    }
+    if (!tbody.children.length) nodes.push(el("div", { class: "empty" }, S.contracts_none));
+    else {
+      nodes.push(el("table", { class: "data-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.contracts_col_contract), el("th", null, S.contracts_col_with), el("th", null, S.contracts_col_status),
+          el("th", { class: "r" }, S.contracts_col_price),
+          el("th", { class: "r hide-narrow", title: S.contracts_percent_hint }, S.contracts_col_percent),
+          el("th", { class: "hide-narrow" }, S.contracts_col_when))),
+        tbody,
+      ));
+    }
+    if (truncated) nodes.push(el("div", { class: "job-meta" }, S.contracts_truncated));
+    return { nodes, count: typeof ct.days === "number" ? S.contracts_days(ct.days) : null };
+  });
+}
+
 // ---- tabs ----------------------------------------------------------------------------
 
 const TABS = { pi: S.tab_pi, characters: S.tab_characters, market: S.tab_market };
@@ -1146,7 +1251,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", wallet: "market", wallet_activity: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", wallet: "market", wallet_activity: "market", contracts: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -1165,6 +1270,7 @@ function characterAlerts(data, colonies, name, now) {
   const queue = queueState(ofChar(data.skill_queue, name));
   const ready = objects(ofChar(data.industry, name)?.jobs).filter((j) => jobReady(j, now)).length;
   const missing = ofChar(data.logins, name)?.missing_scopes?.length ?? 0;
+  const toAccept = objects(ofChar(data.contracts, name)?.contracts).filter((k) => contractToAccept(k, now)).length;
   const failed = Object.keys(SECTION_TAB).find((s) => failedIn(data[s]).includes(name));
   return [
     expired && ["red", S.alert_expired(expired), "pi"],
@@ -1174,6 +1280,7 @@ function characterAlerts(data, colonies, name, now) {
     queue === "empty" && ["red", S.alert_queue_empty, "characters"],
     queue === "paused" && ["yellow", S.alert_queue_paused, "characters"],
     ready && ["green", S.alert_ready(ready), "characters"],
+    toAccept && ["yellow", S.alert_contracts(toAccept), "market"],
     missing && ["yellow", S.alert_permissions, "logins"],
     failed && ["yellow", S.alert_error, SECTION_TAB[failed]],
   ].filter(Boolean);
@@ -1243,7 +1350,7 @@ function renderStrip(data, colonies) {
       pi: colonies.filter((c) => colonyLevel(c, now) === "lvl-red").length,
       characters: charsOf(data.skill_queue).filter((q) => queueState(q)).length
         + charsOf(data.industry).flatMap((c) => objects(c.jobs)).filter((j) => jobReady(j, now)).length,
-      market: 0,
+      market: new Set(charsOf(data.contracts).flatMap((c) => objects(c.contracts)).filter((k) => contractToAccept(k, now)).map((k) => k.contract_id)).size,
     };
     const failed = { pi: new Set(), characters: new Set(), market: new Set() };
     for (const [section, tab] of Object.entries(SECTION_TAB)) {
@@ -1296,6 +1403,7 @@ function render(data) {
       () => renderWallet(data.wallet),
       () => renderClones(data.clones),
       () => renderTrading(data.wallet_activity),
+      () => renderContracts(data.contracts),
     ]),
   ];
   for (const s of sections) s(); // each section catches its own errors
