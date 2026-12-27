@@ -576,7 +576,7 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     {
       title: "Kill radar",
       description:
-        "Where the user's characters are right now (read from the game's own Local chat logs on this PC, no login) and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps of a character, and kills by anyone in a character's own system. `watch` defaults to the list saved with `eve-wingman radar set`. Use it for \"is it safe where I am\", \"are my enemies active nearby\", or to find the current system before route_threat / system_threat. Read-only; does not raise notifications.",
+        "Where the user's characters are right now (read from the game's own Local chat logs on this PC, no login) and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps of a character, and kills by anyone in a character's own system. priority marks a kill by a pilot who is on the watch list by name. `watch` defaults to the list saved with `eve-wingman radar set`. Use it for \"is it safe where I am\", \"are my enemies active nearby\", or to find the current system before route_threat / system_threat. Read-only; does not raise notifications.",
       inputSchema: {
         watch: z.array(z.string().min(1).max(100)).max(MAX_WATCH).optional().describe("Exact names of alliances, corporations or characters to watch; default: the saved list"),
         jumps: z.number().int().min(0).max(30).optional().describe(`How many stargate jumps from a character a watched kill may be (default: saved setting, else ${DEFAULT_JUMPS})`),

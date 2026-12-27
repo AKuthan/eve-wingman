@@ -15,7 +15,9 @@ import { type Context, round } from "./tools.js";
  *   - the latest kills by every watched character / corporation / alliance, and
  *   - the latest kills in every system a character is in (unless localKills is off),
  * and a kill is reported when a watched group made it within `jumps` stargate jumps of
- * a character, or anyone made it in a character's own system. Chat lines that mention
+ * a character, or anyone made it in a character's own system. A kill by a pilot watched
+ * by name (not only through a corporation or alliance) is a priority kill: it leads the
+ * notification. Chat lines that mention
  * a keyword or a watched name (or are written by a watched pilot) are reported too.
  *
  * zKillboard gets a killmail some minutes after the kill, so this shows where
@@ -39,6 +41,21 @@ export interface RadarSettings {
   chatlogs?: string;
 }
 
+/**
+ * The watch list after adding and removing names (case-insensitive; a name already on it is kept as it is).
+ * Throws when a name to remove is not on the list or the result is longer than MAX_WATCH.
+ */
+export function editWatch(current: string[], add: string[], remove: string[]): string[] {
+  const key = (s: string) => s.trim().toLowerCase();
+  const gone = new Set(remove.map(key));
+  const missing = remove.filter((r) => !current.some((c) => key(c) === key(r)));
+  if (missing.length) throw new Error(`Not on the watch list: ${missing.join(", ")}`);
+  const next = current.filter((c) => !gone.has(key(c)));
+  for (const a of add) if (a.trim() && !next.some((c) => key(c) === key(a))) next.push(a.trim());
+  if (next.length > MAX_WATCH) throw new Error(`At most ${MAX_WATCH} watched names (this would make ${next.length})`);
+  return next;
+}
+
 export const radarSettings = (cfg: Pick<AppConfig, "radar">): RadarSettings => ({
   watch: cfg.radar?.watch ?? [],
   keywords: cfg.radar?.keywords ?? [],
@@ -54,8 +71,10 @@ export interface RadarKill {
   minutes_ago: number;
   system: string;
   security: number;
-  /** Watched names among the attackers; empty for a kill reported only because it is in a character's system. */
+  /** Watched names among the attackers, pilots first; empty for a kill reported only because it is in a character's system. */
   watched: string[];
+  /** A pilot watched by name is among the attackers. */
+  priority: boolean;
   /** The closest character. jumps 0 = same system. */
   nearest: { character: string; from: string; jumps: number };
   victim_ship: string | null;
@@ -96,7 +115,7 @@ interface Watched {
   has: (p: Party) => boolean;
 }
 
-async function resolveWatched(ctx: Context, name: string): Promise<Watched> {
+export async function resolveWatched(ctx: Context, name: string): Promise<Watched> {
   const hits = await lookupName(ctx, name);
   const kind = (["alliance", "corporation", "character"] as const).find((k) => hits[k]);
   if (!kind) throw new Error(`no alliance, corporation or character named "${name}" (the name must be exact)`);
@@ -161,9 +180,11 @@ export async function radarScan(ctx: Context, opts: ScanOptions) {
     return routeCache.get(key)!;
   };
 
-  const picked: { km: Killmail; watched: string[]; nearest: RadarKill["nearest"] }[] = [];
+  const picked: { km: Killmail; watched: string[]; priority: boolean; nearest: RadarKill["nearest"] }[] = [];
   for (const km of fresh) {
-    const by = watched.filter((w) => km.attackers.some(w.has)).map((w) => w.name);
+    const hits = watched.filter((w) => km.attackers.some(w.has));
+    const pilots = hits.filter((w) => w.kind === "character");
+    const by = [...pilots, ...hits.filter((w) => w.kind !== "character")].map((w) => w.name);
     const local = settings.localKills && !km.zkb.npc && !isInternal(km);
     if (!by.length && !local) continue;
     let nearest: RadarKill["nearest"] | null = null;
@@ -174,14 +195,14 @@ export async function radarScan(ctx: Context, opts: ScanOptions) {
       if (jumps !== null && (!nearest || jumps < nearest.jumps)) nearest = { character: p.character, from: p.system, jumps };
     }
     if (!nearest || nearest.jumps > (by.length ? settings.jumps : 0)) continue;
-    picked.push({ km, watched: by, nearest });
+    picked.push({ km, watched: by, priority: pilots.length > 0, nearest });
   }
   picked.sort((a, b) => b.km.killmail_time.localeCompare(a.km.killmail_time));
 
   const sys = await systemInfos(ctx, picked.map((x) => x.km.solar_system_id));
   const topGroup = (km: Killmail) => topCounts(km.attackers.filter((a) => a.character_id).map(groupOf), 1)[0]?.[0];
   const nm = await nameAll(ctx, picked.flatMap(({ km }) => [km.victim.ship_type_id, groupOf(km.victim), topGroup(km)]));
-  const kills: RadarKill[] = picked.map(({ km, watched: by, nearest }) => ({
+  const kills: RadarKill[] = picked.map(({ km, watched: by, priority, nearest }) => ({
     killmail_id: km.killmail_id,
     time: km.killmail_time,
     time_local: toLocal(km.killmail_time),
@@ -189,6 +210,7 @@ export async function radarScan(ctx: Context, opts: ScanOptions) {
     system: sys.get(km.solar_system_id)!.name,
     security: sys.get(km.solar_system_id)!.security,
     watched: by,
+    priority,
     nearest,
     victim_ship: nm.get(km.victim.ship_type_id!) ?? null,
     victim_group: nm.get(groupOf(km.victim)!) ?? null,
@@ -211,7 +233,7 @@ export async function radarScan(ctx: Context, opts: ScanOptions) {
     kills,
     chat,
     errors,
-    note: `Positions are the last system change in each character's Local chat log; a character whose client wrote no chat log for ${opts.idleHours ?? DEFAULT_IDLE_HOURS} h is left out, one that logged off more recently is still listed. kills: by a watched name within ${settings.jumps} stargate jumps of a character${settings.localKills ? ", or by anyone (NPC-only and internal kills left out) in a character's own system" : ""}, in the last ${minutes} min. zKillboard receives a kill some minutes after it happens, and shows where hostiles were active, not who is in local now. Wormhole systems have no stargate route, so there only same-system kills are reported.`,
+    note: `Positions are the last system change in each character's Local chat log; a character whose client wrote no chat log for ${opts.idleHours ?? DEFAULT_IDLE_HOURS} h is left out, one that logged off more recently is still listed. kills: by a watched name within ${settings.jumps} stargate jumps of a character${settings.localKills ? ", or by anyone (NPC-only and internal kills left out) in a character's own system" : ""}, in the last ${minutes} min. priority marks a kill by a pilot who is on the watch list by name. zKillboard receives a kill some minutes after it happens, and shows where hostiles were active, not who is in local now. Wormhole systems have no stargate route, so there only same-system kills are reported.`,
   };
 }
 
@@ -253,17 +275,19 @@ const hm = (local: string | null) => (local ? local.slice(11, 16) : "?");
 const where = (k: RadarKill) => (k.nearest.jumps === 0 ? "aynı sistem" : `${k.nearest.jumps} jump`);
 export const MAX_RADAR_LINES = 4;
 
-/** Toast title and body lines (Turkish, local times), nearest kill first. */
+export const PRIORITY_MARK = "⚠";
+
+/** Toast title and body lines (Turkish, local times): kills by a pilot watched by name first, then the nearest kill. */
 export function formatRadar(kills: RadarKill[], chat: ChatAlert[]) {
-  const sorted = [...kills].sort((a, b) => a.nearest.jumps - b.nearest.jumps || b.time.localeCompare(a.time));
+  const sorted = [...kills].sort((a, b) => Number(b.priority) - Number(a.priority) || a.nearest.jumps - b.nearest.jumps || b.time.localeCompare(a.time));
   const top = sorted[0];
   const title = top
-    ? `EVE radar: ${top.watched[0] ?? top.attacker_group ?? "kill"} · ${top.system} (${where(top)})${sorted.length > 1 ? ` +${sorted.length - 1}` : ""}`
+    ? `EVE radar${top.priority ? ` ${PRIORITY_MARK} PİLOT` : ""}: ${top.watched[0] ?? top.attacker_group ?? "kill"} · ${top.system} (${where(top)})${sorted.length > 1 ? ` +${sorted.length - 1}` : ""}`
     : `EVE radar: sohbette "${chat[0].matched}"`;
   const lines = [
     ...sorted.map(
       (k) =>
-        `${k.system} ${(k.security + 0).toFixed(1)} · ${where(k)} (${k.nearest.character}) · ${k.watched.join(", ") || k.attacker_group || "?"} → ${k.victim_ship ?? "?"} · ${hm(k.time_local)}`,
+        `${k.priority ? `${PRIORITY_MARK} ` : ""}${k.system} ${(k.security + 0).toFixed(1)} · ${where(k)} (${k.nearest.character}) · ${k.watched.join(", ") || k.attacker_group || "?"} → ${k.victim_ship ?? "?"} · ${hm(k.time_local)}`,
     ),
     ...chat.map((c) => `${c.channel} · ${c.sender}: ${c.text.replace(/\s+/g, " ").slice(0, 80)}`),
   ];

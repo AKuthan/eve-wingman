@@ -7,7 +7,7 @@ import { type AppConfig, DEFAULT_CALLBACK_PORT, PROFILES, PROFILE_SCOPES, type P
 import { DEFAULT_DASHBOARD_PORT, startDashboard } from "./dashboard.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
 import { DEFAULT_EVERY_MINUTES, DEFAULT_RADAR_EVERY_MINUTES, RADAR_TASK_NAME, TASK_NAME, installRadarTask, installTask, radarTaskStatus, removeRadarTask, removeTask, taskStatus } from "./notifyTask.js";
-import { DEFAULT_JUMPS, MAX_WATCH, radarLogPath, radarSettings, radarStatePath, runRadar } from "./radar.js";
+import { DEFAULT_JUMPS, MAX_WATCH, editWatch, radarLogPath, radarSettings, radarStatePath, resolveWatched, runRadar } from "./radar.js";
 import { serveStdio } from "./server.js";
 import { loadRefreshToken } from "./tokenStore.js";
 import { createContext } from "./tools.js";
@@ -32,10 +32,13 @@ Usage:
                                   Kill radar: Windows toast for new kills by watched groups within
                                   reach of your characters (positions from the game's Local chat
                                   logs), kills in their own system, and chat lines with a keyword
-  eve-wingman radar set [--watch <name>]... [--keyword <word>]... [--jumps <n>]
-                        [--local-kills on|off] [--chatlogs <dir>]
+  eve-wingman radar set [--watch <name>]... [--add-watch <name>]... [--remove-watch <name>]...
+                        [--keyword <word>]... [--jumps <n>] [--local-kills on|off] [--chatlogs <dir>]
                                   Save radar settings. --watch / --keyword replace the saved list
-                                  (repeat the flag; "" clears it). Default ${DEFAULT_JUMPS} jumps
+                                  (repeat the flag; "" clears it); --add-watch / --remove-watch change
+                                  it one name at a time (--add-watch checks that the name exists).
+                                  A kill by a pilot watched by name leads the notification.
+                                  At most ${MAX_WATCH} names. Default ${DEFAULT_JUMPS} jumps
   eve-wingman radar show              Saved radar settings and where your characters are
   eve-wingman radar-task install [--every <min>]
                                   Run radar every <min> minutes (default ${DEFAULT_RADAR_EVERY_MINUTES}) via Task Scheduler
@@ -152,6 +155,14 @@ async function radar(rest: string[]) {
       if (watch.length > MAX_WATCH) throw new Error(`At most ${MAX_WATCH} watched names`);
       next.watch = watch;
     }
+    const add = argList(rest, "--add-watch") ?? [];
+    const remove = argList(rest, "--remove-watch") ?? [];
+    if (add.length || remove.length) {
+      // Checked against ESI so a typo fails here, not silently on every later run.
+      const ctx = createContext();
+      const exact = await Promise.all(add.map(async (n) => (await resolveWatched(ctx, n)).name));
+      next.watch = editWatch(next.watch ?? [], exact, remove);
+    }
     if (keywords) next.keywords = keywords;
     const jumps = arg(rest, "--jumps");
     if (jumps !== undefined) {
@@ -165,8 +176,8 @@ async function radar(rest: string[]) {
     }
     const dir = arg(rest, "--chatlogs");
     if (dir !== undefined) next.chatlogs = dir || undefined;
-    if (!watch && !keywords && jumps === undefined && local === undefined && dir === undefined) {
-      throw new Error("Usage: eve-wingman radar set [--watch <name>]... [--keyword <word>]... [--jumps <n>] [--local-kills on|off] [--chatlogs <dir>]");
+    if (!watch && !add.length && !remove.length && !keywords && jumps === undefined && local === undefined && dir === undefined) {
+      throw new Error("Usage: eve-wingman radar set [--watch <name>]... [--add-watch <name>]... [--remove-watch <name>]... [--keyword <word>]... [--jumps <n>] [--local-kills on|off] [--chatlogs <dir>]");
     }
     await saveConfig({ ...cfg, radar: next });
   }
