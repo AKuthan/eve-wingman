@@ -36,35 +36,8 @@ const ctx: Context = {
   characters: async () => (await loadConfig()).characters,
   token: (id) => getAccessToken(id),
 };
-const ALL_TOOLS = [
-  "jita_prices",
-  "appraise",
-  "market_history",
-  "pi_colonies",
-  "pi_expiring",
-  "pi_storage",
-  "pi_forecast",
-  "character_skills",
-  "skill_queue",
-  "wallet",
-  "market_orders",
-  "assets",
-  "industry_jobs",
-  "blueprints",
-  "blueprint_cost",
-  "buyback",
-  "contracts",
-  "wallet_activity",
-  "jump_clones",
-  "loyalty_points",
-  "lp_offers",
-  "standings",
-  "mail",
-  "pilot_intel",
-  "system_threat",
-  "route_threat",
-  "radar_check",
-];
+/** The 27 tools of 0.1.0 are views of these 13 (see src/mcp). */
+const ALL_TOOLS = ["market", "intel", "lp_offers", "radar_check", "pi", "skills", "wallet", "market_orders", "assets", "industry", "contracts", "character", "mail"];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
 /** A `_local` twin must be null exactly when the UTC field is, and denote the same instant. */
@@ -435,7 +408,7 @@ test("pilot_intel: CCP's own corporation resolves and has a profile", async () =
   console.log(`  C C P: ${r.kills.count} recent kills, ${r.losses.count} recent losses`);
 });
 
-test("MCP server over stdio exposes all tools and answers jita_prices", async () => {
+test("MCP server over stdio exposes all tools and prompts and answers market view=prices", async () => {
   const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "cli.js");
   const client = new Client({ name: "smoke-test", version: "0.0.0" });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli], stderr: "ignore" }));
@@ -443,7 +416,9 @@ test("MCP server over stdio exposes all tools and answers jita_prices", async ()
     assert.match(client.getInstructions() ?? "", /_local/, "server instructions mention local times");
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL_TOOLS].sort());
-    const res = await client.callTool({ name: "jita_prices", arguments: { names: ["Pyerite"] } });
+    const { prompts } = await client.listPrompts();
+    assert.deepEqual(prompts.map((p) => p.name).sort(), ["pi_round", "undock_brief", "weekly_review"]);
+    const res = await client.callTool({ name: "market", arguments: { view: "prices", names: ["Pyerite"] } });
     assert.ok(!res.isError);
     const body = JSON.parse((res.content as { text: string }[])[0].text);
     assert.equal(body.prices[0].name, "Pyerite");

@@ -155,7 +155,7 @@ const STRINGS = {
     blueprints_runs: (n) => (n === 1 ? "1 run" : `${n} runs`),
     blueprints_filter: "Filter by name",
     blueprints_no_match: "No blueprint matches the filter.",
-    blueprints_truncated: (n) => `Only the first ${n} rows are shown; ask the blueprints tool with a search for the rest.`,
+    blueprints_truncated: (n) => `Only the first ${n} rows are shown; ask the industry tool (view blueprints) with a search for the rest.`,
 
     cost_title: "Blueprint profit",
     cost_basis_label: "Product sold",
@@ -533,7 +533,7 @@ const STRINGS = {
     blueprints_runs: (n) => `${n} run`,
     blueprints_filter: "Ada göre filtrele",
     blueprints_no_match: "Filtreye uyan blueprint yok.",
-    blueprints_truncated: (n) => `Yalnızca ilk ${n} satır gösteriliyor; gerisi için blueprints aracına arama ile sorun.`,
+    blueprints_truncated: (n) => `Yalnızca ilk ${n} satır gösteriliyor; gerisi için industry aracına (view blueprints) arama ile sorun.`,
 
     cost_title: "Blueprint kârı",
     cost_basis_label: "Ürünün satışı",
