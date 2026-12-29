@@ -46,6 +46,7 @@ const ALL_TOOLS = [
   "pi_forecast",
   "character_skills",
   "skill_queue",
+  "skill_plan",
   "wallet",
   "market_orders",
   "assets",
