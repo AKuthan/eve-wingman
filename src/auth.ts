@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import http from "node:http";
 import { spawn } from "node:child_process";
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import {
   type AppConfig,
   type CharacterRecord,
@@ -96,16 +96,32 @@ async function tokenRequest(form: Record<string, string>): Promise<TokenResponse
   return JSON.parse(text) as TokenResponse;
 }
 
-async function verifyAccessToken(token: string, clientId: string): Promise<{ characterId: number; name: string; scopes: string[]; exp: number }> {
-  const { jwks_uri } = await metadata();
-  jwks ??= createRemoteJWKSet(new URL(jwks_uri));
-  const { payload } = await jwtVerify<EveJwt>(token, jwks, { issuer: VALID_ISSUERS, audience: "EVE Online" });
+export interface VerifiedToken {
+  characterId: number;
+  name: string;
+  scopes: string[];
+  exp: number;
+}
+
+/**
+ * Checks an EVE SSO access token against the given keys: RS256 signature, expiry, issuer,
+ * the "EVE Online" audience plus this client ID, and a character subject.
+ * Exported for tests; production code goes through verifyAccessToken.
+ */
+export async function verifyTokenWithKeys(token: string, keys: JWTVerifyGetKey, clientId: string): Promise<VerifiedToken> {
+  const { payload } = await jwtVerify<EveJwt>(token, keys, { issuer: VALID_ISSUERS, audience: "EVE Online", algorithms: ["RS256"] });
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!aud.includes(clientId)) throw new Error("Access token audience does not contain this client ID");
   const m = /^CHARACTER:EVE:(\d+)$/.exec(payload.sub ?? "");
   if (!m) throw new Error(`Unexpected token subject: ${payload.sub}`);
   const scopes = payload.scp === undefined ? [] : Array.isArray(payload.scp) ? payload.scp : [payload.scp];
   return { characterId: Number(m[1]), name: payload.name ?? m[1], scopes, exp: (payload.exp ?? 0) * 1000 };
+}
+
+async function verifyAccessToken(token: string, clientId: string): Promise<VerifiedToken> {
+  const { jwks_uri } = await metadata();
+  jwks ??= createRemoteJWKSet(new URL(jwks_uri), { headers: { "User-Agent": userAgent() } });
+  return verifyTokenWithKeys(token, jwks, clientId);
 }
 
 export function openBrowser(url: string): void {
