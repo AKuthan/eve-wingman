@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AKuthan/eve-wingman",
+  "title": "EVE Wingman",
+  "description": "Read-only EVE Online tools: PI, skills, wallet, market, industry and kill intel. Runs locally.",
+  "repository": {
+    "url": "https://github.com/AKuthan/eve-wingman",
+    "source": "github"
+  },
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "eve-wingman",
+      "version": "0.2.1",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -445,7 +445,7 @@ The code follows the <https://esi.evetech.net/meta/openapi.json> schema (OpenAPI
 - Identical concurrent requests are merged; concurrency is capped at 8.
 - For endpoints paginated with `X-Pages`, all pages are fetched and `Last-Modified` consistency is checked.
 - type_id → name and name → type_id lookups are cached (memory + `name-cache.json` on disk).
-- User-Agent: `eve-wingman/0.2.0`. CCP recommends contact information; set the `EVE_WINGMAN_USER_AGENT_CONTACT` environment variable to add it.
+- User-Agent: `eve-wingman/0.2.1`. CCP recommends contact information; set the `EVE_WINGMAN_USER_AGENT_CONTACT` environment variable to add it.
 
 - Player structure names are resolved via `/universe/structures/{id}`. The token of the character that requested the data is tried first; if refused, the other logged-in characters with the `esi-universe.read_structures.v1` scope are tried in login order, and the first success is cached for everyone. Refusals (401/403/404) are cached per character+structure pair, so the same pair is not requested again and the error limit is not spent. If no character has access, `Structure #<id>` is returned. No system name is appended: the `/characters/{id}/orders`, `/industry/jobs` and `/assets` responses have no field giving the structure's system (orders only has `region_id`).
 
