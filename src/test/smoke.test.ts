@@ -19,6 +19,7 @@ import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from ".
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
 import { KILLMAILS_SCOPE, killmails } from "../killmails.js";
 import { NOTIFICATIONS_SCOPE, notifications } from "../notifications.js";
+import { walletIncome } from "../income.js";
 import { HUB_NAMES, HUBS, appraise } from "../appraise.js";
 import { CONTRACT_SCOPE, buyback, contracts } from "../buyback.js";
 import { lpOffers } from "../lp.js";
@@ -39,7 +40,7 @@ const ctx: Context = {
   characters: async () => (await loadConfig()).characters,
   token: (id) => getAccessToken(id),
 };
-/** The 31 tools before 0.2.0 are views of these 13 (see src/mcp). */
+/** The 32 tools before 0.2.0 are views of these 13 (see src/mcp). */
 const ALL_TOOLS = ["market", "intel", "lp_offers", "radar_check", "pi", "skills", "wallet", "market_orders", "assets", "industry", "contracts", "character", "mail"];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
@@ -369,6 +370,23 @@ test(
     assert.equal(c.by_ore.reduce((s: number, o: any) => s + o.quantity, 0), c.total_quantity);
     assert.equal(c.by_day.reduce((s: number, d: any) => s + d.quantity, 0), c.total_quantity);
     console.log(`  ${name}: ${c.total_quantity} units over ${c.days_mined} days, ${c.sell_value} ISK at Jita sell`);
+  }),
+);
+
+test(
+  "wallet_income groups the journal and agrees with wallet_activity",
+  { skip: noChars },
+  forEachCharacter(SCOPE.wallet, async ({ name }) => {
+    const [r, a] = await Promise.all([walletIncome(ctx, name), walletActivity(ctx, name)]);
+    const [c] = okResult(r.characters) as any[];
+    const [ac] = okResult(a.characters) as any[];
+    assert.equal(c.character, name);
+    // The two calls take "now" a moment apart, so an entry right at the window edge may differ.
+    assert.ok(Math.abs(c.net - ac.net) < 1 || r.since !== a.since, "same net as wallet_activity");
+    const groupNet = c.groups.filter((g: any) => g.group !== "own_transfers").reduce((s: number, g: any) => s + g.net, 0);
+    assert.ok(Math.abs(groupNet - c.net) < 1, "groups add up to net");
+    for (const s of c.bounties.session_list) sameInstant(s.start, s.start_local, "session start");
+    console.log(`  ${name}: net ${c.net} ISK, ${c.bounties.ticks} bounty ticks, ${c.bounties.isk_per_hour ?? "-"} ISK/h`);
   }),
 );
 

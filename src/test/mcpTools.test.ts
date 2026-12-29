@@ -21,7 +21,7 @@ const OLD_TOOLS = [
   "jita_prices", "appraise", "market_history", "pi_colonies", "pi_expiring", "pi_storage", "pi_forecast", "character_skills",
   "skill_queue", "skill_plan", "wallet", "market_orders", "assets", "industry_jobs", "blueprints", "blueprint_cost", "buyback", "contracts",
   "wallet_activity", "jump_clones", "loyalty_points", "lp_offers", "standings", "mail", "pilot_intel", "system_threat",
-  "route_threat", "radar_check", "mining_ledger", "notifications", "killmails",
+  "route_threat", "radar_check", "mining_ledger", "notifications", "killmails", "wallet_income",
 ];
 
 const WALLET_SCOPE = "esi-wallet.read_character_wallet.v1";

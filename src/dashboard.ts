@@ -3,7 +3,7 @@
  * login and editing the radar's watch list in the local config file.
  *
  *   GET  /api/summary       PI extractors and storage, the weekly commitment, skill queues, industry jobs, the mining ledger, blueprints, wallets,
- *                           wallet activity, market orders, contracts, jump clones, in-game notifications, recent losses
+ *                           wallet activity, income by source, market orders, contracts, jump clones, in-game notifications, recent losses
  *                           and each character's missing scopes in one JSON
  *   GET  /api/blueprint-cost  build cost and profit of the owned blueprints (?basis=sell|buy); slow, so it is
  *                           loaded apart from the summary and cached longer
@@ -33,6 +33,7 @@ import { promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { jumpClones, walletActivity } from "./activity.js";
+import { walletIncome } from "./income.js";
 import { marketLookup } from "./appraise.js";
 import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
 import { type CostBasis, blueprintCost } from "./blueprintCost.js";
@@ -101,7 +102,7 @@ export const DASHBOARD_NOTIFICATION_DAYS = 3;
 export const DASHBOARD_LOSS_DAYS = 14;
 export const DASHBOARD_LOSS_ROWS = 5;
 
-export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "pi_commitment" | "skill_queue" | "industry" | "mining" | "blueprints" | "wallet" | "wallet_activity" | "orders" | "contracts" | "clones" | "notifications" | "losses";
+export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "pi_commitment" | "skill_queue" | "industry" | "mining" | "blueprints" | "wallet" | "wallet_activity" | "wallet_income" | "orders" | "contracts" | "clones" | "notifications" | "losses";
 export type Section = (ctx: Context) => Promise<unknown>;
 
 export const SECTIONS: Record<SectionName, Section> = {
@@ -115,6 +116,7 @@ export const SECTIONS: Record<SectionName, Section> = {
   blueprints: (ctx) => blueprints(ctx),
   wallet: (ctx) => wallet(ctx),
   wallet_activity: (ctx) => walletActivity(ctx),
+  wallet_income: (ctx) => walletIncome(ctx),
   orders: (ctx) => marketOrders(ctx),
   contracts: (ctx) => contracts(ctx),
   clones: (ctx) => jumpClones(ctx),

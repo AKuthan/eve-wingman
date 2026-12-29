@@ -74,7 +74,7 @@ export function registerPrompts(server: McpServer): void {
       return user(
         [
           `Review my last ${n} days of income and my open orders ${who(character)}.`,
-          `1. Call wallet with view="activity", days=${n}${characterArgs(character)}: income, expenses, net, fees and what sold. Also call wallet with view="balance"${characterArgs(character)}.`,
+          `1. Call wallet with view="activity", days=${n}${characterArgs(character)}: income, expenses, net, fees and what sold. Call wallet with view="income", days=${n}${characterArgs(character)}: income per source and bounty ISK per hour. Also call wallet with view="balance"${characterArgs(character)}.`,
           `2. Call market_orders${character?.trim() ? ` with character="${character.trim()}"` : ""}: list the orders that are outbid, with my price and the best price.`,
           `3. Call contracts with state="open"${characterArgs(character)}: contracts waiting for me or for the other side, and any that expire soon.`,
           `4. Call industry with view="jobs"${characterArgs(character)}: jobs ready for delivery or finishing within a day.`,

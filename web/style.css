@@ -435,6 +435,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
 .stat-label { color: var(--muted); font-size: 12px; }
 .stat-value { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .pos, .stat.pos .stat-value { color: var(--green); }
+.income-note { margin-top: 8px; font-size: 13px; }
+.data-table tr.muted td { color: var(--muted); }
 .neg, .stat.neg .stat-value { color: var(--red); }
 
 .data-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: auto; }
