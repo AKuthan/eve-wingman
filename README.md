@@ -6,6 +6,19 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 >
 > © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf.
 
+**[Try the live demo](https://akuthan.github.io/eve-wingman/)**: the dashboard with made-up characters, no login.
+
+[![EVE Wingman dashboard, PI tab](docs/screenshots/pi.png)](https://akuthan.github.io/eve-wingman/)
+
+- **Ask Claude about your characters.** 27 read-only tools: PI colonies and forecasts, skills, wallet, market orders, contracts, blueprints and build profit, LP store value, appraisals at five trade hubs.
+- **Know what is around you.** PvP profiles of pilots and groups, how dangerous a system or a route is, and a kill radar that notifies you when watched pilots kill near your characters.
+- **See everything at a glance.** A local [dashboard](#dashboard) for all your characters: extractors about to end, full storage, paused skill queues, outbid orders.
+- **Your data stays on your PC.** It runs locally, asks only for read scopes, and keeps tokens in the OS credential store.
+
+More screenshots: [Characters](docs/screenshots/characters.png), [Wallet & Trading](docs/screenshots/market.png), [Radar](docs/screenshots/radar.png).
+
+## Tools
+
 | Tool | What it does | Login needed |
 |---|---|---|
 | `jita_prices(names[])` | Lowest sell / highest buy at Jita IV - Moon 4 (60003760), from The Forge (10000002) orders. PLEX: best orders on the global PLEX market | No |
