@@ -17,13 +17,15 @@ Ask your AI assistant about your EVE Online characters, and see them all on one 
 
 More screenshots: [Characters](docs/screenshots/characters.png), [Wallet & Trading](docs/screenshots/market.png), [Radar](docs/screenshots/radar.png).
 
+[![npm](https://img.shields.io/npm/v/eve-wingman)](https://www.npmjs.com/package/eve-wingman)
+
 [![AKuthan/eve-wingman MCP server](https://glama.ai/mcp/servers/AKuthan/eve-wingman/badges/score.svg)](https://glama.ai/mcp/servers/AKuthan/eve-wingman)
 
 EVE Wingman is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/AKuthan/eve-wingman), where you can browse its tools and see its quality score.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) (press the big **LTS** download button and install it; version 22 or newer). No download of EVE Wingman itself, no build.
+You need [Node.js](https://nodejs.org) (press the big **LTS** download button and install it; version 22 or newer). EVE Wingman is [on npm](https://www.npmjs.com/package/eve-wingman), so there is nothing to download or build yourself: `npx` fetches it the first time it runs.
 
 **1. Add EVE Wingman to your AI client.** Pick yours:
 
@@ -44,8 +46,6 @@ Settings → Developer → **Edit Config**, put this in `claude_desktop_config.j
 ```
 
 If the file already has an `mcpServers` block, add only the `"eve-wingman": { … }` part inside it.
-
-*Experimental, Windows only:* instead of the above, download `eve-wingman-win32-x64.mcpb` from the [latest release](https://github.com/AKuthan/eve-wingman/releases/latest) and open it with Settings → Extensions → Advanced settings → **Install Extension…**. This needs no Node.js.
 
 </details>
 
