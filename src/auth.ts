@@ -48,6 +48,11 @@ interface EveJwt extends JWTPayload {
 let metadataPromise: Promise<SsoMetadata> | undefined;
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
+/** Escapes text for use inside HTML. */
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] as string);
+}
+
 function metadata(): Promise<SsoMetadata> {
   metadataPromise ??= fetch(WELL_KNOWN, { headers: { "User-Agent": userAgent() } }).then(async (r) => {
     if (!r.ok) throw new Error(`SSO discovery failed: HTTP ${r.status}`);
@@ -73,12 +78,19 @@ async function tokenRequest(form: Record<string, string>): Promise<TokenResponse
   });
   const text = await res.text();
   if (!res.ok) {
-    const err = new Error(`SSO token request failed: HTTP ${res.status} ${text}`) as Error & { oauthError?: string };
+    // Only the standard OAuth error fields go into the message, never the raw response body.
+    let code: string | undefined;
+    let description: string | undefined;
     try {
-      err.oauthError = (JSON.parse(text) as { error?: string }).error;
+      const parsed = JSON.parse(text) as { error?: unknown; error_description?: unknown };
+      if (typeof parsed.error === "string") code = parsed.error;
+      if (typeof parsed.error_description === "string") description = parsed.error_description;
     } catch {
-      /* ignore */
+      /* not JSON: report the status alone */
     }
+    const detail = [code, description].filter(Boolean).join(": ");
+    const err = new Error(`SSO token request failed: HTTP ${res.status}${detail ? ` ${detail}` : ""}`) as Error & { ssoErrorCode?: string };
+    err.ssoErrorCode = code;
     throw err;
   }
   return JSON.parse(text) as TokenResponse;
@@ -171,8 +183,13 @@ export async function login(
         return;
       }
       const finish = (ok: boolean, msg: string) => {
-        res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(`<!doctype html><meta charset="utf-8"><title>eve-wingman</title><body style="font-family:sans-serif;padding:2em"><h2>${msg}</h2><p>You can close this tab.</p>`);
+        res.writeHead(ok ? 200 : 400, {
+          "Content-Type": "text/html; charset=utf-8",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        });
+        // msg can carry the "error" query parameter, so it is escaped before it goes into the page.
+        res.end(`<!doctype html><meta charset="utf-8"><title>eve-wingman</title><body style="font-family:sans-serif;padding:2em"><h2>${escapeHtml(msg)}</h2><p>You can close this tab.</p>`);
       };
       if (u.searchParams.get("state") !== state) {
         finish(false, "State mismatch — login rejected.");
@@ -283,7 +300,7 @@ export async function getAccessToken(characterId: number, cfg?: AppConfig): Prom
       try {
         tokens = await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: clientId });
       } catch (err: any) {
-        if (err?.oauthError === "invalid_grant") {
+        if (err?.ssoErrorCode === "invalid_grant") {
           throw new Error(`Refresh token for character ${characterId} was revoked or expired. Run \`eve-wingman login\` again.`);
         }
         throw err;

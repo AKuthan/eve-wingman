@@ -50,10 +50,13 @@ const ENTITIES: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'
 
 /** EVE mail markup (<br>, <font>, <a href="showinfo:...">, entities) as plain text. */
 export function mailText(body: string): string {
-  return body
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div)>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
+  let text = body.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n");
+  // Repeated until nothing changes: removing one tag can join the pieces of another ("<scr<b>ipt>").
+  for (let previous = ""; previous !== text; ) {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, "");
+  }
+  return text
     .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&(lt|gt|quot|apos|nbsp);/g, (_, e: string) => ENTITIES[e])
