@@ -1,6 +1,6 @@
 # EVE Wingman
 
-A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It lets Claude fetch live game data.
+Ask your AI assistant about your EVE Online characters, and see them all on one local dashboard. EVE Wingman is a read-only MCP server for Claude, Cursor, VS Code and other MCP clients. It runs on your own PC; nothing is hosted.
 
 > EVE Wingman is an unofficial community tool and is not affiliated with CCP Games. EVE Online and all related marks belong to CCP hf.
 >
@@ -10,7 +10,7 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 
 [![EVE Wingman dashboard, PI tab](docs/screenshots/pi.png)](https://akuthan.github.io/eve-wingman/)
 
-- **Ask Claude about your characters.** 27 read-only tools: PI colonies and forecasts, skills, wallet, market orders, contracts, blueprints and build profit, LP store value, appraisals at five trade hubs.
+- **Ask about your characters.** 27 read-only tools: PI colonies and forecasts, skills, wallet, market orders, contracts, blueprints and build profit, LP store value, appraisals at five trade hubs.
 - **Know what is around you.** PvP profiles of pilots and groups, how dangerous a system or a route is, and a kill radar that notifies you when watched pilots kill near your characters.
 - **See everything at a glance.** A local [dashboard](#dashboard) for all your characters: extractors about to end, full storage, paused skill queues, outbid orders.
 - **Your data stays on your PC.** It runs locally, asks only for read scopes, and keeps tokens in the OS credential store.
@@ -20,6 +20,122 @@ More screenshots: [Characters](docs/screenshots/characters.png), [Wallet & Tradi
 [![AKuthan/eve-wingman MCP server](https://glama.ai/mcp/servers/AKuthan/eve-wingman/badges/score.svg)](https://glama.ai/mcp/servers/AKuthan/eve-wingman)
 
 EVE Wingman is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/AKuthan/eve-wingman), where you can browse its tools and see its quality score.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) (press the big **LTS** download button and install it; any version from 18.12 works). No download of EVE Wingman itself, no build.
+
+**1. Add EVE Wingman to your AI client.** Pick yours:
+
+<details open>
+<summary><b>Claude Desktop</b></summary>
+
+Settings → Developer → **Edit Config**, put this in `claude_desktop_config.json`, then quit and reopen Claude:
+
+```json
+{
+  "mcpServers": {
+    "eve-wingman": {
+      "command": "npx",
+      "args": ["-y", "eve-wingman"]
+    }
+  }
+}
+```
+
+If the file already has an `mcpServers` block, add only the `"eve-wingman": { … }` part inside it.
+
+*Experimental, Windows only:* instead of the above, download `eve-wingman-win32-x64.mcpb` from the [latest release](https://github.com/AKuthan/eve-wingman/releases/latest) and open it with Settings → Extensions → Advanced settings → **Install Extension…**. This needs no Node.js.
+
+</details>
+
+<details>
+<summary><b>Claude Code</b></summary>
+
+```powershell
+claude mcp add --scope user eve-wingman -- npx -y eve-wingman
+```
+
+</details>
+
+<details>
+<summary><b>Cursor</b></summary>
+
+Put this in `~/.cursor/mcp.json` (Windows: `%USERPROFILE%\.cursor\mcp.json`), or use Settings → MCP → **Add new MCP server**:
+
+```json
+{
+  "mcpServers": {
+    "eve-wingman": {
+      "command": "npx",
+      "args": ["-y", "eve-wingman"]
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>VS Code</b> (GitHub Copilot agent mode)</summary>
+
+```powershell
+code --add-mcp '{\"name\":\"eve-wingman\",\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"eve-wingman\"]}'
+```
+
+or run **MCP: Open User Configuration** from the Command Palette and add:
+
+```json
+{
+  "servers": {
+    "eve-wingman": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "eve-wingman"]
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Any other MCP client</b></summary>
+
+A local (stdio) server with command `npx` and arguments `-y eve-wingman`.
+
+</details>
+
+**2. Say: "Set up EVE Wingman".** Your assistant walks you through the rest with the `setup` tool:
+
+- The first time, you create a free EVE application at <https://developers.eveonline.com/applications> (about two minutes, once). The assistant gives you the exact values to type; you paste back the **Client ID**. There is no secret key or password to hand over.
+- Then EVE's own sign-in page opens in your browser. Sign in and pick a character. Repeat for each character you want.
+
+**3. Ask away**, or say "open my EVE dashboard".
+
+Prefer a terminal, or no AI client at all? This does the same setup as questions and answers, then opens the dashboard:
+
+```powershell
+npx eve-wingman
+```
+
+Prices, market history, pilot and system intel and the kill radar work with no setup at all.
+
+## Try asking
+
+| Area | Ask |
+|---|---|
+| Planets (PI) | "Which of my extractors end in the next 12 hours, and which storage is nearly full?" |
+| Market | "What is this worth in Jita and in Amarr?" (then paste your inventory) |
+| Characters | "When do my skill queues end, and is any of them paused?" |
+| Wallet | "Where did my ISK come from in the last 30 days?" |
+| Industry | "Which of my blueprints are most profitable to build right now?" |
+| Trading | "Which of my market orders have been outbid?" |
+| Loyalty points | "What is the best ISK per LP for my Sisters of EVE points?" |
+| Intel | "Who is Some Pilot Name, and is that pilot dangerous?" |
+| Travel | "How dangerous is the route from Jita to Amarr right now?" |
+| Radar | "Is it safe where my characters are?" |
+| Setup | "Set up EVE Wingman" / "Log in another character" / "Open my EVE dashboard" |
 
 ## Tools
 
@@ -51,25 +167,43 @@ EVE Wingman is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/
 | `pilot_intel(name, kind?)` | Public PvP profile of a character, corporation or alliance from [zKillboard](https://zkillboard.com) and ESI: corp / alliance, security status, all-time kills / losses / ISK / danger ratio; from the latest 200 kills, where they hunt (regions, systems, high / low / null), what they kill, ships flown, groups they fly with, median fleet size and the last 10 kills; from the latest 200 losses, who kills them. `kind` picks character / corporation / alliance when a name is ambiguous | No |
 | `system_threat(system, routes_to?, my_group?)` | How dangerous a solar system is: security, region, stargates (`dead_end` with one gate), ESI kills and jumps in the last hour, and from zKillboard's latest 200 kills there: player kills in 24 h / 7 d / 30 d, NPC-only kills, internal kills (every player attacker in the victim's own group, e.g. practice fights; left out of the player counts), the groups that do the killing, what gets killed and the last 10 kills. `my_group` (your corporation or alliance) leaves your group's kills on outsiders out of the threat lists and reports your losses and who caused them. `routes_to` (up to 10 systems) adds the shortest jump count to each | No |
 | `route_threat(from, to, prefer?, avoid?, hours?, my_group?)` | How dangerous a trip is: the stargate route between two systems (`prefer` shortest / secure / insecure, `avoid` up to 20 systems) and for every system on it security, ESI kills and jumps in the last hour and zKillboard player kills in the last `hours` (1–168, default 24) with the groups that did the killing. The summary has high / low / null counts, the first low / null-sec system, the hot systems, the groups killing along the route and the jump count of the other route preferences. On routes over 30 systems only 30 are looked up on zKillboard (null-sec, then low-sec, then the busiest high-sec). A system with 200 or more kills in the window is marked `capped` (the count is a minimum). `my_group` works as in `system_threat` | No |
+| `setup(client_id?, profile?, action?)` | First-run setup and status, the only tool that is not a game data query: what is configured and the next step; `client_id` saves the Client ID of your EVE application; `action` `login` opens EVE's sign-in page in the browser to add a character; `action` `dashboard` opens the [dashboard](#dashboard). It writes only EVE Wingman's own config file | No |
 | `radar_check(watch?, jumps?, minutes?)` | Where your characters are right now, read from the game's own Local chat logs on this PC (no login, no ESI scope), and the recent kills around them: kills by watched alliances / corporations / pilots within `jumps` stargate jumps (default 5) of a character, and kills by anyone in a character's own system, in the last `minutes` (default 60). `priority` marks a kill by a pilot who is on the watch list by name. `watch` defaults to the list saved with `eve-wingman radar set`. See [Kill radar](#kill-radar) | No |
 
 Time fields (`expiry_time`, `finish_date`, `queue_finish_date`, `end_date`, `issued`, `expires`, `last_update`, `next_jump_date`, `last_clone_jump_date`, `last_transaction_date`, `timestamp`, `since`, `date_issued`, `date_expired`, `date_completed`) stay in UTC; each comes with a `_local` twin giving the same instant in local time (e.g. `"2026-11-24T01:30:00+03:00"`). The zone used is in the top-level `timezone` field of the output.
 
 Character names are case-insensitive; part of a name is enough if it is unique. In multi-character tools one character's error (e.g. a missing scope) does not affect the others; that character gets an `error` field.
 
-## Requirements
+## Setup in detail
 
-- Node.js 18.12+ (Node 18 is EOL; 20/22 recommended)
-- An EVE developer application (client ID)
+Everything in [Quick start](#quick-start) can also be done by hand.
 
-## Setup
+### Commands
 
-### 1. Create an EVE application
+`npx eve-wingman <command>` works everywhere. To type just `eve-wingman <command>`, and for the scheduled tasks below, install it once:
 
-<https://developers.eveonline.com/applications> → **Create New Application**
+```powershell
+npm install -g eve-wingman
+```
+
+| Command | What it does |
+|---|---|
+| `eve-wingman` | In a terminal: the guided setup, then the dashboard. Started by an AI client: the MCP server |
+| `eve-wingman setup` | The guided setup |
+| `eve-wingman setup --client-id <id> [--profile pi\|full] [--port <n>]` | Save the Client ID and profile without questions |
+| `eve-wingman login` | Log in one character (a browser opens) |
+| `eve-wingman list` / `logout "Character Name"` | Show / remove characters |
+| `eve-wingman dashboard` | The [dashboard](#dashboard) |
+| `eve-wingman doctor` | Check the setup |
+| `eve-wingman help` | Every command |
+
+### Your EVE application
+
+EVE's login needs a registered application. It is free and yours alone: <https://developers.eveonline.com/applications> → **Create New Application**
 
 - Connection type: **Authentication & API Access**
-- Scopes: for the dashboard's PI view and extractor alerts only `esi-planets.manage_planets.v1` is needed (the `pi` profile). EVE names it "manage planets", but EVE Wingman only reads. The other tools need the rest of this list (the `full` profile); every use is read-only:
+- Callback URL: `http://localhost:8642/callback` (another port: `setup --port 9000`, and register the callback URL to match)
+- Scopes, every one used read-only. For planets only (the `pi` profile) the first is enough; EVE names it "manage planets", but EVE Wingman only reads:
   - `esi-planets.manage_planets.v1`
   - `esi-skills.read_skills.v1`
   - `esi-skills.read_skillqueue.v1`
@@ -85,9 +219,30 @@ Character names are case-insensitive; part of a name is enough if it is unique. 
   - `esi-characters.read_blueprints.v1`
   - `esi-mail.read_mail.v1`
   - `esi-contracts.read_character_contracts.v1`
-- Callback URL: `http://localhost:8642/callback`
 
-No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
+Copy only the **Client ID**. No client secret is needed or ever asked for; the PKCE flow is used.
+
+### Profiles
+
+The **profile** decides which scopes a login asks for:
+
+| Profile | Scopes | What works |
+|---|---|---|
+| `full` (what the guided setup suggests) | the whole list above | Everything |
+| `pi` | `esi-planets.manage_planets.v1` | PI tools, extractor alerts, and a dashboard with only the PI tab |
+
+```powershell
+eve-wingman setup --profile full
+```
+
+After switching to `full`, log in again for every character. Switching to `pi` does not reduce the access of a character that is already logged in: a login that would do so is refused, so log that character out first (`eve-wingman logout <character>`). `logout` removes the token from this computer only; revoke it at EVE under <https://developers.eveonline.com/authorized-apps>.
+
+### Characters
+
+One login per character (4 accounts → 4 times), by any of: asking your assistant to "log in another character", the **Log in character** button on the [dashboard](#dashboard), or `eve-wingman login`. To switch between accounts you may need to log out of EVE in the browser or use a private window (`eve-wingman login` prints the login link to the terminal).
+
+<details>
+<summary>Upgrading an older installation: scopes added since the first version</summary>
 
 > **Scope list changed (v2).** If your application was registered with the old two scopes, add the full list above on the developer page. Every character that logged in before must log in **again** with `eve-wingman login`; the old token lacks the new scopes and the related tools return a "missing scope" error for that character. `eve-wingman list` shows each character's scopes.
 
@@ -101,58 +256,7 @@ No client secret is needed; the PKCE flow is used. Copy only the **Client ID**.
 
 > **Scope list changed (v7).** `contracts` (and the dashboard's Contracts panel) needs `esi-contracts.read_character_contracts.v1`. Add it to the application on the developer page, then run `eve-wingman login` again for every character. Until then that character shows a "missing scope" error there; all other tools, `buyback` included, keep working.
 
-### 2. Build and register
-
-```powershell
-npm install
-```
-
-```powershell
-npm run build
-```
-
-```powershell
-npm link
-```
-
-(If you don't want `npm link`, use `node dist/cli.js` in place of every `eve-wingman` below.)
-
-```powershell
-eve-wingman setup --client-id <CLIENT_ID>
-```
-
-Different port: `--port 9000` (register the callback URL to match).
-
-The **profile** decides which scopes a login asks for. `setup` saves it in the config:
-
-| Profile | Scopes | What works |
-|---|---|---|
-| `pi` (default for new installations) | `esi-planets.manage_planets.v1` | PI tools, extractor alerts, and a dashboard with only the PI tab |
-| `full` (installations from before profiles) | the whole list above | Everything |
-
-```powershell
-eve-wingman setup --profile full
-```
-
-After switching to `full`, log in again for every character. Switching to `pi` does not reduce the access of a character that is already logged in: a login that would do so is refused, so log that character out first (`eve-wingman logout <character>`). `logout` removes the token from this computer only; revoke it at EVE under <https://developers.eveonline.com/authorized-apps>.
-
-### 3. Link characters
-
-Once per character (4 accounts → 4 times). A browser opens; log in to EVE with that account and pick the character:
-
-```powershell
-eve-wingman login
-```
-
-Or use the **Log in character** button on the [dashboard](#dashboard); no terminal needed after it is running.
-
-To switch between accounts you may need to log out of EVE in the browser or use a private window (the login link is also printed to the terminal).
-
-```powershell
-eve-wingman list
-```
-
-To remove a character: `eve-wingman logout "Character Name"`
+</details>
 
 ### Check the setup: `doctor`
 
@@ -172,46 +276,6 @@ Claude Desktop is a packaged (MSIX) app: `%APPDATA%` writes from processes runni
 4. If the `%APPDATA%` copy **differs** from the package copy, a warning naming both files is written to stderr; with a single package copy that one is used (it is what the server inside Claude reads), with several, `%APPDATA%`. Merge the copies and delete one, or set `EVE_WINGMAN_CONFIG_DIR`.
 5. If there is no config and several package copies, none is picked silently: a warning is printed and `%APPDATA%` is used.
 6. Otherwise `%APPDATA%\eve-wingman`. Behaviour on macOS and Linux is unchanged.
-
-## Connecting to Claude
-
-Replace `<REPO>` with the full path of this folder.
-
-### Claude Desktop
-
-Add to `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\claude_desktop_config.json`, macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`), then restart Claude Desktop:
-
-```json
-{
-  "mcpServers": {
-    "eve-wingman": {
-      "command": "node",
-      "args": ["C:\\<REPO>\\dist\\cli.js"]
-    }
-  }
-}
-```
-
-### Claude Code
-
-```powershell
-claude mcp add eve-wingman --scope user -- node "C:\<REPO>\dist\cli.js"
-```
-
-or `.mcp.json` in the project root:
-
-```json
-{
-  "mcpServers": {
-    "eve-wingman": {
-      "command": "node",
-      "args": ["C:\\<REPO>\\dist\\cli.js"]
-    }
-  }
-}
-```
-
-Check that it is connected with `claude mcp list`.
 
 ## Extractor alerts (Windows)
 
@@ -233,7 +297,7 @@ Options: `--every <minutes>` (default 30), `--hours <hours>` (default 2). Status
 
 Files written to the config folder (none secret): `notify-state.json` (notified programs), `notify.log` (summary of task runs), `notify-launcher.vbs` (the hidden-window launcher the task runs). If a notification fails, state is not saved and it is retried on the next run. The Claude desktop app is a packaged (MSIX) app: `%APPDATA%` writes from processes inside it are redirected under `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming`, which Task Scheduler does not see. `notify-task install` finds the config's physical location, writes the launcher there and sets `EVE_WINGMAN_CONFIG_DIR` to it in the task; the install output shows the folder used.
 
-If the project folder is moved or renamed, run `notify-task install` again (the launcher contains the full path of `dist/cli.js`).
+The task runs the copy of EVE Wingman that installed it, by its full path. Install the tasks from a permanent copy (`npm install -g eve-wingman`), not through `npx`, whose copy can be cleared; if that copy moves, run `notify-task install` again.
 
 ## Kill radar
 
@@ -356,7 +420,7 @@ Fixture tests running on fake ESI responses (no network, login or credential sto
 npm run test:verbose
 ```
 
-Fixture tests (`time`, `config`, `pi`, `piSim`, `commitment`, `market`, `character`, `blueprints`, `blueprintCost`, `activity`, `standings`, `mail`, `lp`, `appraise`, `buyback`, `intel`, `notify`, `radar`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
+Fixture tests (`time`, `config`, `onboarding`, `pi`, `piSim`, `commitment`, `market`, `character`, `blueprints`, `blueprintCost`, `activity`, `standings`, `mail`, `lp`, `appraise`, `buyback`, `intel`, `notify`, `radar`, `dashboard`) and the live tests that need no login (Jita station ID, prices, market history, appraisal, LP store value, system threat and pilot intel (zKillboard), cache, MCP stdio end to end) always run. Live tests that need a login (skills, skill queue, wallet, wallet activity, orders, assets, industry, blueprints, jump clones) run on **every** logged-in character, one subtest per character, sequentially; the subtest is named after the character. A character without the relevant scope is skipped with the reason, and one character's failure does not stop the others. With no characters, these tests are skipped.
 
 Summary output (subtests hidden):
 
@@ -374,12 +438,14 @@ npm test
 | `EVE_WINGMAN_USER_AGENT_CONTACT` | Contact information added to the User-Agent |
 | `EVE_WINGMAN_TIMEZONE` | Time zone for `_local` fields, as an IANA name (default `Europe/Istanbul`; e.g. `UTC`, `Europe/Berlin`). If invalid, the default is used and a warning is written to stderr |
 
-## Installing on another computer
+## Another computer
 
-Tokens live only in the credential store of the computer where you logged in; they don't travel with the repo. On the new computer:
+Tokens live only in the credential store of the computer where you logged in. On a new computer do the [Quick start](#quick-start) again; your EVE application and its Client ID stay the same, so `eve-wingman setup --client-id <CLIENT_ID>` and one login per character are enough.
+
+## Development
 
 ```powershell
-git clone <REPO_URL> eve-wingman
+git clone https://github.com/AKuthan/eve-wingman.git
 ```
 
 ```powershell
@@ -390,17 +456,7 @@ cd eve-wingman
 npm install
 ```
 
-```powershell
-npm run build
-```
-
-```powershell
-node dist/cli.js setup --client-id <CLIENT_ID>
-```
-
-Then run `node dist/cli.js login` once per character (log out of EVE in the browser between accounts) and add the setting from
-"Connecting to Claude" with that computer's folder path. The client ID stays the same; there is no need to recreate the EVE
-application.
+`npm install` also builds (`npm run build`). Run the result with `node dist/cli.js <command>`, or point an MCP client at it with command `node` and the full path of `dist/cli.js` as the argument. `npm run pack:check` checks what `npm pack` would publish; `npm run mcpb` builds the Claude Desktop bundle for the operating system it runs on (the credential store add-on is a native module, so each system needs its own bundle).
 
 ## License
 

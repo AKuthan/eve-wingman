@@ -16,6 +16,7 @@ import { DEFAULT_MAILS, MAX_MAILS, mail } from "./mail.js";
 import { DEFAULT_JUMPS, DEFAULT_MINUTES, MAX_WATCH, radarScan, radarSettings } from "./radar.js";
 import { MAX_AVOID, MAX_ROUTES, pilotIntel, routeThreat, systemThreat } from "./intel.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
+import { registerOnboardingTool } from "./onboarding.js";
 
 function result(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
@@ -30,7 +31,7 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     { name: APP_NAME, version: APP_VERSION },
     {
       instructions:
-        "Timestamps: every UTC time field (expiry_time, finish_date, end_date, issued, expires, last_update, date_issued ...) has a twin with a _local suffix in the user's time zone, named by the top-level timezone field. Quote the _local times to the user.",
+        "Timestamps: every UTC time field (expiry_time, finish_date, end_date, issued, expires, last_update, date_issued ...) has a twin with a _local suffix in the user's time zone, named by the top-level timezone field. Quote the _local times to the user. Setup: when the user wants to set up, connect or log in, or a tool reports that nothing is set up or no character is logged in, call the setup tool and guide the user through its next_step.",
     },
   );
 
@@ -593,6 +594,8 @@ export function buildServer(ctx: Context = createContext()): McpServer {
       }
     },
   );
+
+  registerOnboardingTool(server, ctx);
 
   return server;
 }

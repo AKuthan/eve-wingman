@@ -42,6 +42,14 @@ export interface AppConfig {
 export const APP_NAME = "eve-wingman";
 export const APP_VERSION = "0.1.0";
 export const DEFAULT_CALLBACK_PORT = 8642;
+/**
+ * Public client ID of a shared "EVE Wingman" EVE SSO application. The login uses PKCE, so there is no
+ * client secret and this value is not one. While it is empty every installation registers its own
+ * application; once the maintainer fills it in, nobody has to. EVE_CLIENT_ID and the config still win.
+ * The application must carry every scope in SCOPES and the callback URL
+ * http://localhost:8642/callback (DEFAULT_CALLBACK_PORT).
+ */
+export const DEFAULT_CLIENT_ID = "";
 /** All read-only. Changing this list means every character must run `eve-wingman login` again. */
 export const SCOPES = [
   "esi-planets.manage_planets.v1",
@@ -74,10 +82,12 @@ export const PROFILE_SCOPES: Record<Profile, readonly Scope[]> = {
 
 /**
  * The saved profile. Without one, an installation that already has a client ID or characters predates
- * profiles and stays on full; a new one gets pi, so nobody is asked for more than they need.
+ * profiles and stays on full; a new one with its own application gets pi, so nobody is asked for more
+ * than they need.
  */
-export function resolveProfile(cfg: AppConfig): Profile {
-  if (cfg.profile === undefined) return cfg.clientId || cfg.characters.length ? "full" : "pi";
+export function resolveProfile(cfg: AppConfig, opts: ClientIdOptions = {}): Profile {
+  // The built-in application already carries every scope, so a new installation on it gets everything.
+  if (cfg.profile === undefined) return cfg.clientId || cfg.characters.length || clientIdSource(cfg, opts) === "builtin" ? "full" : "pi";
   if (!PROFILES.includes(cfg.profile)) throw new Error(`Unknown profile "${cfg.profile}" in the config; expected ${PROFILES.join(" or ")}.`);
   return cfg.profile;
 }
@@ -258,12 +268,36 @@ export async function saveConfig(cfg: AppConfig): Promise<void> {
   await fs.rename(tmp, configFile());
 }
 
-export function resolveClientId(cfg: AppConfig): string {
-  const id = process.env.EVE_CLIENT_ID ?? cfg.clientId;
+export interface ClientIdOptions {
+  env?: NodeJS.ProcessEnv;
+  /** Stands in for DEFAULT_CLIENT_ID (tests). */
+  builtin?: string;
+}
+
+export type ClientIdSource = "env" | "config" | "builtin";
+
+/**
+ * EVE_CLIENT_ID, unless it is empty or an unfilled "${user_config.client_id}" placeholder: the Claude
+ * Desktop bundle passes its optional setting through this variable.
+ */
+const envClientId = (env: NodeJS.ProcessEnv): string | undefined => {
+  const id = env.EVE_CLIENT_ID?.trim();
+  return id && !id.startsWith("${") ? id : undefined;
+};
+
+/** Where the client ID comes from; undefined when there is none. */
+export function clientIdSource(cfg: AppConfig, opts: ClientIdOptions = {}): ClientIdSource | undefined {
+  if (envClientId(opts.env ?? process.env)) return "env";
+  if (cfg.clientId) return "config";
+  return (opts.builtin ?? DEFAULT_CLIENT_ID) ? "builtin" : undefined;
+}
+
+export function resolveClientId(cfg: AppConfig, opts: ClientIdOptions = {}): string {
+  const id = envClientId(opts.env ?? process.env) || cfg.clientId || (opts.builtin ?? DEFAULT_CLIENT_ID);
   if (!id) {
     throw new Error(
-      "No EVE SSO client ID configured. Register an application at https://developers.eveonline.com/applications " +
-        "and run `eve-wingman setup --client-id <id>` (or set EVE_CLIENT_ID).",
+      "EVE Wingman is not set up yet: no EVE application (client ID) is configured. " +
+        'Ask your AI client to "set up EVE Wingman" (the `setup` tool), or run `npx eve-wingman` in a terminal for a guided setup.',
     );
   }
   return id;
