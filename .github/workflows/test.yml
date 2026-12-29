@@ -20,8 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 18.12 is the oldest supported version (package.json "engines").
-        node: ["18.12", "22"]
+        # 22 is the oldest supported version (package.json "engines").
+        node: ["22", "26"]
     steps:
       - uses: actions/checkout@v7
         with:
