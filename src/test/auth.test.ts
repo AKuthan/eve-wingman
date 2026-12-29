@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type CryptoKey, SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
-import { verifyTokenWithKeys } from "../auth.js";
+import { cachedTokenUsable, verifyTokenWithKeys } from "../auth.js";
 
 const CLIENT_ID = "test-client-id";
 const KID = "JWT-Signature-Key";
@@ -72,4 +72,17 @@ test("tokens that must be refused", async (t) => {
     const [, p] = (await sign()).split(".");
     return [Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url"), p, ""].join(".");
   });
+});
+
+test("a cached token is dropped when it is about to expire or the character logged in again", () => {
+  const now = Date.parse("2026-12-29T11:00:00Z");
+  const login = "2026-12-29T10:00:00.000Z";
+  const cached = { token: "t", exp: now + 10 * 60_000, login };
+  assert.equal(cachedTokenUsable(cached, { addedAt: login }, now), true);
+  assert.equal(cachedTokenUsable(undefined, { addedAt: login }, now), false);
+  assert.equal(cachedTokenUsable({ ...cached, exp: now + 30_000 }, { addedAt: login }, now), false, "less than a minute left");
+  // `eve-wingman login` ran in another process: the record is newer than the cached token.
+  assert.equal(cachedTokenUsable(cached, { addedAt: "2026-12-29T10:54:08.310Z" }, now), false);
+  // Logged out elsewhere: nothing to compare with, the caller no longer lists the character.
+  assert.equal(cachedTokenUsable(cached, undefined, now), true);
 });
