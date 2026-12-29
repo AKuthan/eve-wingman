@@ -248,7 +248,7 @@ test("wallet: balances per character and total; failures isolated", async () => 
   assert.equal(one.total, 1000);
 });
 
-test("market_orders: names, expiry, Jita comparison, structure names and negative cache", async () => {
+test("market_orders: names, expiry, order-book comparison, structure names and negative cache", async () => {
   const { ctx, calls, unmatched } = fakeContext(handler, [DANA, ELI, GUS]);
   const r = await marketOrders(ctx);
   assert.deepEqual(unmatched, []);
@@ -262,6 +262,8 @@ test("market_orders: names, expiry, Jita comparison, structure names and negativ
   assert.equal(bactSell.location, NAMES[JITA]);
   assert.equal(bactSell.best_price, 100);
   assert.equal(bactSell.outbid, true);
+  assert.equal(bactSell.outbid_by, 10);
+  assert.equal(bactSell.orders_ahead, 2, "Eli's order and one more; the cheaper one in Amarr does not count");
   assert.equal(bactSell.expires, "2027-02-18T12:00:00Z", "issued + 90 days");
   assert.equal(bactSell.expires_local, "2027-02-18T15:00:00+03:00");
   assert.equal(bactSell.issued, "2026-11-20T12:00:00Z", "UTC field kept");
@@ -277,9 +279,12 @@ test("market_orders: names, expiry, Jita comparison, structure names and negativ
 
   const keep = find(dana, "Tritanium", "sell", "Jita - Fake Keepstar");
   assert.ok(keep, "structure name resolved with Dana's token");
-  assert.ok(!("best_price" in keep) && !("outbid" in keep), "no comparison outside Jita 4-4");
+  assert.equal(keep.outbid, null, "structure without public orders: not compared");
+  assert.equal(keep.best_price, null);
+  assert.match(keep.compare_unavailable, /not public/);
   const amarr = find(dana, "Tritanium", "sell", NAMES[AMARR]);
-  assert.ok(amarr && !("outbid" in amarr));
+  assert.equal(amarr.outbid, false, "NPC station elsewhere is compared too; the cheaper Jita order does not count");
+  assert.equal(amarr.best_price, 4.4);
   assert.equal(find(dana, "Pyerite", "sell").location, `Structure #${LOCKED}`, "403 structure falls back");
 
   // Eli lacks esi-universe.read_structures.v1: no structure request with his token (the handler
@@ -290,7 +295,7 @@ test("market_orders: names, expiry, Jita comparison, structure names and negativ
   assert.equal(eliBact.outbid, false, "an equal price elsewhere in the book is not an outbid");
 
   const bookCalls = calls.filter((c) => c.path === "/markets/10000002/orders").map((c) => c.query.get("type_id"));
-  assert.deepEqual(bookCalls.sort(), ["2393", "34"], "one order-book request per type across characters");
+  assert.deepEqual(bookCalls.sort(), ["2393", "34", "35"], "one order-book request per region and type across characters and orders");
 
   // The 403 structure is tried once with each character that has the scope (Dana, then Gus;
   // never Eli) and negatively cached per pair: a second call does not ask again.

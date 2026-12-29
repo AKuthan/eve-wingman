@@ -1,16 +1,17 @@
 import type { CharacterRecord, Scope } from "./config.js";
 import type { StructureAccess } from "./names.js";
 import { localTimeZone, toLocal } from "./time.js";
+import { compareOrder } from "./orderCompare.js";
 import {
   type Context,
   type MarketOrder,
-  JITA_44_STATION_ID,
   authOpts,
   findCharacters,
   hoursUntil,
   PLEX_TYPE_ID,
-  jitaOrderBook,
+  marketRegionId,
   perCharacter,
+  regionOrderBook,
   requireScope,
   round,
 } from "./tools.js";
@@ -136,13 +137,15 @@ interface CharacterOrder {
 }
 
 export async function marketOrders(ctx: Context, character?: string) {
-  // One Jita order-book fetch per type, shared by all characters.
-  const books = new Map<number, Promise<MarketOrder[]>>();
-  const jitaBook = (typeId: number) => {
-    let p = books.get(typeId);
+  // One public order-book fetch per region / type pair, shared by all characters.
+  const books = new Map<string, Promise<MarketOrder[]>>();
+  const publicBook = (regionId: number, typeId: number) => {
+    const region = typeId === PLEX_TYPE_ID ? marketRegionId(typeId) : regionId;
+    const key = `${region}:${typeId}`;
+    let p = books.get(key);
     if (!p) {
-      p = jitaOrderBook(ctx, typeId).then((b) => b.jita);
-      books.set(typeId, p);
+      p = regionOrderBook(ctx, region, typeId);
+      books.set(key, p);
     }
     return p;
   };
@@ -175,13 +178,10 @@ export async function marketOrders(ctx: Context, character?: string) {
           ...(isBuy && { range: o.range, escrow: o.escrow ?? 0 }),
           ...(o.is_corporation && { is_corporation: true }),
         };
-        if (o.location_id !== JITA_44_STATION_ID && o.type_id !== PLEX_TYPE_ID) return row;
         try {
-          const book = (await jitaBook(o.type_id)).filter((x) => x.is_buy_order === isBuy);
-          const prices = book.map((x) => x.price).concat(o.price);
-          const best = isBuy ? Math.max(...prices) : Math.min(...prices);
-          const outbid = book.some((x) => x.order_id !== o.order_id && (isBuy ? x.price > o.price : x.price < o.price));
-          return { ...row, best_price: best, outbid };
+          const book = await publicBook(o.region_id, o.type_id);
+          const own = { order_id: o.order_id, type_id: o.type_id, location_id: o.location_id, price: o.price, is_buy: isBuy };
+          return { ...row, ...compareOrder(own, book) };
         } catch (err) {
           return { ...row, best_price: null, outbid: null, compare_error: (err as Error).message };
         }
@@ -192,7 +192,7 @@ export async function marketOrders(ctx: Context, character?: string) {
   });
   return {
     timezone: localTimeZone(),
-    note: "best_price / outbid compare only orders at Jita 4-4 against the current Jita 4-4 order book (cached up to 5 minutes); orders elsewhere are not compared. PLEX orders are compared with the global PLEX market wherever they are.",
+    note: "Every order is compared with the public order book of its region (cached up to 5 minutes). A sell order competes with the sell orders at the same station / structure; a buy order with the buy orders at the same location, region-wide ones, and wider-than-station ones in the same solar system (orders in other systems with a range in jumps are not counted). outbid true: best_price is the best competing price, outbid_by / outbid_by_percent how far it beats this order, orders_ahead / volume_ahead the competing orders with a better price. An equal price is not an outbid. compare_unavailable: the order is in a player structure whose market is not public, so nothing is known about its competitors. PLEX orders are compared with the global PLEX market wherever they are.",
     characters,
   };
 }
