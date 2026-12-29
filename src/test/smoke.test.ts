@@ -395,11 +395,13 @@ test(
   { skip: noChars },
   async () => {
     const r = await miningLedger(ctx);
+    // Read again: a login while the tests run changes the scopes the tool sees.
+    const now = (await loadConfig()).characters;
     for (const c of r.characters as any[]) {
-      const has = characters.find((x) => x.name === c.character)!.scopes.includes(MINING_SCOPE);
+      const has = now.find((x) => x.name === c.character)!.scopes.includes(MINING_SCOPE);
       if (!has) assert.match(c.error, /missing the .*mining.* scope.*eve-wingman login/s, c.character);
     }
-    if (characters.some((x) => !x.scopes.includes(MINING_SCOPE))) assert.match(r.login_note!, /developer page/);
+    if (now.some((x) => !x.scopes.includes(MINING_SCOPE))) assert.match(r.login_note!, /developer page/);
   },
 );
 

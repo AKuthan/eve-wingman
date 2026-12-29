@@ -269,14 +269,14 @@ export async function login(
   // old-scoped tokens back. From here to accessCache.set() nothing yields, so none can start.
   while (refreshing.has(info.characterId)) await refreshing.get(info.characterId)?.catch(() => {});
   saveRefreshToken(info.characterId, tokens.refresh_token);
-  accessCache.set(info.characterId, { token: tokens.access_token, exp: info.exp });
-
   const record: CharacterRecord = {
     id: info.characterId,
     name: info.name,
     scopes: info.scopes,
     addedAt: new Date().toISOString(),
   };
+  accessCache.set(info.characterId, { token: tokens.access_token, exp: info.exp, login: record.addedAt });
+
   const fresh = await loadConfig();
   // Saved with the first character: from then on the config alone no longer looks new.
   fresh.profile ??= profile;
@@ -295,13 +295,37 @@ export async function logout(character: CharacterRecord): Promise<void> {
 
 // ---- access token management -------------------------------------------------
 
-const accessCache = new Map<number, { token: string; exp: number }>();
+export interface CachedToken {
+  token: string;
+  /** Expiry, ms since the epoch. */
+  exp: number;
+  /** `addedAt` of the character's config record when the token was obtained. */
+  login?: string;
+}
+
+const accessCache = new Map<number, CachedToken>();
 const refreshing = new Map<number, Promise<string>>();
 
 /** Returns a valid access token, refreshing (and rotating the stored refresh token) when needed. */
+/**
+ * Whether a cached access token can still be used: it has at least a minute left and the
+ * character has not logged in again since it was obtained. A login from another process
+ * (`eve-wingman login` while the MCP server or the dashboard runs) rewrites the config
+ * record and the stored refresh token; the token cached here still has the old scopes, and
+ * ESI answers 401 for a scope the config already lists.
+ */
+export function cachedTokenUsable(cached: CachedToken | undefined, record: Pick<CharacterRecord, "addedAt"> | undefined, now = Date.now()): boolean {
+  if (!cached || cached.exp - 60_000 <= now) return false;
+  return !record || record.addedAt === cached.login;
+}
+
 export async function getAccessToken(characterId: number, cfg?: AppConfig): Promise<string> {
   const cached = accessCache.get(characterId);
-  if (cached && cached.exp - 60_000 > Date.now()) return cached.token;
+  if (cached && cached.exp - 60_000 > Date.now()) {
+    // Reading the config is cheap next to the ESI request the token is for.
+    const record = (cfg ?? (await loadConfig())).characters.find((c) => c.id === characterId);
+    if (cachedTokenUsable(cached, record)) return cached.token;
+  }
 
   let p = refreshing.get(characterId);
   if (!p) {
@@ -325,7 +349,11 @@ export async function getAccessToken(characterId: number, cfg?: AppConfig): Prom
       if (info.characterId !== characterId) throw new Error("Refreshed token belongs to a different character");
       // EVE SSO may rotate refresh tokens; always persist the latest one.
       if (tokens.refresh_token && tokens.refresh_token !== refreshToken) saveRefreshToken(characterId, tokens.refresh_token);
-      accessCache.set(characterId, { token: tokens.access_token, exp: info.exp });
+      accessCache.set(characterId, {
+        token: tokens.access_token,
+        exp: info.exp,
+        login: config.characters.find((c) => c.id === characterId)?.addedAt,
+      });
       return tokens.access_token;
     })().finally(() => refreshing.delete(characterId));
     refreshing.set(characterId, p);
