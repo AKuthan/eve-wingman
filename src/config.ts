@@ -40,7 +40,7 @@ export interface AppConfig {
 }
 
 export const APP_NAME = "eve-wingman";
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = "0.2.0";
 export const DEFAULT_CALLBACK_PORT = 8642;
 /**
  * Public client ID of a shared "EVE Wingman" EVE SSO application. The login uses PKCE, so there is no
@@ -67,6 +67,9 @@ export const SCOPES = [
   "esi-characters.read_blueprints.v1",
   "esi-mail.read_mail.v1",
   "esi-contracts.read_character_contracts.v1",
+  "esi-characters.read_notifications.v1",
+  "esi-killmails.read_killmails.v1",
+  "esi-industry.read_character_mining.v1",
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];

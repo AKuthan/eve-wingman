@@ -1,6 +1,6 @@
 {
   "name": "eve-wingman",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "EVE Online on your own PC for Claude, Cursor and VS Code: a read-only MCP server (PI, skills, wallet, market, industry, kill radar) with a local dashboard",
   "type": "module",
   "bin": {
@@ -14,15 +14,15 @@
     "web"
   ],
   "engines": {
-    "node": ">=18.12"
+    "node": ">=22"
   },
   "scripts": {
     "build": "node scripts/clean.mjs && tsc -p tsconfig.json",
     "prepare": "npm run build",
     "start": "node dist/cli.js",
     "login": "node dist/cli.js login",
-    "test": "npm run build && node --test dist/test/",
-    "test:verbose": "npm run build && node dist/test/time.test.js && node dist/test/config.test.js && node dist/test/onboarding.test.js && node dist/test/pi.test.js && node dist/test/piSim.test.js && node dist/test/commitment.test.js && node dist/test/market.test.js && node dist/test/character.test.js && node dist/test/blueprints.test.js && node dist/test/blueprintCost.test.js && node dist/test/activity.test.js && node dist/test/standings.test.js && node dist/test/lp.test.js && node dist/test/appraise.test.js && node dist/test/buyback.test.js && node dist/test/intel.test.js && node dist/test/notify.test.js && node dist/test/radar.test.js && node dist/test/dashboard.test.js && node dist/test/smoke.test.js",
+    "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "test:verbose": "npm run build && node dist/test/time.test.js && node dist/test/config.test.js && node dist/test/onboarding.test.js && node dist/test/auth.test.js && node dist/test/pi.test.js && node dist/test/piSim.test.js && node dist/test/commitment.test.js && node dist/test/market.test.js && node dist/test/character.test.js && node dist/test/skillPlan.test.js && node dist/test/blueprints.test.js && node dist/test/mining.test.js && node dist/test/blueprintCost.test.js && node dist/test/activity.test.js && node dist/test/income.test.js && node dist/test/standings.test.js && node dist/test/notifications.test.js && node dist/test/killmails.test.js && node dist/test/lp.test.js && node dist/test/appraise.test.js && node dist/test/buyback.test.js && node dist/test/intel.test.js && node dist/test/notify.test.js && node dist/test/radar.test.js && node dist/test/dashboard.test.js && node dist/test/mcpTools.test.js && node dist/test/smoke.test.js",
     "pack:check": "node scripts/check-package.mjs",
     "prepublishOnly": "npm test && node scripts/check-package.mjs",
     "mcpb": "node scripts/build-mcpb.mjs"
@@ -52,11 +52,11 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@napi-rs/keyring": "^2.1.3",
-    "jose": "^5.10.0",
+    "jose": "^6.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^18.19.130",
-    "typescript": "^5.9.3"
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
   }
 }

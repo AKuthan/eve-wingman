@@ -10,6 +10,12 @@ const tag = '<html lang="en">';
 const html = readFileSync(`${web}index.html`, "utf8");
 if (!html.includes(tag)) throw new Error(`web/index.html does not contain ${tag}`);
 
+// The demo shows every panel: a sample without these would leave the newest ones empty.
+const sample = JSON.parse(readFileSync(`${web}sample-summary.json`, "utf8"));
+for (const key of ["notifications", "losses"]) {
+  if (!Array.isArray(sample[key]?.characters)) throw new Error(`web/sample-summary.json has no ${key} example`);
+}
+
 rmSync(site, { recursive: true, force: true });
 cpSync(web, site, { recursive: true });
 writeFileSync(`${site}index.html`, html.replace(tag, '<html lang="en" data-demo>'));

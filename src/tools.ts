@@ -52,6 +52,9 @@ export interface MarketOrder {
   volume_remain: number;
   /** Smallest amount the order trades at once. */
   min_volume?: number;
+  /** Buy orders: "station", "solarsystem", "region" or a number of jumps ("1" ... "40"). */
+  range?: string;
+  system_id?: number;
 }
 
 export interface JitaQuote {
@@ -74,13 +77,19 @@ export interface JitaPrice extends JitaQuote {
 export const marketRegionId = (typeId: number) => (typeId === PLEX_TYPE_ID ? PLEX_REGION_ID : THE_FORGE_REGION_ID);
 
 /**
+ * Public orders for one type in one region (buy and sell). Orders in player structures
+ * are included only when the structure's market is public. The ESI client caches each
+ * region / type pair for as long as ESI allows (5 minutes).
+ */
+export const regionOrderBook = (ctx: Context, regionId: number, typeId: number): Promise<MarketOrder[]> =>
+  ctx.esi.getAllPages<MarketOrder>(`/markets/${regionId}/orders`, { query: { order_type: "all", type_id: typeId } });
+
+/**
  * All The Forge orders for one type, and the subset at Jita 4-4. For PLEX both are the
  * whole global PLEX market: its orders can be filled from any station.
  */
 export async function jitaOrderBook(ctx: Context, typeId: number): Promise<{ region: MarketOrder[]; jita: MarketOrder[] }> {
-  const region = await ctx.esi.getAllPages<MarketOrder>(`/markets/${marketRegionId(typeId)}/orders`, {
-    query: { order_type: "all", type_id: typeId },
-  });
+  const region = await regionOrderBook(ctx, marketRegionId(typeId), typeId);
   const jita = region.filter((o) => o.type_id === typeId && (typeId === PLEX_TYPE_ID || o.location_id === JITA_44_STATION_ID));
   return { region, jita };
 }

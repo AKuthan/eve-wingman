@@ -158,7 +158,7 @@ const STRINGS = {
     blueprints_runs: (n) => (n === 1 ? "1 run" : `${n} runs`),
     blueprints_filter: "Filter by name",
     blueprints_no_match: "No blueprint matches the filter.",
-    blueprints_truncated: (n) => `Only the first ${n} rows are shown; ask the blueprints tool with a search for the rest.`,
+    blueprints_truncated: (n) => `Only the first ${n} rows are shown; ask the industry tool (view blueprints) with a search for the rest.`,
 
     cost_title: "Blueprint profit",
     cost_basis_label: "Product sold",
@@ -197,6 +197,18 @@ const STRINGS = {
     clones_implant_count: (n) => (n === 0 ? "no implants" : n === 1 ? "1 implant" : `${n} implants`),
     clones_ready_count: (n) => `${n} ready`,
     clones_no_chars: "No characters.",
+    mining_title: "Mining (30 days)",
+    mining_no_chars: "No characters.",
+    mining_none: "Nothing mined in the last 30 days.",
+    mining_units: (n) => `${n} units`,
+    mining_value: "Jita sell value",
+    mining_buy_value: "Jita buy value",
+    mining_days: "Days mined",
+    mining_last: "Last mined",
+    mining_ores: "Ores",
+    mining_recent: "Recent days",
+    mining_unpriced: (names) => `No Jita price for: ${names}`,
+    mining_total: (isk) => `${isk} ISK`,
 
     trading_title: "Trading",
     trading_days: (n) => `last ${n} days`,
@@ -214,6 +226,19 @@ const STRINGS = {
     trading_col_char: "Character",
     trading_col_tx: "Trades",
     trading_none: "No market sales in this period.",
+
+    income_title: "Income by source",
+    income_in: "Income",
+    income_out: "Expenses",
+    income_net: "Net",
+    income_isk_hour: "Bounty ISK / hour",
+    income_isk_hour_hint: "Estimate from bounty payout times (one payout about every 20 minutes), not from time actually played.",
+    income_col_source: "Source",
+    income_groups: { bounties: "Bounties", missions: "Missions", market: "Market", contracts: "Contracts", planetary: "Planetary", industry: "Industry", insurance: "Insurance", own_transfers: "Between own characters (not counted)", other: "Other" },
+    income_none: "No wallet journal entries in this period.",
+    income_bounty_line: (ticks, sessions, hours) => `${ticks} bounty payouts in ${sessions} sessions (about ${hours} h)`,
+    income_best_tick: (isk, system) => `best payout ${isk} ISK${system ? ` in ${system}` : ""}`,
+    income_systems: (list) => `systems: ${list}`,
 
     market_title: "Market prices",
     market_input_label: "Items to price",
@@ -299,6 +324,36 @@ const STRINGS = {
     radar_note: "Positions come from the game's Local chat logs on this PC. zKillboard receives a kill some minutes after it happens, so this shows where hostiles were just active, not who is in local now.",
     alert_radar: (n) => (n === 1 ? "1 kill nearby" : `${n} kills nearby`),
     alert_radar_priority: "Watched pilot nearby",
+    alert_notifications: (n) => (n === 1 ? "1 notification" : `${n} notifications`),
+    alert_losses: (n) => (n === 1 ? "1 loss today" : `${n} losses today`),
+    notif_title: "Notifications",
+    notif_count: (n) => (n === 1 ? "1 needs attention" : `${n} need attention`),
+    notif_window: (days) => `last ${days} days`,
+    notif_none: "Nothing needs attention.",
+    notif_other: (n) => (n === 1 ? "1 other notification" : `${n} other notifications`),
+    notif_ago: (age) => `${age} ago`,
+    notif_by: "By",
+    notif_war: (by, against) => `${by} → ${against}`,
+    notif_health: (s, a, h) => `Shield ${s} · Armor ${a} · Hull ${h}`,
+    notif_shield: (s) => `Shield ${s}`,
+    notif_timer: { reinforce_exit_time: "Reinforcement ends", timer_end_time: "Timer ends", ready_time: "Ready", auto_time: "Fractures by itself", start_time: "Starts", decloak_time: "Nodes appear" },
+    notif_passed: "passed",
+    notif_category: { structure: "Structure", war: "War", customs_office: "Customs office", corporation: "Corporation", sovereignty: "Sovereignty", moon: "Moon mining", other: "Other" },
+    notif_titles: {},
+    notif_note: "Read from the game every 10 minutes at most. Text in quotes was written by another player.",
+    losses_title: "Recent losses",
+    losses_none: "No losses.",
+    losses_window: (days) => `last ${days} days`,
+    losses_total: (isk) => `${isk} ISK lost`,
+    losses_final_blow: "Final blow",
+    losses_attackers: (n) => (n === 1 ? "1 attacker" : `${n} attackers`),
+    losses_value: "Estimated value",
+    losses_hull: "Hull",
+    losses_dropped: "Dropped",
+    losses_unpriced: "No Jita price",
+    losses_slot: { high: "High slots", mid: "Mid slots", low: "Low slots", rig: "Rigs", subsystem: "Subsystems", drones: "Drones", implants: "Implants", cargo: "Cargo" },
+    losses_dropped_qty: (n) => `${n} dropped`,
+    losses_note: "Value at current Jita sell prices, not at the time of the loss. Open a loss to see what was fitted.",
     alert_contracts: (n) => (n === 1 ? "1 contract to accept" : `${n} contracts to accept`),
 
     lang_label: "Language",
@@ -309,18 +364,22 @@ const STRINGS = {
     orders_sell_value: "Sell orders",
     orders_buy_escrow: "Buy orders (escrow)",
     orders_outbid: "Outbid",
-    orders_outbid_hint: "Orders at Jita 4-4 that no longer have the best price.",
+    orders_outbid_hint: "Orders that a competing order at the same station or structure beats on price.",
     orders_col_item: "Item",
     orders_col_side: "Side",
     orders_col_price: "Price",
     orders_col_left: "Left",
-    orders_col_status: "Jita 4-4",
+    orders_col_status: "Order book",
     orders_col_expires: "Expires in",
     orders_side: { sell: "Sell", buy: "Buy" },
     orders_best: "Best price",
     orders_outbid_by: (price) => `Outbid: ${price}`,
+    orders_ahead: (n) => (n === 1 ? "1 order ahead" : `${n} orders ahead`),
+    orders_outbid_detail: (diff, percent, volume) => `Beaten by ${diff} (${percent}%); ${volume} units ahead`,
+    orders_unavailable: "No comparison",
+    orders_unavailable_hint: "This structure's market is not public, so competing orders cannot be read.",
     orders_corp: "corp",
-    orders_note: "Only orders at Jita 4-4 are compared with the order book (PLEX orders with the global PLEX market).",
+    orders_note: "Each order is compared with the public orders for the same item at the same station or structure; an equal price does not count as outbid. Buy orders also compete with region-wide orders and wider orders in the same system. PLEX orders are compared with the global PLEX market.",
     alert_orders: (n) => (n === 1 ? "1 order outbid" : `${n} orders outbid`),
 
     commit_title: "Weekly commitment",
@@ -539,7 +598,7 @@ const STRINGS = {
     blueprints_runs: (n) => `${n} run`,
     blueprints_filter: "Ada göre filtrele",
     blueprints_no_match: "Filtreye uyan blueprint yok.",
-    blueprints_truncated: (n) => `Yalnızca ilk ${n} satır gösteriliyor; gerisi için blueprints aracına arama ile sorun.`,
+    blueprints_truncated: (n) => `Yalnızca ilk ${n} satır gösteriliyor; gerisi için industry aracına (view blueprints) arama ile sorun.`,
 
     cost_title: "Blueprint kârı",
     cost_basis_label: "Ürünün satışı",
@@ -577,6 +636,18 @@ const STRINGS = {
     clones_implant_count: (n) => (n === 0 ? "implant yok" : `${n} implant`),
     clones_ready_count: (n) => `${n} hazır`,
     clones_no_chars: "Karakter yok.",
+    mining_title: "Madencilik (30 gün)",
+    mining_no_chars: "Karakter yok.",
+    mining_none: "Son 30 günde maden kazılmamış.",
+    mining_units: (n) => `${n} birim`,
+    mining_value: "Jita satış değeri",
+    mining_buy_value: "Jita alış değeri",
+    mining_days: "Kazılan gün",
+    mining_last: "Son kazı",
+    mining_ores: "Cevherler",
+    mining_recent: "Son günler",
+    mining_unpriced: (names) => `Jita fiyatı yok: ${names}`,
+    mining_total: (isk) => `${isk} ISK`,
 
     trading_title: "Ticaret",
     trading_days: (n) => `son ${n} gün`,
@@ -593,6 +664,19 @@ const STRINGS = {
     trading_col_char: "Karakter",
     trading_col_tx: "İşlem",
     trading_none: "Bu dönemde pazar satışı yok.",
+
+    income_title: "Kaynağa göre gelir",
+    income_in: "Gelir",
+    income_out: "Gider",
+    income_net: "Net",
+    income_isk_hour: "Bounty ISK / saat",
+    income_isk_hour_hint: "Bounty ödeme saatlerinden tahmin (yaklaşık 20 dakikada bir ödeme); gerçekten oynanan süre değil.",
+    income_col_source: "Kaynak",
+    income_groups: { bounties: "Bounty", missions: "Görevler", market: "Pazar", contracts: "Kontratlar", planetary: "Gezegen (PI)", industry: "Endüstri", insurance: "Sigorta", own_transfers: "Kendi karakterler arası (sayılmaz)", other: "Diğer" },
+    income_none: "Bu dönemde cüzdan kaydı yok.",
+    income_bounty_line: (ticks, sessions, hours) => `${sessions} oturumda ${ticks} bounty ödemesi (yaklaşık ${hours} saat)`,
+    income_best_tick: (isk, system) => `en iyi ödeme ${isk} ISK${system ? ` (${system})` : ""}`,
+    income_systems: (list) => `sistemler: ${list}`,
 
     market_title: "Pazar fiyatları",
     market_input_label: "Fiyatı sorulacak ürünler",
@@ -677,6 +761,74 @@ const STRINGS = {
     radar_note: "Konumlar bu bilgisayardaki oyunun Local sohbet log'larından gelir. zKillboard bir kill'i olaydan birkaç dakika sonra alır; yani burası düşmanların az önce nerede aktif olduğunu gösterir, şu an local'de kim olduğunu değil.",
     alert_radar: (n) => `yakında ${n} kill`,
     alert_radar_priority: "İzlenen pilot yakında",
+    alert_notifications: (n) => `${n} bildirim`,
+    alert_losses: (n) => `bugün ${n} kayıp`,
+    notif_title: "Bildirimler",
+    notif_count: (n) => `${n} dikkat istiyor`,
+    notif_window: (days) => `son ${days} gün`,
+    notif_none: "Dikkat isteyen bir şey yok.",
+    notif_other: (n) => `${n} diğer bildirim`,
+    notif_ago: (age) => `${age} önce`,
+    notif_by: "Kim",
+    notif_war: (by, against) => `${by} → ${against}`,
+    notif_health: (s, a, h) => `Kalkan ${s} · Zırh ${a} · Gövde ${h}`,
+    notif_shield: (s) => `Kalkan ${s}`,
+    notif_timer: { reinforce_exit_time: "Reinforce bitişi", timer_end_time: "Sayaç bitişi", ready_time: "Hazır", auto_time: "Kendiliğinden kırılır", start_time: "Başlangıç", decloak_time: "Node'lar çıkar" },
+    notif_passed: "geçti",
+    notif_category: { structure: "Yapı", war: "Savaş", customs_office: "Gümrük ofisi", corporation: "Şirket", sovereignty: "Sov", moon: "Ay madenciliği", other: "Diğer" },
+    notif_titles: {
+      StructureUnderAttack: "Yapı saldırı altında",
+      StructureLostShields: "Yapı kalkanını kaybetti (reinforced)",
+      StructureLostArmor: "Yapı zırhını kaybetti (reinforced)",
+      StructureDestroyed: "Yapı yok edildi",
+      StructureFuelAlert: "Yapının yakıtı azaldı",
+      StructureWentLowPower: "Yapı düşük güce geçti",
+      StructureServicesOffline: "Yapı servisleri kapandı",
+      StructureUnanchoring: "Yapı sökülüyor",
+      TowerAlertMsg: "Starbase saldırı altında",
+      TowerResourceAlertMsg: "Starbase yakıtı azaldı",
+      OrbitalAttacked: "Gümrük ofisi saldırı altında",
+      OrbitalReinforced: "Gümrük ofisi reinforced",
+      WarDeclared: "Savaş ilan edildi",
+      DeclareWar: "Savaş ilan edildi",
+      CorpWarDeclaredMsg: "Şirkete savaş ilan edildi",
+      CorpWarDeclaredV2: "Şirkete savaş ilan edildi",
+      AllWarDeclaredMsg: "İttifaka savaş ilan edildi",
+      AllianceWarDeclaredV2: "İttifaka savaş ilan edildi",
+      CorpWarFightingLegalMsg: "Savaş: çatışma artık serbest",
+      CorpBecameWarEligible: "Şirkete artık savaş ilan edilebilir",
+      CorpAppNewMsg: "Yeni şirket başvurusu",
+      CorpAppInvitedMsg: "Şirkete davet",
+      CorpAppAcceptMsg: "Şirket başvurusu kabul edildi",
+      CorpAppRejectMsg: "Şirket başvurusu reddedildi",
+      CharAppAcceptMsg: "Başvuran şirkete katıldı",
+      CharAppWithdrawMsg: "Başvuru geri çekildi",
+      CharLeftCorpMsg: "Üye şirketten ayrıldı",
+      CorpKicked: "Şirketten atıldı",
+      CorpNewCEOMsg: "Yeni şirket CEO'su",
+      SovStructureReinforced: "Sov yapısı reinforced",
+      SovStructureDestroyed: "Sov yapısı yok edildi",
+      EntosisCaptureStarted: "Entosis başladı",
+      MoonminingExtractionStarted: "Ay çıkarması başladı",
+      MoonminingExtractionFinished: "Ay çıkarması kırılmaya hazır",
+      MoonminingAutomaticFracture: "Ay parçası kendiliğinden kırıldı",
+      MoonminingExtractionCancelled: "Ay çıkarması iptal edildi",
+      MoonminingLaserFired: "Ay parçası kırıldı",
+    },
+    notif_note: "Oyundan en sık 10 dakikada bir okunur. Tırnak içindeki yazıyı başka bir oyuncu yazmıştır.",
+    losses_title: "Son kayıplar",
+    losses_none: "Kayıp yok.",
+    losses_window: (days) => `son ${days} gün`,
+    losses_total: (isk) => `${isk} ISK kayıp`,
+    losses_final_blow: "Son vuruş",
+    losses_attackers: (n) => `${n} saldırgan`,
+    losses_value: "Tahmini değer",
+    losses_hull: "Gövde",
+    losses_dropped: "Düşen",
+    losses_unpriced: "Jita fiyatı yok",
+    losses_slot: { high: "High slotlar", mid: "Mid slotlar", low: "Low slotlar", rig: "Rigler", subsystem: "Subsystem'ler", drones: "Drone'lar", implants: "İmplantlar", cargo: "Kargo" },
+    losses_dropped_qty: (n) => `${n} düştü`,
+    losses_note: "Değer, kayıp anındaki değil şimdiki Jita satış fiyatlarıyladır. Fiti görmek için kaybı açın.",
     alert_contracts: (n) => `kabul bekleyen ${n} kontrat`,
 
     lang_label: "Dil",
@@ -687,18 +839,22 @@ const STRINGS = {
     orders_sell_value: "Satış emirleri",
     orders_buy_escrow: "Alış emirleri (escrow)",
     orders_outbid: "Geçilen",
-    orders_outbid_hint: "Jita 4-4'te artık en iyi fiyatta olmayan emirler.",
+    orders_outbid_hint: "Aynı istasyon veya yapıdaki rakip bir emrin fiyatta geçtiği emirler.",
     orders_col_item: "Ürün",
     orders_col_side: "Yön",
     orders_col_price: "Fiyat",
     orders_col_left: "Kalan",
-    orders_col_status: "Jita 4-4",
+    orders_col_status: "Emir defteri",
     orders_col_expires: "Kalan süre",
     orders_side: { sell: "Satış", buy: "Alış" },
     orders_best: "En iyi fiyat",
     orders_outbid_by: (price) => `Geçildi: ${price}`,
+    orders_ahead: (n) => `${n} emir önde`,
+    orders_outbid_detail: (diff, percent, volume) => `${diff} (%${percent}) farkla geçildi; önde ${volume} adet var`,
+    orders_unavailable: "Karşılaştırılamıyor",
+    orders_unavailable_hint: "Bu yapının pazarı herkese açık değil; rakip emirler okunamıyor.",
     orders_corp: "corp",
-    orders_note: "Yalnızca Jita 4-4'teki emirler emir defteriyle karşılaştırılır (PLEX emirleri küresel PLEX pazarıyla).",
+    orders_note: "Her emir, aynı ürünün aynı istasyon veya yapıdaki herkese açık emirleriyle karşılaştırılır; eşit fiyat geçilme sayılmaz. Alış emirleri ayrıca bölge menzilli emirlerle ve aynı sistemdeki daha geniş menzilli emirlerle yarışır. PLEX emirleri küresel PLEX pazarıyla karşılaştırılır.",
     alert_orders: (n) => `${n} emir geçildi`,
 
     commit_title: "Haftalık taahhüt",
@@ -899,13 +1055,15 @@ const parseMs = (iso) => {
 
 // ---- sample-mode time shift ---------------------------------------------------------
 
-const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update|^time|^since|^last_seen|^issued|^expires|^week_start|^week_end|^newest|^oldest)(_local)?$/;
+const TIME_KEY = /(^generated_at|^timestamp|^as_of|^full_at|_time|_date|^date|^date_[a-z]+?|^last_update|^time|^since|^last_seen|^issued|^expires|^week_start|^week_end|^newest|^oldest)(_local)?$/;
 
 /** Re-renders an offset ISO string shifted by `delta` ms, keeping its UTC offset. */
 function shiftIso(iso, delta) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return iso;
   const shifted = t + delta;
+  // A date without a time (mining ledger days) moves by whole days and stays a date.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return new Date(t + Math.round(delta / 86_400_000) * 86_400_000).toISOString().slice(0, 10);
   if (iso.endsWith("Z")) return new Date(shifted).toISOString().replace(/\.\d{3}Z$/, "Z");
   const off = iso.slice(-6); // "+03:00"
   const sign = off[0] === "-" ? -1 : 1;
@@ -1606,6 +1764,64 @@ function renderClones(cl) {
   });
 }
 
+const dayFmt = new Intl.DateTimeFormat(LANG, { day: "numeric", month: "short", weekday: "short", timeZone: "UTC" });
+/** "Mon, Dec 28" for a ledger date ("YYYY-MM-DD", an EVE day in UTC). */
+const formatDay = (date) => {
+  const t = typeof date === "string" ? Date.parse(`${date}T00:00:00Z`) : NaN;
+  return Number.isNaN(t) ? String(date ?? "?") : dayFmt.format(t);
+};
+const MINING_ORES = 4;
+const MINING_DAYS = 5;
+
+function renderMining(mi) {
+  setSection("mining", S.mining_title, () => {
+    const err = sectionError(mi);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(mi);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    if (!chars.length) return { nodes: [el("div", { class: "empty" }, S.mining_no_chars)] };
+
+    const isk = (n) => (typeof n === "number" ? S.mining_total(iskShort(n)) : "?");
+    const qty = (n) => (typeof n === "number" ? qtyFmt.format(n) : "?");
+    const line = (label, quantity, value) =>
+      el("div", { class: "job" },
+        el("div", { class: "job-top" }, el("span", { class: "product" }, label), el("span", { class: "num" }, isk(value))),
+        el("div", { class: "job-meta" }, S.mining_units(qty(quantity))));
+    const cards = el("div", { class: "cards" });
+    for (const c of chars) {
+      if (!isObj(c)) continue;
+      if (typeof c.error === "string") {
+        cards.append(errorCard(c));
+        continue;
+      }
+      const card = el("div", { class: "card" });
+      const mined = typeof c.total_quantity === "number" && c.total_quantity > 0;
+      card.append(el("div", { class: "card-title" }, el("span", { class: "name" }, charName(c)),
+        mined ? el("span", { class: "badge badge-green" }, isk(c.sell_value)) : null));
+      if (!mined) {
+        card.append(el("div", { class: "empty" }, S.mining_none));
+        cards.append(card);
+        continue;
+      }
+      card.append(
+        el("div", { class: "kv" }, el("span", null, S.mining_value), el("span", { class: "num" }, isk(c.sell_value))),
+        el("div", { class: "kv" }, el("span", null, S.mining_buy_value), el("span", { class: "num" }, isk(c.buy_value))),
+        el("div", { class: "kv" }, el("span", null, S.mining_days), el("span", { class: "num" }, qty(c.days_mined))),
+        el("div", { class: "kv" }, el("span", null, S.mining_last), el("span", null, formatDay(c.last_date))),
+      );
+      const ores = objects(c.by_ore).slice(0, MINING_ORES);
+      if (ores.length) card.append(el("div", { class: "when clone-head" }, S.mining_ores), ...ores.map((o) => line(o.ore ?? "?", o.quantity, o.sell_value)));
+      const days = objects(c.by_day).slice(0, MINING_DAYS);
+      if (days.length) card.append(el("div", { class: "when clone-head" }, S.mining_recent), ...days.map((d) => line(formatDay(d.date), d.quantity, d.sell_value)));
+      const unpriced = Array.isArray(c.unpriced) ? c.unpriced : [];
+      if (unpriced.length) card.append(el("div", { class: "when" }, S.mining_unpriced(unpriced.join(", "))));
+      cards.append(card);
+    }
+    const total = mi.totals?.sell_value;
+    return { nodes: [cards], count: typeof total === "number" && total > 0 ? isk(total) : null };
+  });
+}
+
 const iskShort = (n) => {
   const a = Math.abs(n);
   const [d, u] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : a >= 1e3 ? [1e3, "K"] : [1, ""];
@@ -1675,6 +1891,63 @@ function renderTrading(wa) {
       tbody,
     ));
     return { nodes, count: typeof wa.days === "number" ? S.trading_days(wa.days) : null };
+  });
+}
+
+// Income by source, from wallet_income: totals only; the tool has the per-day and per-session detail.
+function renderIncome(wi) {
+  setSection("income", S.income_title, () => {
+    const err = sectionError(wi);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(wi);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const t = isObj(wi.totals) ? wi.totals : {};
+    const b = isObj(t.bounties) ? t.bounties : {};
+    const num = (x) => (typeof x === "number" ? x : 0);
+    const stat = (label, text, cls, title) =>
+      el("div", { class: `stat ${cls ?? ""}`.trim(), title: title ?? null },
+        el("div", { class: "stat-label" }, label),
+        el("div", { class: "stat-value num" }, text));
+    const isk = (x) => `${iskShort(num(x))} ISK`;
+    const nodes = [
+      el("div", { class: "stats" },
+        stat(S.income_in, isk(t.income), "pos", formatIsk(num(t.income))),
+        stat(S.income_out, isk(t.expenses), "neg", formatIsk(num(t.expenses))),
+        stat(S.income_net, isk(t.net), num(t.net) >= 0 ? "pos" : "neg", S.trading_net_hint),
+        stat(S.income_isk_hour, typeof b.isk_per_hour === "number" ? `~${iskShort(b.isk_per_hour)} ISK` : "–", "", S.income_isk_hour_hint),
+      ),
+    ];
+
+    const groups = (Array.isArray(t.groups) ? t.groups : []).filter(isObj);
+    if (!groups.length) nodes.push(el("div", { class: "empty" }, S.income_none));
+    else {
+      const cell = (x, cls) => el("td", { class: `r num ${num(x) ? cls : "muted"}`.trim(), title: formatIsk(num(x)) }, num(x) ? iskShort(num(x)) : "–");
+      nodes.push(el("table", { class: "data-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.income_col_source), el("th", { class: "r" }, S.income_in),
+          el("th", { class: "r" }, S.income_out), el("th", { class: "r" }, S.income_net))),
+        el("tbody", null, groups.map((g) => {
+          const own = g.group === "own_transfers";
+          return el("tr", { class: own ? "muted" : null },
+            el("td", null, S.income_groups[g.group] ?? String(g.group ?? "?")),
+            cell(g.income, own ? "" : "pos"), cell(g.expenses, own ? "" : "neg"),
+            cell(g.net, own ? "" : num(g.net) >= 0 ? "pos" : "neg"));
+        })),
+      ));
+    }
+
+    if (num(b.ticks) > 0) {
+      const best = isObj(b.best_tick) ? b.best_tick : null;
+      const systems = (Array.isArray(b.systems) ? b.systems : []).filter(isObj).slice(0, 5).map((s) => s.system).join(", ");
+      const parts = [
+        S.income_bounty_line(num(b.ticks), num(b.sessions), num(b.session_hours)),
+        best ? S.income_best_tick(iskShort(num(best.amount)), best.system) : null,
+        systems ? S.income_systems(systems) : null,
+      ].filter(Boolean);
+      nodes.push(el("div", { class: "income-note muted", title: S.income_isk_hour_hint }, parts.join(" · ")));
+    }
+    for (const c of chars) if (isObj(c) && typeof c.error === "string") nodes.push(errorBox(`${charName(c)}: ${c.error}`));
+    return { nodes, count: typeof wi.days === "number" ? S.trading_days(wi.days) : null };
   });
 }
 
@@ -1983,10 +2256,15 @@ function renderOrders(od) {
             left.textContent = end <= now ? S.expired : formatDuration(end - now);
             left.className = urgencyText(end - now);
           });
+          const detail = typeof o.outbid_by === "number" && typeof o.outbid_by_percent === "number"
+            ? S.orders_outbid_detail(formatIsk(o.outbid_by), o.outbid_by_percent, qtyFmt.format(num(o.volume_ahead)))
+            : typeof o.best_price === "number" ? formatIsk(o.best_price) : null;
           const status = o.outbid === true
-            ? el("span", { class: "badge badge-red", title: typeof o.best_price === "number" ? formatIsk(o.best_price) : null },
-              typeof o.best_price === "number" ? S.orders_outbid_by(priceShort(o.best_price)) : S.orders_outbid)
+            ? [el("span", { class: "badge badge-red", title: detail },
+              typeof o.best_price === "number" ? S.orders_outbid_by(priceShort(o.best_price)) : S.orders_outbid),
+              typeof o.orders_ahead === "number" && o.orders_ahead > 0 ? el("div", { class: "when", title: detail }, S.orders_ahead(o.orders_ahead)) : null]
             : o.outbid === false ? el("span", { class: "badge badge-green" }, S.orders_best)
+            : typeof o.compare_unavailable === "string" ? el("span", { class: "badge", title: S.orders_unavailable_hint }, S.orders_unavailable)
             : el("span", { class: "muted", title: o.compare_error ?? null }, S.none);
           return el("tr", null,
             el("td", null, o.item ?? "?", o.is_corporation ? el("span", { class: "badge" }, S.orders_corp) : null,
@@ -2457,6 +2735,153 @@ function renderIntel() {
   if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
 
+// ---- in-game notifications and own losses ----------------------------------------------
+
+const NOTIF_TIMERS = ["reinforce_exit_time", "timer_end_time", "ready_time", "auto_time", "start_time", "decloak_time"];
+const DAY_MS = 86_400_000;
+const notifAttention = (nt) => objects(nt?.attention);
+/** Red while it is fresh or one of its timers is still running. */
+const notifUrgent = (n, now) => n.level === "critical"
+  && (now - (parseMs(n.timestamp) ?? 0) < DAY_MS || NOTIF_TIMERS.some((k) => (parseMs(n.details?.[k]) ?? 0) > now));
+const notifFor = (nt, name) => notifAttention(nt).filter((n) => Array.isArray(n.characters) && n.characters.includes(name));
+const pct = (x) => `${Math.round(x)}%`;
+
+function notificationCard(n) {
+  const d = isObj(n.details) ? n.details : {};
+  const at = parseMs(n.timestamp);
+  const card = el("div", { class: "card" });
+  const badge = el("span", { class: "badge" }, S.notif_category[n.category] ?? n.category ?? "");
+  card.append(el("div", { class: "card-title" },
+    el("span", { class: "name" }, S.notif_titles[n.type] ?? n.title ?? n.type ?? "?"), badge));
+  const where = [d.system, d.structure ?? d.planet ?? d.moon, d.structure_type ?? d.type].filter(Boolean).join(" · ");
+  if (where) card.append(el("div", null, where));
+  const who = [d.aggressor ?? d.pilot ?? d.started_by ?? d.new_ceo, d.aggressor_corporation ?? d.corporation, d.aggressor_alliance ?? d.alliance].filter(Boolean).join(" · ");
+  if (d.declared_by || d.against) card.append(el("div", { class: "kv" }, el("span", null, S.notif_category.war), el("span", null, S.notif_war(d.declared_by ?? "?", d.against ?? "?"))));
+  else if (who) card.append(el("div", { class: "kv" }, el("span", null, S.notif_by), el("span", null, who)));
+  const hp = ["shield_percent", "armor_percent", "hull_percent"].map((k) => (typeof d[k] === "number" ? pct(d[k]) : null));
+  if (hp.every(Boolean)) card.append(el("div", { class: "when num" }, S.notif_health(...hp)));
+  else if (hp[0]) card.append(el("div", { class: "when num" }, S.notif_shield(hp[0])));
+  const timers = [];
+  for (const k of NOTIF_TIMERS) {
+    const end = parseMs(d[k]);
+    if (end === null) continue;
+    const value = el("span", { class: "num", title: formatLocal(d[`${k}_local`]) });
+    card.append(el("div", { class: "kv" }, el("span", null, S.notif_timer[k]), value));
+    timers.push({ end, value });
+  }
+  if (typeof d.application_text === "string") card.append(el("div", { class: "job-meta" }, `“${d.application_text}”`));
+  const ago = el("span");
+  card.append(el("div", { class: "when" }, formatLocal(n.timestamp_local), " · ", ago, " · ", (Array.isArray(n.characters) ? n.characters : []).join(", ")));
+  addTicker((t) => {
+    const urgent = notifUrgent(n, t);
+    card.className = `card ${urgent ? "bad" : n.level === "info" ? "" : "warn"}`.trim();
+    badge.className = `badge ${urgent ? "badge-red" : "badge-yellow"}`;
+    ago.textContent = at === null ? "" : S.notif_ago(formatAge(Math.max(0, t - at)));
+    for (const { end, value } of timers) {
+      value.textContent = end > t ? formatDuration(end - t) : S.notif_passed;
+      value.className = `num ${end > t ? urgencyText(end - t) : "muted"}`.trim();
+    }
+  });
+  return card;
+}
+
+function renderNotifications(nt) {
+  setSection("notifications", S.notif_title, () => {
+    const err = sectionError(nt);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(nt);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const now = Date.now();
+    const nodes = [];
+    const cards = el("div", { class: "cards notif-cards" });
+    for (const c of objects(chars)) if (typeof c.error === "string") cards.append(errorCard(c));
+    const attention = notifAttention(nt).slice().sort((a, b) => Number(notifUrgent(b, now)) - Number(notifUrgent(a, now)) || String(b.timestamp).localeCompare(String(a.timestamp)));
+    for (const n of attention) cards.append(notificationCard(n));
+    if (cards.children.length) nodes.push(cards);
+    if (!attention.length) nodes.push(el("div", { class: "empty" }, S.notif_none));
+
+    const others = objects(chars).flatMap((c) => objects(c.notifications).map((n) => ({ ...n, character: charName(c) })))
+      .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+    if (others.length) {
+      const more = el("details", { class: "card bp-card" });
+      more.open = notifOthersOpen;
+      more.addEventListener("toggle", () => (notifOthersOpen = more.open));
+      more.append(el("summary", { class: "card-title", "data-focus": "notif-others" }, el("span", { class: "name muted" }, S.notif_other(others.length))));
+      for (const n of others) {
+        more.append(el("div", { class: "job" },
+          el("div", { class: "job-top" }, el("span", null, S.notif_titles[n.type] ?? n.title ?? n.type ?? "?"), el("span", { class: "when" }, formatLocal(n.timestamp_local))),
+          el("div", { class: "job-meta" }, [n.character, n.sender, isObj(n.details) ? n.details.system : null].filter(Boolean).join(" · "))));
+      }
+      nodes.push(more);
+    }
+    nodes.push(el("div", { class: "job-meta cost-note" }, S.notif_note));
+    const window = typeof nt.days === "number" ? S.notif_window(nt.days) : null;
+    return { nodes, count: attention.length ? `${S.notif_count(attention.length)} · ${window ?? ""}`.replace(/ · $/, "") : window };
+  });
+}
+let notifOthersOpen = false;
+
+const lossRows = (ls) => charsOf(ls).flatMap((c) => objects(c.killmails).map((k) => ({ ...k, character: charName(c) })))
+  .sort((a, b) => String(b.time).localeCompare(String(a.time)));
+const recentLosses = (ls, name, now) => objects(ofChar(ls, name)?.killmails).filter((k) => now - (parseMs(k.time) ?? 0) < DAY_MS).length;
+const openLosses = new Set();
+
+function renderLosses(ls) {
+  setSection("losses", S.losses_title, () => {
+    const err = sectionError(ls);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(ls);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const cards = el("div", { class: "cards" });
+    for (const c of objects(chars)) if (typeof c.error === "string") cards.append(errorCard(c));
+    const rows = lossRows(ls);
+    let total = 0;
+    for (const k of rows) {
+      const value = typeof k.estimated_value === "number" ? k.estimated_value : null;
+      total += value ?? 0;
+      const at = parseMs(k.time);
+      const ago = el("span", { class: "when" });
+      addTicker((now) => (ago.textContent = at === null ? "" : S.notif_ago(formatAge(Math.max(0, now - at)))));
+      const details = el("details", { class: "card bp-card warn" });
+      details.open = openLosses.has(k.killmail_id);
+      details.addEventListener("toggle", () => (details.open ? openLosses.add(k.killmail_id) : openLosses.delete(k.killmail_id)));
+      details.append(el("summary", { class: "card-title", "data-focus": `loss-${k.killmail_id}` },
+        el("span", { class: "name" }, k.ship ?? "?", el("span", { class: "muted" }, ` · ${k.character}`)),
+        el("span", { class: "num neg", title: value === null ? null : formatIsk(value) }, value === null ? "?" : `${iskShort(value)} ISK`)));
+      details.append(el("div", { class: "when" }, [k.system, secText(k.security), formatLocal(k.time_local)].filter(Boolean).join(" · "), " · ", ago));
+      const fb = isObj(k.final_blow) ? k.final_blow : {};
+      details.append(el("div", { class: "kv" }, el("span", null, S.losses_final_blow),
+        el("span", null, [fb.pilot, fb.ship, fb.group].filter(Boolean).join(" · ") || "?", ` (${S.losses_attackers(Number(k.attackers) || 0)})`)));
+      if (typeof k.ship_value === "number") {
+        details.append(el("div", { class: "kv" }, el("span", null, S.losses_hull), el("span", { class: "num" }, formatIsk(k.ship_value))));
+      }
+      if (typeof k.dropped_value === "number" && k.dropped_value > 0) {
+        details.append(el("div", { class: "kv" }, el("span", null, S.losses_dropped), el("span", { class: "num" }, formatIsk(k.dropped_value))));
+      }
+      const groups = { ...(isObj(k.fitted) ? k.fitted : {}), drones: k.drones, implants: k.implants, cargo: k.cargo };
+      for (const [slot, label] of Object.entries(S.losses_slot)) {
+        const items = objects(groups[slot]);
+        if (!items.length) continue;
+        details.append(el("div", { class: "when clone-head" }, label));
+        for (const i of items) {
+          details.append(el("div", { class: "kv" },
+            el("span", null, i.item ?? "?"),
+            el("span", { class: "num" }, i.quantity > 1 ? `× ${qtyFmt.format(i.quantity)}` : "", i.dropped ? el("span", { class: "muted" }, ` ${S.losses_dropped_qty(qtyFmt.format(i.dropped))}`) : null)));
+        }
+      }
+      if (Array.isArray(k.unpriced) && k.unpriced.length) details.append(el("div", { class: "job-meta" }, `${S.losses_unpriced}: ${k.unpriced.join(", ")}`));
+      if (typeof k.url === "string" && k.url.startsWith("https://zkillboard.com/")) details.append(el("div", null, zkbLink(k.url, S.radar_open_kill)));
+      cards.append(details);
+    }
+    const nodes = [];
+    if (cards.children.length) nodes.push(cards);
+    if (!rows.length) nodes.push(el("div", { class: "empty" }, S.losses_none));
+    nodes.push(el("div", { class: "job-meta cost-note" }, S.losses_note));
+    const window = typeof ls.days === "number" ? S.losses_window(ls.days) : null;
+    return { nodes, count: rows.length ? `${S.losses_total(iskShort(total))} · ${window ?? ""}`.replace(/ · $/, "") : window };
+  });
+}
+
 // ---- tabs ----------------------------------------------------------------------------
 
 const TABS = { pi: S.tab_pi, characters: S.tab_characters, market: S.tab_market, radar: S.tab_radar };
@@ -2531,7 +2956,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", wallet: "market", wallet_activity: "market", orders: "market", contracts: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", mining: "characters", blueprints: "characters", clones: "characters", notifications: "radar", losses: "radar", wallet: "market", wallet_activity: "market", wallet_income: "market", orders: "market", contracts: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -2556,7 +2981,11 @@ function characterAlerts(data, colonies, name, now) {
   const toAccept = objects(ofChar(data.contracts, name)?.contracts).filter((k) => contractToAccept(k, now)).length;
   const outbid = outbidOrders(data.orders, name);
   const failed = Object.keys(SECTION_TAB).find((s) => failedIn(data[s]).includes(name));
+  const notes = notifFor(data.notifications, name);
+  const lost = recentLosses(data.losses, name, now);
   return [
+    notes.length && [notes.some((n) => notifUrgent(n, now)) ? "red" : "yellow", S.alert_notifications(notes.length), "radar"],
+    lost && ["yellow", S.alert_losses(lost), "radar"],
     nearPriority && ["red", S.alert_radar_priority, "radar"],
     nearOther.length && [nearOther.some(radarUrgent) ? "red" : "yellow", S.alert_radar(nearOther.length), "radar"],
     expired && ["red", S.alert_expired(expired), "pi"],
@@ -2639,7 +3068,7 @@ function renderStrip(data, colonies) {
         + charsOf(data.industry).flatMap((c) => objects(c.jobs)).filter((j) => jobReady(j, now)).length,
       market: new Set(charsOf(data.contracts).flatMap((c) => objects(c.contracts)).filter((k) => contractToAccept(k, now)).map((k) => k.contract_id)).size
         + charsOf(data.orders).flatMap((c) => objects(c.orders)).filter((o) => o.outbid === true).length,
-      radar: radarKills().length,
+      radar: radarKills().length + notifAttention(data.notifications).length,
     };
     const failed = { pi: new Set(), characters: new Set(), market: new Set(), radar: new Set(radarState.error ? ["section:radar"] : []) };
     for (const [section, tab] of Object.entries(SECTION_TAB)) {
@@ -2650,7 +3079,7 @@ function renderStrip(data, colonies) {
       const n = counts[key] + failed[key].size;
       const badge = tabButton(key).querySelector(".tab-badge");
       badge.hidden = n === 0;
-      const red = (key === "pi" && counts.pi) || (key === "radar" && radarKills().some(radarUrgent));
+      const red = (key === "pi" && counts.pi) || (key === "radar" && (radarKills().some(radarUrgent) || notifAttention(data.notifications).some((n) => notifUrgent(n, now))));
       badge.className = `tab-badge ${red ? "tab-badge-red" : ""}`.trim();
       badge.replaceChildren(el("span", { "aria-hidden": "true" }, n), el("span", { class: "sr-only" }, ` (${S.tab_alerts(n)})`));
     }
@@ -2690,14 +3119,18 @@ function render(data) {
     ...(tabKeys.length === 1 ? [] : [
       () => renderSkills(data.skill_queue),
       () => renderIndustry(data.industry),
+      () => renderMining(data.mining),
       () => renderBlueprints(data.blueprints),
       () => renderBlueprintCost(),
       () => renderWallet(data.wallet),
       () => renderClones(data.clones),
       () => renderMarket(),
       () => renderTrading(data.wallet_activity),
+      () => renderIncome(data.wallet_income),
       () => renderOrders(data.orders),
       () => renderContracts(data.contracts),
+      () => renderNotifications(data.notifications),
+      () => renderLosses(data.losses),
       () => renderRadar(),
       () => renderIntel(),
     ]),
@@ -2918,7 +3351,7 @@ function init() {
     notice.append(S.demo_notice, link);
     notice.hidden = false;
   }
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["orders", S.orders_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["mining", S.mining_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["income", S.income_title], ["orders", S.orders_title], ["notifications", S.notif_title], ["losses", S.losses_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   $("#strip").setAttribute("aria-label", S.strip_label);

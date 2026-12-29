@@ -17,6 +17,9 @@ import { NameResolver } from "../names.js";
 import { BLUEPRINT_ROW_LIMIT, BLUEPRINT_SCOPE, blueprints } from "../blueprints.js";
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
+import { KILLMAILS_SCOPE, killmails } from "../killmails.js";
+import { NOTIFICATIONS_SCOPE, notifications } from "../notifications.js";
+import { walletIncome } from "../income.js";
 import { HUB_NAMES, HUBS, appraise } from "../appraise.js";
 import { CONTRACT_SCOPE, buyback, contracts } from "../buyback.js";
 import { lpOffers } from "../lp.js";
@@ -25,6 +28,7 @@ import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
 import { pilotIntel, routeThreat, systemThreat } from "../intel.js";
 import { RefClient } from "../ref.js";
+import { MINING_SCOPE, miningLedger } from "../mining.js";
 import { ZkbClient } from "../zkb.js";
 
 const esi = new EsiClient();
@@ -36,36 +40,8 @@ const ctx: Context = {
   characters: async () => (await loadConfig()).characters,
   token: (id) => getAccessToken(id),
 };
-const ALL_TOOLS = [
-  "jita_prices",
-  "appraise",
-  "market_history",
-  "pi_colonies",
-  "pi_expiring",
-  "pi_storage",
-  "pi_forecast",
-  "character_skills",
-  "skill_queue",
-  "wallet",
-  "market_orders",
-  "assets",
-  "industry_jobs",
-  "blueprints",
-  "blueprint_cost",
-  "buyback",
-  "contracts",
-  "wallet_activity",
-  "jump_clones",
-  "loyalty_points",
-  "lp_offers",
-  "standings",
-  "mail",
-  "pilot_intel",
-  "system_threat",
-  "route_threat",
-  "radar_check",
-  "setup",
-];
+/** The 32 tools before 0.2.0 are views of these 13 (see src/mcp); setup is the first-run guide. */
+const ALL_TOOLS = ["market", "intel", "lp_offers", "radar_check", "pi", "skills", "wallet", "market_orders", "assets", "industry", "contracts", "character", "mail", "setup"];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
 /** A `_local` twin must be null exactly when the UTC field is, and denote the same instant. */
@@ -383,6 +359,51 @@ test(
 );
 
 test(
+  "mining_ledger lists the ledger with names and consistent totals",
+  { skip: noChars },
+  forEachCharacter(MINING_SCOPE, async ({ name }) => {
+    const r = await miningLedger(ctx, { character: name, withValue: true });
+    const [c] = okResult(r.characters) as any[];
+    assert.equal(c.character, name);
+    sameInstant(r.as_of, r.as_of_local, "as_of");
+    for (const e of c.entries) assert.ok(/^\d{4}-\d\d-\d\d$/.test(e.date) && !e.ore.startsWith("#") && !e.system.startsWith("#") && e.quantity > 0);
+    assert.equal(c.by_ore.reduce((s: number, o: any) => s + o.quantity, 0), c.total_quantity);
+    assert.equal(c.by_day.reduce((s: number, d: any) => s + d.quantity, 0), c.total_quantity);
+    console.log(`  ${name}: ${c.total_quantity} units over ${c.days_mined} days, ${c.sell_value} ISK at Jita sell`);
+  }),
+);
+
+test(
+  "wallet_income groups the journal and agrees with wallet_activity",
+  { skip: noChars },
+  forEachCharacter(SCOPE.wallet, async ({ name }) => {
+    const [r, a] = await Promise.all([walletIncome(ctx, name), walletActivity(ctx, name)]);
+    const [c] = okResult(r.characters) as any[];
+    const [ac] = okResult(a.characters) as any[];
+    assert.equal(c.character, name);
+    // The two calls take "now" a moment apart, so an entry right at the window edge may differ.
+    assert.ok(Math.abs(c.net - ac.net) < 1 || r.since !== a.since, "same net as wallet_activity");
+    const groupNet = c.groups.filter((g: any) => g.group !== "own_transfers").reduce((s: number, g: any) => s + g.net, 0);
+    assert.ok(Math.abs(groupNet - c.net) < 1, "groups add up to net");
+    for (const s of c.bounties.session_list) sameInstant(s.start, s.start_local, "session start");
+    console.log(`  ${name}: net ${c.net} ISK, ${c.bounties.ticks} bounty ticks, ${c.bounties.isk_per_hour ?? "-"} ISK/h`);
+  }),
+);
+
+test(
+  "mining_ledger without the scope asks for a new login instead of failing",
+  { skip: noChars },
+  async () => {
+    const r = await miningLedger(ctx);
+    for (const c of r.characters as any[]) {
+      const has = characters.find((x) => x.name === c.character)!.scopes.includes(MINING_SCOPE);
+      if (!has) assert.match(c.error, /missing the .*mining.* scope.*eve-wingman login/s, c.character);
+    }
+    if (characters.some((x) => !x.scopes.includes(MINING_SCOPE))) assert.match(r.login_note!, /developer page/);
+  },
+);
+
+test(
   "jump_clones lists clones and the next jump",
   { skip: noChars },
   forEachCharacter(CLONE_SCOPE.clones, async ({ name }) => {
@@ -392,6 +413,35 @@ test(
     sameInstant(c.next_jump_date, c.next_jump_date_local, "next jump");
     for (const j of c.jump_clones) assert.ok(j.location && Array.isArray(j.implants));
     console.log(`  ${name}: ${c.jump_clone_count} jump clones, available=${c.jump_available}`);
+  }),
+);
+
+test(
+  "notifications lists the recent in-game notifications",
+  { skip: noChars },
+  forEachCharacter(NOTIFICATIONS_SCOPE, async ({ name }) => {
+    const r = await notifications(ctx, { character: name, days: 30 });
+    const [c] = okResult(r.characters) as any[];
+    assert.equal(c.character, name);
+    for (const n of [...r.attention, ...c.notifications]) {
+      assert.ok(n.title && n.category && n.level);
+      sameInstant(n.timestamp, n.timestamp_local, "notification time");
+    }
+    console.log(`  ${name}: ${c.count} notifications, ${c.attention_count} need attention`);
+  }),
+);
+
+test(
+  "killmails lists the character's own kills and losses",
+  { skip: noChars },
+  forEachCharacter(KILLMAILS_SCOPE, async ({ name }) => {
+    const [c] = okResult((await killmails(ctx, { character: name, limit: 3 })).characters) as any[];
+    assert.equal(c.character, name);
+    for (const k of c.killmails) {
+      assert.ok(k.ship && k.system);
+      sameInstant(k.time, k.time_local, "killmail time");
+    }
+    console.log(`  ${name}: ${c.kills} kills, ${c.losses} losses`);
   }),
 );
 
@@ -436,7 +486,7 @@ test("pilot_intel: CCP's own corporation resolves and has a profile", async () =
   console.log(`  C C P: ${r.kills.count} recent kills, ${r.losses.count} recent losses`);
 });
 
-test("MCP server over stdio exposes all tools and answers jita_prices", async () => {
+test("MCP server over stdio exposes all tools and prompts and answers market view=prices", async () => {
   const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "cli.js");
   const client = new Client({ name: "smoke-test", version: "0.0.0" });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli], stderr: "ignore" }));
@@ -444,7 +494,9 @@ test("MCP server over stdio exposes all tools and answers jita_prices", async ()
     assert.match(client.getInstructions() ?? "", /_local/, "server instructions mention local times");
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), [...ALL_TOOLS].sort());
-    const res = await client.callTool({ name: "jita_prices", arguments: { names: ["Pyerite"] } });
+    const { prompts } = await client.listPrompts();
+    assert.deepEqual(prompts.map((p) => p.name).sort(), ["pi_round", "undock_brief", "weekly_review"]);
+    const res = await client.callTool({ name: "market", arguments: { view: "prices", names: ["Pyerite"] } });
     assert.ok(!res.isError);
     const body = JSON.parse((res.content as { text: string }[])[0].text);
     assert.equal(body.prices[0].name, "Pyerite");

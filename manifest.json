@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "eve-wingman",
   "display_name": "EVE Wingman",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Ask about your EVE Online characters: planets, skills, wallet, market, industry and who is killing near you. Read-only, runs on this PC.",
   "long_description": "EVE Wingman is an unofficial, read-only tool for EVE Online. It runs on your own computer, asks EVE only for read permissions and keeps the login in the Windows Credential Manager. After installing, ask Claude to \"set up EVE Wingman\": it walks you through the one-time EVE sign-in. Not affiliated with CCP Games.",
   "author": {
@@ -17,13 +17,22 @@
   "documentation": "https://github.com/AKuthan/eve-wingman#readme",
   "support": "https://github.com/AKuthan/eve-wingman/issues",
   "license": "AGPL-3.0-only",
-  "keywords": ["eve online", "esi", "planetary interaction", "market", "zkillboard"],
+  "keywords": [
+    "eve online",
+    "esi",
+    "planetary interaction",
+    "market",
+    "zkillboard"
+  ],
   "server": {
     "type": "node",
     "entry_point": "dist/cli.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/dist/cli.js", "serve"],
+      "args": [
+        "${__dirname}/dist/cli.js",
+        "serve"
+      ],
       "env": {
         "EVE_CLIENT_ID": "${user_config.client_id}"
       }
@@ -40,9 +49,11 @@
   },
   "tools_generated": true,
   "compatibility": {
-    "platforms": ["win32"],
+    "platforms": [
+      "win32"
+    ],
     "runtimes": {
-      "node": ">=18.12.0"
+      "node": ">=22.0.0"
     }
   }
 }

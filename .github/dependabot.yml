@@ -1,21 +1,26 @@
-# Weekly dependency updates, grouped so each ecosystem opens at most one pull request.
+# Weekly dependency updates, grouped so routine updates come as one pull request per ecosystem.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
-    # Major versions are upgraded by hand: the project still supports Node 18.12,
-    # and a new major of typescript, @types/node or jose can drop it.
+    open-pull-requests-limit: 5
+    # @types/node follows the minimum Node version in package.json "engines",
+    # so its major is raised by hand together with that minimum.
     ignore:
-      - dependency-name: "*"
+      - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
+    # Minor and patch updates come as one pull request. A major version gets a pull
+    # request of its own, so the CI workflow shows which upgrade breaks the build.
     groups:
       npm-dependencies:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
