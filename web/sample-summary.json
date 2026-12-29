@@ -309,6 +309,112 @@
       }
     ]
   },
+  "pi_commitment": {
+    "configured": true,
+    "label": "Northwind supply",
+    "to": "Northwind",
+    "timezone": "Europe/Istanbul",
+    "week_start": "2026-11-22T21:00:00Z",
+    "week_start_local": "2026-11-23T00:00:00+03:00",
+    "week_end": "2026-11-29T21:00:00Z",
+    "week_end_local": "2026-11-30T00:00:00+03:00",
+    "hours_left": 147,
+    "characters": [
+      "Aria Venn",
+      "Kestrel Moro",
+      "Doran Shale"
+    ],
+    "excluded": [
+      "Lyra Tesk"
+    ],
+    "items": [
+      {
+        "item": "Coolant",
+        "quantity": 4000,
+        "delivered": 4000,
+        "in_contract": 0,
+        "in_hangar": 1200,
+        "on_planets": 4733,
+        "on_planets_week_end": 6100,
+        "have": 9933,
+        "projected": 11300,
+        "missing": 0,
+        "missing_projected": 0,
+        "status": "delivered"
+      },
+      {
+        "item": "Water",
+        "quantity": 26880,
+        "delivered": 0,
+        "in_contract": 26880,
+        "in_hangar": 3000,
+        "on_planets": 55000,
+        "on_planets_week_end": 61200,
+        "have": 84880,
+        "projected": 91080,
+        "missing": 0,
+        "missing_projected": 0,
+        "status": "contracted"
+      },
+      {
+        "item": "Bacteria",
+        "quantity": 26880,
+        "delivered": 0,
+        "in_contract": 0,
+        "in_hangar": 31500,
+        "on_planets": 2100,
+        "on_planets_week_end": 9800,
+        "have": 33600,
+        "projected": 41300,
+        "missing": 0,
+        "missing_projected": 0,
+        "status": "ready"
+      },
+      {
+        "item": "Oxygen",
+        "quantity": 26880,
+        "delivered": 0,
+        "in_contract": 0,
+        "in_hangar": 9000,
+        "on_planets": 19400,
+        "on_planets_week_end": 30100,
+        "have": 28400,
+        "projected": 39100,
+        "missing": 0,
+        "missing_projected": 0,
+        "status": "on_planets"
+      },
+      {
+        "item": "Proteins",
+        "quantity": 26880,
+        "delivered": 0,
+        "in_contract": 0,
+        "in_hangar": 6200,
+        "on_planets": 8800,
+        "on_planets_week_end": 22400,
+        "have": 15000,
+        "projected": 28600,
+        "missing": 11880,
+        "missing_projected": 0,
+        "status": "on_track"
+      },
+      {
+        "item": "Reactive Metals",
+        "quantity": 6720,
+        "delivered": 0,
+        "in_contract": 0,
+        "in_hangar": 800,
+        "on_planets": 1500,
+        "on_planets_week_end": 3900,
+        "have": 2300,
+        "projected": 4700,
+        "missing": 4420,
+        "missing_projected": 2020,
+        "status": "short"
+      }
+    ],
+    "contracts_counted": 2
+  },
   "skill_queue": {
     "timezone": "Europe/Istanbul",
     "note": "Skills whose finish_date has passed are omitted (ESI applies them to the skill list on the next login). A queue without finish dates is paused.",
@@ -766,6 +872,120 @@
       {
         "character": "Lyra Tesk",
         "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+      }
+    ]
+  },
+  "orders": {
+    "timezone": "Europe/Istanbul",
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "count": 3,
+        "orders": [
+          {
+            "item": "Coolant",
+            "side": "sell",
+            "price": 9480,
+            "volume_remain": 6200,
+            "volume_total": 10000,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "issued": "2026-11-20T14:00:00Z",
+            "issued_local": "2026-11-20T17:00:00+03:00",
+            "expires": "2027-02-18T14:00:00Z",
+            "expires_local": "2027-02-18T17:00:00+03:00",
+            "best_price": 9480,
+            "outbid": false
+          },
+          {
+            "item": "Mechanical Parts",
+            "side": "sell",
+            "price": 9150,
+            "volume_remain": 3400,
+            "volume_total": 8000,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "issued": "2026-11-18T09:30:00Z",
+            "issued_local": "2026-11-18T12:30:00+03:00",
+            "expires": "2027-02-16T09:30:00Z",
+            "expires_local": "2027-02-16T12:30:00+03:00",
+            "best_price": 9099,
+            "outbid": true
+          },
+          {
+            "item": "Tritanium",
+            "side": "buy",
+            "price": 4.11,
+            "volume_remain": 12000000,
+            "volume_total": 20000000,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "issued": "2026-11-22T20:15:00Z",
+            "issued_local": "2026-11-22T23:15:00+03:00",
+            "expires": "2026-12-22T20:15:00Z",
+            "expires_local": "2026-12-22T23:15:00+03:00",
+            "range": "station",
+            "escrow": 49320000,
+            "best_price": 4.13,
+            "outbid": true
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "count": 2,
+        "orders": [
+          {
+            "item": "Warrior II",
+            "side": "sell",
+            "price": 412000,
+            "volume_remain": 140,
+            "volume_total": 300,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "issued": "2026-08-26T07:00:00Z",
+            "issued_local": "2026-08-26T10:00:00+03:00",
+            "expires": "2026-11-24T07:00:00Z",
+            "expires_local": "2026-11-24T10:00:00+03:00",
+            "best_price": 412000,
+            "outbid": false
+          },
+          {
+            "item": "Compressed Veldspar",
+            "side": "sell",
+            "price": 18.4,
+            "volume_remain": 950000,
+            "volume_total": 950000,
+            "location": "Amarr VIII (Oris) - Emperor Family Academy",
+            "issued": "2026-11-21T11:45:00Z",
+            "issued_local": "2026-11-21T14:45:00+03:00",
+            "expires": "2026-12-21T11:45:00Z",
+            "expires_local": "2026-12-21T14:45:00+03:00"
+          }
+        ]
+      },
+      {
+        "character": "Doran Shale",
+        "count": 0,
+        "orders": []
+      },
+      {
+        "character": "Lyra Tesk",
+        "count": 1,
+        "orders": [
+          {
+            "item": "Large Skill Injector",
+            "side": "buy",
+            "price": 705000000,
+            "volume_remain": 2,
+            "volume_total": 3,
+            "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+            "issued": "2026-11-23T08:00:00Z",
+            "issued_local": "2026-11-23T11:00:00+03:00",
+            "expires": "2026-12-07T08:00:00Z",
+            "expires_local": "2026-12-07T11:00:00+03:00",
+            "range": "station",
+            "escrow": 1410000000,
+            "best_price": 705000000,
+            "outbid": false
+          }
+        ]
       }
     ]
   },

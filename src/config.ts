@@ -28,6 +28,15 @@ export interface AppConfig {
     localKills?: boolean;
     chatlogs?: string;
   };
+  /** Weekly delivery commitment (`eve-wingman commitment set`); see commitment.ts. */
+  commitment?: {
+    label?: string;
+    /** Part of the buyer's name: only contracts with this party count as delivered. */
+    to?: string;
+    /** Characters whose stock and contracts are left out. */
+    exclude?: string[];
+    items: { item: string; quantity: number }[];
+  };
 }
 
 export const APP_NAME = "eve-wingman";

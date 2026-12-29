@@ -51,6 +51,8 @@ export interface SimStorage {
   usedNow: number;
   usedEnd: number;
   contentsNow: Map<number, number>;
+  /** Contents at `until`. */
+  contentsEnd: Map<number, number>;
   /** First time something did not fit, epoch ms. */
   fullAt: number | null;
 }
@@ -306,6 +308,7 @@ export function simulateColony(input: SimInput): SimResult {
       usedNow: atNow.get(s.id)!.used,
       usedEnd: s.used,
       contentsNow: atNow.get(s.id)!.contents,
+      contentsEnd: new Map(s.contents),
       fullAt: s.fullAt,
     })),
     lostByNow,
