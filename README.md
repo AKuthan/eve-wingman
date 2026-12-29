@@ -60,7 +60,7 @@ Character names are case-insensitive; part of a name is enough if it is unique. 
 
 ## Requirements
 
-- Node.js 18.12+ (Node 18 is EOL; 20/22 recommended)
+- Node.js 22 or newer
 - An EVE developer application (client ID)
 
 ## Setup
