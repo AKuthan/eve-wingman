@@ -6,6 +6,7 @@ import { ASSET_ROW_LIMIT, assets, industryJobs, marketOrders, skillQueue, wallet
 import { BLUEPRINT_KINDS, BLUEPRINT_ROW_LIMIT, blueprints } from "./blueprints.js";
 import { DEFAULT_COST_ROWS, MAX_COST_ROWS, blueprintCost } from "./blueprintCost.js";
 import { MAX_ACTIVITY_DAYS, jumpClones, walletActivity } from "./activity.js";
+import { walletIncome } from "./income.js";
 import { MAX_HISTORY_DAYS, marketHistory } from "./market.js";
 import { HUB_NAMES, MAX_APPRAISE_LINES, appraise } from "./appraise.js";
 import { CONTRACT_ROW_LIMIT, CONTRACT_STATES, DEFAULT_CONTRACT_DAYS, MAX_BUYBACK_PERCENT, MAX_CONTRACT_DAYS, buyback, contracts } from "./buyback.js";
@@ -422,6 +423,26 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character, counterparty, state, days, percent }) => {
       try {
         return result(await contracts(ctx, { character, counterparty, state, days, percent }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "wallet_income",
+    {
+      title: "Income by source and bounty ISK per hour",
+      description: `Income breakdown over the last N days (max ${MAX_ACTIVITY_DAYS}), from the wallet journal only: income, expenses and net per source group (bounties, missions, market, contracts, planetary, industry, insurance, other) and per local day, per character and combined. ISK moved between the user's own characters is listed as own_transfers and not counted as income. Bounty payouts are chained into sessions (start, end, total, ISK per hour) with the best single payout and the systems they were earned in; ISK per hour is an estimate from payout times.`,
+      inputSchema: {
+        character: characterArg,
+        days: z.number().int().optional().describe(`Window in days, clamped to 1-${MAX_ACTIVITY_DAYS} (default ${MAX_ACTIVITY_DAYS})`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, days }) => {
+      try {
+        return result(await walletIncome(ctx, character, days ?? MAX_ACTIVITY_DAYS));
       } catch (err) {
         return failure(err);
       }
