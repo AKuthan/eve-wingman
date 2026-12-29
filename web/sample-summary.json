@@ -27,7 +27,8 @@
           "esi-characters.read_loyalty.v1",
           "esi-characters.read_standings.v1",
           "esi-characters.read_notifications.v1",
-          "esi-killmails.read_killmails.v1"
+          "esi-killmails.read_killmails.v1",
+          "esi-industry.read_character_mining.v1"
         ]
       },
       {
@@ -612,6 +613,480 @@
         "count": 0,
         "ready_count": 0,
         "jobs": []
+      }
+    ]
+  },
+  "mining": {
+    "timezone": "Europe/Istanbul",
+    "as_of": "2026-11-23T18:00:00Z",
+    "as_of_local": "2026-11-23T21:00:00+03:00",
+    "days": 30,
+    "since": "2026-10-25",
+    "note": "Mining ledger from ESI: one row per EVE day, solar system and ore. date / since / first_date / last_date are UTC dates without a time (an EVE day starts at 00:00 UTC), so they have no _local twin. ESI keeps about 30 days and can lag the game by up to an hour. quantity is units of ore. sell_value / buy_value price the ore as mined (not compressed or refined) at today's Jita 4-4 lowest sell / highest buy, not at the price on the day it was mined.",
+    "login_note": "Characters that logged in before this tool existed lack esi-industry.read_character_mining.v1. Add that scope to the application on the EVE developer page (https://developers.eveonline.com/applications), then run `eve-wingman login` again for each of them. Other tools keep working meanwhile.",
+    "row_limit": 200,
+    "rows_shown": 13,
+    "total_rows": 13,
+    "totals": {
+      "total_quantity": 459500,
+      "sell_value": 160867820.0,
+      "buy_value": 149381895.0,
+      "days_mined": 10,
+      "first_date": "2026-11-10",
+      "last_date": "2026-11-23",
+      "by_ore": [
+        {
+          "ore": "Veldspar",
+          "quantity": 216000,
+          "sell_price": 14.2,
+          "buy_price": 12.6,
+          "sell_value": 3067200.0,
+          "buy_value": 2721600.0
+        },
+        {
+          "ore": "Scordite",
+          "quantity": 96500,
+          "sell_price": 21.5,
+          "buy_price": 19.1,
+          "sell_value": 2074750.0,
+          "buy_value": 1843150.0
+        },
+        {
+          "ore": "Pyroxeres",
+          "quantity": 68300,
+          "sell_price": 38.9,
+          "buy_price": 34.4,
+          "sell_value": 2656870.0,
+          "buy_value": 2349520.0
+        },
+        {
+          "ore": "Kernite",
+          "quantity": 53250,
+          "sell_price": 142.0,
+          "buy_price": 128.5,
+          "sell_value": 7561500.0,
+          "buy_value": 6842625.0
+        },
+        {
+          "ore": "Omber",
+          "quantity": 25000,
+          "sell_price": 96.3,
+          "buy_price": 88.0,
+          "sell_value": 2407500.0,
+          "buy_value": 2200000.0
+        },
+        {
+          "ore": "Blue Ice",
+          "quantity": 450,
+          "sell_price": 318000.0,
+          "buy_price": 296500.0,
+          "sell_value": 143100000.0,
+          "buy_value": 133425000.0
+        }
+      ],
+      "by_day": [
+        {
+          "date": "2026-11-23",
+          "quantity": 123600,
+          "sell_value": 4861960.0,
+          "buy_value": 4383600.0
+        },
+        {
+          "date": "2026-11-22",
+          "quantity": 66600,
+          "sell_value": 4094950.0,
+          "buy_value": 3689800.0
+        },
+        {
+          "date": "2026-11-21",
+          "quantity": 41000,
+          "sell_value": 1594900.0,
+          "buy_value": 1410400.0
+        },
+        {
+          "date": "2026-11-20",
+          "quantity": 120000,
+          "sell_value": 1704000.0,
+          "buy_value": 1512000.0
+        },
+        {
+          "date": "2026-11-19",
+          "quantity": 310,
+          "sell_value": 98580000.0,
+          "buy_value": 91915000.0
+        },
+        {
+          "date": "2026-11-18",
+          "quantity": 27300,
+          "sell_value": 1061970.0,
+          "buy_value": 939120.0
+        },
+        {
+          "date": "2026-11-17",
+          "quantity": 15800,
+          "sell_value": 1521540.0,
+          "buy_value": 1390400.0
+        },
+        {
+          "date": "2026-11-15",
+          "quantity": 140,
+          "sell_value": 44520000.0,
+          "buy_value": 41510000.0
+        },
+        {
+          "date": "2026-11-14",
+          "quantity": 52000,
+          "sell_value": 1118000.0,
+          "buy_value": 993200.0
+        },
+        {
+          "date": "2026-11-10",
+          "quantity": 12750,
+          "sell_value": 1810500.0,
+          "buy_value": 1638375.0
+        }
+      ],
+      "by_system": [
+        {
+          "system": "Ibash",
+          "quantity": 339200,
+          "sell_value": 157092950.0,
+          "buy_value": 146039175.0
+        },
+        {
+          "system": "Uadelah",
+          "quantity": 120300,
+          "sell_value": 3774870.0,
+          "buy_value": 3342720.0
+        }
+      ]
+    },
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "total_quantity": 171560,
+        "sell_value": 111261900.0,
+        "buy_value": 103361225.0,
+        "days_mined": 7,
+        "first_date": "2026-11-10",
+        "last_date": "2026-11-23",
+        "by_ore": [
+          {
+            "ore": "Kernite",
+            "quantity": 53250,
+            "sell_price": 142.0,
+            "buy_price": 128.5,
+            "sell_value": 7561500.0,
+            "buy_value": 6842625.0
+          },
+          {
+            "ore": "Scordite",
+            "quantity": 52000,
+            "sell_price": 21.5,
+            "buy_price": 19.1,
+            "sell_value": 1118000.0,
+            "buy_value": 993200.0
+          },
+          {
+            "ore": "Pyroxeres",
+            "quantity": 41000,
+            "sell_price": 38.9,
+            "buy_price": 34.4,
+            "sell_value": 1594900.0,
+            "buy_value": 1410400.0
+          },
+          {
+            "ore": "Omber",
+            "quantity": 25000,
+            "sell_price": 96.3,
+            "buy_price": 88.0,
+            "sell_value": 2407500.0,
+            "buy_value": 2200000.0
+          },
+          {
+            "ore": "Blue Ice",
+            "quantity": 310,
+            "sell_price": 318000.0,
+            "buy_price": 296500.0,
+            "sell_value": 98580000.0,
+            "buy_value": 91915000.0
+          }
+        ],
+        "by_day": [
+          {
+            "date": "2026-11-23",
+            "quantity": 27600,
+            "sell_value": 3498760.0,
+            "buy_value": 3174000.0
+          },
+          {
+            "date": "2026-11-22",
+            "quantity": 22100,
+            "sell_value": 3138200.0,
+            "buy_value": 2839850.0
+          },
+          {
+            "date": "2026-11-21",
+            "quantity": 41000,
+            "sell_value": 1594900.0,
+            "buy_value": 1410400.0
+          },
+          {
+            "date": "2026-11-19",
+            "quantity": 310,
+            "sell_value": 98580000.0,
+            "buy_value": 91915000.0
+          },
+          {
+            "date": "2026-11-17",
+            "quantity": 15800,
+            "sell_value": 1521540.0,
+            "buy_value": 1390400.0
+          },
+          {
+            "date": "2026-11-14",
+            "quantity": 52000,
+            "sell_value": 1118000.0,
+            "buy_value": 993200.0
+          },
+          {
+            "date": "2026-11-10",
+            "quantity": 12750,
+            "sell_value": 1810500.0,
+            "buy_value": 1638375.0
+          }
+        ],
+        "by_system": [
+          {
+            "system": "Uadelah",
+            "quantity": 93000,
+            "sell_value": 2712900.0,
+            "buy_value": 2403600.0
+          },
+          {
+            "system": "Ibash",
+            "quantity": 78560,
+            "sell_value": 108549000.0,
+            "buy_value": 100957625.0
+          }
+        ],
+        "rows": 8,
+        "entries": [
+          {
+            "date": "2026-11-23",
+            "system": "Ibash",
+            "ore": "Kernite",
+            "quantity": 18400,
+            "sell_value": 2612800.0,
+            "buy_value": 2364400.0
+          },
+          {
+            "date": "2026-11-23",
+            "system": "Ibash",
+            "ore": "Omber",
+            "quantity": 9200,
+            "sell_value": 885960.0,
+            "buy_value": 809600.0
+          },
+          {
+            "date": "2026-11-22",
+            "system": "Ibash",
+            "ore": "Kernite",
+            "quantity": 22100,
+            "sell_value": 3138200.0,
+            "buy_value": 2839850.0
+          },
+          {
+            "date": "2026-11-21",
+            "system": "Uadelah",
+            "ore": "Pyroxeres",
+            "quantity": 41000,
+            "sell_value": 1594900.0,
+            "buy_value": 1410400.0
+          },
+          {
+            "date": "2026-11-19",
+            "system": "Ibash",
+            "ore": "Blue Ice",
+            "quantity": 310,
+            "sell_value": 98580000.0,
+            "buy_value": 91915000.0
+          },
+          {
+            "date": "2026-11-17",
+            "system": "Ibash",
+            "ore": "Omber",
+            "quantity": 15800,
+            "sell_value": 1521540.0,
+            "buy_value": 1390400.0
+          },
+          {
+            "date": "2026-11-14",
+            "system": "Uadelah",
+            "ore": "Scordite",
+            "quantity": 52000,
+            "sell_value": 1118000.0,
+            "buy_value": 993200.0
+          },
+          {
+            "date": "2026-11-10",
+            "system": "Ibash",
+            "ore": "Kernite",
+            "quantity": 12750,
+            "sell_value": 1810500.0,
+            "buy_value": 1638375.0
+          }
+        ]
+      },
+      {
+        "character": "Kestrel Moro",
+        "total_quantity": 0,
+        "sell_value": 0.0,
+        "buy_value": 0.0,
+        "days_mined": 0,
+        "first_date": null,
+        "last_date": null,
+        "by_ore": [],
+        "by_day": [],
+        "by_system": [],
+        "rows": 0,
+        "entries": []
+      },
+      {
+        "character": "Doran Shale",
+        "error": "Character Doran Shale is missing the esi-industry.read_character_mining.v1 scope. Run `eve-wingman login` again for this character."
+      },
+      {
+        "character": "Lyra Tesk",
+        "total_quantity": 287940,
+        "sell_value": 49605920.0,
+        "buy_value": 46020670.0,
+        "days_mined": 5,
+        "first_date": "2026-11-15",
+        "last_date": "2026-11-23",
+        "by_ore": [
+          {
+            "ore": "Veldspar",
+            "quantity": 216000,
+            "sell_price": 14.2,
+            "buy_price": 12.6,
+            "sell_value": 3067200.0,
+            "buy_value": 2721600.0
+          },
+          {
+            "ore": "Scordite",
+            "quantity": 44500,
+            "sell_price": 21.5,
+            "buy_price": 19.1,
+            "sell_value": 956750.0,
+            "buy_value": 849950.0
+          },
+          {
+            "ore": "Pyroxeres",
+            "quantity": 27300,
+            "sell_price": 38.9,
+            "buy_price": 34.4,
+            "sell_value": 1061970.0,
+            "buy_value": 939120.0
+          },
+          {
+            "ore": "Blue Ice",
+            "quantity": 140,
+            "sell_price": 318000.0,
+            "buy_price": 296500.0,
+            "sell_value": 44520000.0,
+            "buy_value": 41510000.0
+          }
+        ],
+        "by_day": [
+          {
+            "date": "2026-11-23",
+            "quantity": 96000,
+            "sell_value": 1363200.0,
+            "buy_value": 1209600.0
+          },
+          {
+            "date": "2026-11-22",
+            "quantity": 44500,
+            "sell_value": 956750.0,
+            "buy_value": 849950.0
+          },
+          {
+            "date": "2026-11-20",
+            "quantity": 120000,
+            "sell_value": 1704000.0,
+            "buy_value": 1512000.0
+          },
+          {
+            "date": "2026-11-18",
+            "quantity": 27300,
+            "sell_value": 1061970.0,
+            "buy_value": 939120.0
+          },
+          {
+            "date": "2026-11-15",
+            "quantity": 140,
+            "sell_value": 44520000.0,
+            "buy_value": 41510000.0
+          }
+        ],
+        "by_system": [
+          {
+            "system": "Ibash",
+            "quantity": 260640,
+            "sell_value": 48543950.0,
+            "buy_value": 45081550.0
+          },
+          {
+            "system": "Uadelah",
+            "quantity": 27300,
+            "sell_value": 1061970.0,
+            "buy_value": 939120.0
+          }
+        ],
+        "rows": 5,
+        "entries": [
+          {
+            "date": "2026-11-23",
+            "system": "Ibash",
+            "ore": "Veldspar",
+            "quantity": 96000,
+            "sell_value": 1363200.0,
+            "buy_value": 1209600.0
+          },
+          {
+            "date": "2026-11-22",
+            "system": "Ibash",
+            "ore": "Scordite",
+            "quantity": 44500,
+            "sell_value": 956750.0,
+            "buy_value": 849950.0
+          },
+          {
+            "date": "2026-11-20",
+            "system": "Ibash",
+            "ore": "Veldspar",
+            "quantity": 120000,
+            "sell_value": 1704000.0,
+            "buy_value": 1512000.0
+          },
+          {
+            "date": "2026-11-18",
+            "system": "Uadelah",
+            "ore": "Pyroxeres",
+            "quantity": 27300,
+            "sell_value": 1061970.0,
+            "buy_value": 939120.0
+          },
+          {
+            "date": "2026-11-15",
+            "system": "Ibash",
+            "ore": "Blue Ice",
+            "quantity": 140,
+            "sell_value": 44520000.0,
+            "buy_value": 41510000.0
+          }
+        ]
       }
     ]
   },

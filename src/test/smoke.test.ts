@@ -27,6 +27,7 @@ import { piColonies, piExpiring, piForecast, piStorage } from "../pi.js";
 import { type Context, JITA_44_STATION_ID, characterSkills, jitaPrices } from "../tools.js";
 import { pilotIntel, routeThreat, systemThreat } from "../intel.js";
 import { RefClient } from "../ref.js";
+import { MINING_SCOPE, miningLedger } from "../mining.js";
 import { ZkbClient } from "../zkb.js";
 
 const esi = new EsiClient();
@@ -53,6 +54,7 @@ const ALL_TOOLS = [
   "market_orders",
   "assets",
   "industry_jobs",
+  "mining_ledger",
   "blueprints",
   "blueprint_cost",
   "buyback",
@@ -384,6 +386,34 @@ test(
     sameInstant(r.since, r.since_local, "since");
     console.log(`  ${name}: net ${c.net} ISK, ${c.transactions} transactions in ${r.days} days`);
   }),
+);
+
+test(
+  "mining_ledger lists the ledger with names and consistent totals",
+  { skip: noChars },
+  forEachCharacter(MINING_SCOPE, async ({ name }) => {
+    const r = await miningLedger(ctx, { character: name, withValue: true });
+    const [c] = okResult(r.characters) as any[];
+    assert.equal(c.character, name);
+    sameInstant(r.as_of, r.as_of_local, "as_of");
+    for (const e of c.entries) assert.ok(/^\d{4}-\d\d-\d\d$/.test(e.date) && !e.ore.startsWith("#") && !e.system.startsWith("#") && e.quantity > 0);
+    assert.equal(c.by_ore.reduce((s: number, o: any) => s + o.quantity, 0), c.total_quantity);
+    assert.equal(c.by_day.reduce((s: number, d: any) => s + d.quantity, 0), c.total_quantity);
+    console.log(`  ${name}: ${c.total_quantity} units over ${c.days_mined} days, ${c.sell_value} ISK at Jita sell`);
+  }),
+);
+
+test(
+  "mining_ledger without the scope asks for a new login instead of failing",
+  { skip: noChars },
+  async () => {
+    const r = await miningLedger(ctx);
+    for (const c of r.characters as any[]) {
+      const has = characters.find((x) => x.name === c.character)!.scopes.includes(MINING_SCOPE);
+      if (!has) assert.match(c.error, /missing the .*mining.* scope.*eve-wingman login/s, c.character);
+    }
+    if (characters.some((x) => !x.scopes.includes(MINING_SCOPE))) assert.match(r.login_note!, /developer page/);
+  },
 );
 
 test(
