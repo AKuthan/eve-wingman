@@ -516,7 +516,7 @@ export async function routeThreat(ctx: Context, from: string, to: string, opts: 
     Promise.all((opts.avoid ?? []).slice(0, MAX_AVOID).map(system)),
     opts.myGroup ? ownGroup(ctx, opts.myGroup) : null,
   ]);
-  if (a.id === b.id) throw new Error(`"${a.name}" is both the start and the destination; use system_threat for one system.`);
+  if (a.id === b.id) throw new Error(`"${a.name}" is both the start and the destination; use intel with view="system" for one system.`);
   const avoidIds = avoid.map((s) => s.id);
 
   const [route, others, sysKills, sysJumps] = await Promise.all([

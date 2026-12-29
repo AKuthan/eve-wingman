@@ -40,7 +40,7 @@ export interface AppConfig {
 }
 
 export const APP_NAME = "eve-wingman";
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = "0.2.0";
 export const DEFAULT_CALLBACK_PORT = 8642;
 /** All read-only. Changing this list means every character must run `eve-wingman login` again. */
 export const SCOPES = [
