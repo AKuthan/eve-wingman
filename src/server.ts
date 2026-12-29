@@ -13,6 +13,8 @@ import { DEFAULT_LP_OFFERS, MAX_LP_OFFERS, lpOffers } from "./lp.js";
 import { DEFAULT_FORECAST_HOURS, MAX_FORECAST_HOURS, piColonies, piExpiring, piForecast, piStorage } from "./pi.js";
 import { loyaltyPoints, standings } from "./standings.js";
 import { DEFAULT_MAILS, MAX_MAILS, mail } from "./mail.js";
+import { CATEGORIES, DEFAULT_NOTIFICATIONS, DEFAULT_NOTIFICATION_DAYS, MAX_NOTIFICATIONS, MAX_NOTIFICATION_DAYS, notifications } from "./notifications.js";
+import { DEFAULT_KILLMAILS, DEFAULT_KILLMAIL_DAYS, KILLMAIL_KINDS, MAX_KILLMAILS, MAX_KILLMAIL_DAYS, killmails } from "./killmails.js";
 import { DEFAULT_JUMPS, DEFAULT_MINUTES, MAX_WATCH, radarScan, radarSettings } from "./radar.js";
 import { MAX_AVOID, MAX_ROUTES, pilotIntel, routeThreat, systemThreat } from "./intel.js";
 import { skillPlan } from "./skillPlan.js";
@@ -520,6 +522,53 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character, mail_id, search, unread_only, limit }) => {
       try {
         return result(await mail(ctx, { character, mailId: mail_id, search, unreadOnly: unread_only, limit }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "notifications",
+    {
+      title: "In-game notifications",
+      description:
+        "In-game notifications of the logged-in characters, read-only (nothing is marked as read). attention lists what needs a look first, newest first and once per event: structures, starbases and customs offices under attack, reinforced or destroyed, fuel alerts, war declarations, corporation applications and membership or CEO changes, sovereignty and moon extraction events; level critical marks attacks and wars. The rest is listed per character. Each row has a readable title, the time and the parsed details (system, structure, who, timers). Needs the esi-characters.read_notifications.v1 scope: a character that logged in before it was added gets an error asking to log in again.",
+      inputSchema: {
+        character: characterArg,
+        days: z.number().int().optional().describe(`How many days back, clamped to 1-${MAX_NOTIFICATION_DAYS} (default ${DEFAULT_NOTIFICATION_DAYS})`),
+        category: z.enum(CATEGORIES).optional().describe("Only this category"),
+        attention_only: z.boolean().optional().describe("Leave out the informational notifications (default false)"),
+        limit: z.number().int().optional().describe(`Notifications per character, clamped to 1-${MAX_NOTIFICATIONS} (default ${DEFAULT_NOTIFICATIONS})`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, days, category, attention_only, limit }) => {
+      try {
+        return result(await notifications(ctx, { character, days, category, attentionOnly: attention_only, limit }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "killmails",
+    {
+      title: "Own kills and losses",
+      description:
+        "The logged-in characters' own recent kills and losses, newest first: ship, system and security, time, number of attackers and a zKillboard link. A loss also lists who got the final blow, the fitted modules by slot, drones, implants and cargo, and an estimated value at current Jita 4-4 prices. Needs the esi-killmails.read_killmails.v1 scope: a character that logged in before it was added gets an error asking to log in again.",
+      inputSchema: {
+        character: characterArg,
+        kind: z.enum(KILLMAIL_KINDS).optional().describe("all (default), losses or kills"),
+        days: z.number().int().optional().describe(`How many days back, clamped to 1-${MAX_KILLMAIL_DAYS} (default ${DEFAULT_KILLMAIL_DAYS})`),
+        limit: z.number().int().optional().describe(`Killmails per character, clamped to 1-${MAX_KILLMAILS} (default ${DEFAULT_KILLMAILS})`),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, kind, days, limit }) => {
+      try {
+        return result(await killmails(ctx, { character, kind, days, limit }));
       } catch (err) {
         return failure(err);
       }

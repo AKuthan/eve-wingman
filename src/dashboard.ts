@@ -3,7 +3,7 @@
  * login and editing the radar's watch list in the local config file.
  *
  *   GET  /api/summary       PI extractors and storage, the weekly commitment, skill queues, industry jobs, blueprints, wallets,
- *                           wallet activity, market orders, contracts, jump clones
+ *                           wallet activity, market orders, contracts, jump clones, in-game notifications, recent losses
  *                           and each character's missing scopes in one JSON
  *   GET  /api/blueprint-cost  build cost and profit of the owned blueprints (?basis=sell|buy); slow, so it is
  *                           loaded apart from the summary and cached longer
@@ -39,6 +39,8 @@ import { type CostBasis, blueprintCost } from "./blueprintCost.js";
 import { blueprints } from "./blueprints.js";
 import { contracts } from "./buyback.js";
 import { industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
+import { killmails } from "./killmails.js";
+import { notifications } from "./notifications.js";
 import { piCommitment } from "./commitment.js";
 import { type CharacterRecord, type Profile, loadConfig, missingScopes, saveConfig } from "./config.js";
 import { pilotIntel, systemThreat } from "./intel.js";
@@ -93,7 +95,12 @@ export type MarketLookupFn = (ctx: Context, text: string) => Promise<unknown>;
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 
-export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "pi_commitment" | "skill_queue" | "industry" | "blueprints" | "wallet" | "wallet_activity" | "orders" | "contracts" | "clones";
+/** The dashboard shows what is still news: notifications of the last days, each character's last few losses. */
+export const DASHBOARD_NOTIFICATION_DAYS = 3;
+export const DASHBOARD_LOSS_DAYS = 14;
+export const DASHBOARD_LOSS_ROWS = 5;
+
+export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "pi_commitment" | "skill_queue" | "industry" | "blueprints" | "wallet" | "wallet_activity" | "orders" | "contracts" | "clones" | "notifications" | "losses";
 export type Section = (ctx: Context) => Promise<unknown>;
 
 export const SECTIONS: Record<SectionName, Section> = {
@@ -109,6 +116,8 @@ export const SECTIONS: Record<SectionName, Section> = {
   orders: (ctx) => marketOrders(ctx),
   contracts: (ctx) => contracts(ctx),
   clones: (ctx) => jumpClones(ctx),
+  notifications: (ctx) => notifications(ctx, { days: DASHBOARD_NOTIFICATION_DAYS }),
+  losses: (ctx) => killmails(ctx, { kind: "losses", days: DASHBOARD_LOSS_DAYS, limit: DASHBOARD_LOSS_ROWS }),
 };
 
 /** The pi profile has no access to the rest, so those sections are left out instead of failing. */
