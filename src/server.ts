@@ -15,6 +15,7 @@ import { loyaltyPoints, standings } from "./standings.js";
 import { DEFAULT_MAILS, MAX_MAILS, mail } from "./mail.js";
 import { DEFAULT_JUMPS, DEFAULT_MINUTES, MAX_WATCH, radarScan, radarSettings } from "./radar.js";
 import { MAX_AVOID, MAX_ROUTES, pilotIntel, routeThreat, systemThreat } from "./intel.js";
+import { skillPlan } from "./skillPlan.js";
 import { type Context, characterSkills, createContext, jitaPrices } from "./tools.js";
 
 function result(value: unknown) {
@@ -213,6 +214,28 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character }) => {
       try {
         return result(await skillQueue(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "skill_plan",
+    {
+      title: "Skill plan",
+      description:
+        "What a character still has to train to use a ship or item, or to reach a level of a skill: the missing skill levels in a valid training order (prerequisites first), skill points and estimated training time left for each and in total. Levels already trained or in the skill queue are recognised. can_use_now lists the characters that can already use the target. Names must be exact EVE names (case-insensitive).",
+      inputSchema: {
+        target: z.string().min(1).max(100).describe("Exact name of a ship, item or skill, e.g. \"Sabre\" or \"Caldari Cruiser\""),
+        level: z.number().int().min(1).max(5).optional().describe("Level to plan for; required when target is a skill, not allowed otherwise"),
+        character: characterArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ target, level, character }) => {
+      try {
+        return result(await skillPlan(ctx, target, level, character));
       } catch (err) {
         return failure(err);
       }
