@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { promises as fs } from "node:fs";
-import { spawn } from "node:child_process";
-import { login, logout } from "./auth.js";
+import { login, logout, openBrowser } from "./auth.js";
 import { type AppConfig, DEFAULT_CALLBACK_PORT, PROFILES, PROFILE_SCOPES, type Profile, configDir, configResolution, loadConfig, missingScopes, resolveProfile, saveConfig } from "./config.js";
 import { MAX_COMMITMENT_ITEMS, parseCommitmentItems, piCommitment } from "./commitment.js";
 import { DEFAULT_DASHBOARD_PORT, startDashboard } from "./dashboard.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
-import { DEFAULT_EVERY_MINUTES, DEFAULT_RADAR_EVERY_MINUTES, RADAR_TASK_NAME, TASK_NAME, installRadarTask, installTask, radarTaskStatus, removeRadarTask, removeTask, taskStatus } from "./notifyTask.js";
+import { DEFAULT_EVERY_MINUTES, DEFAULT_RADAR_EVERY_MINUTES, RADAR_TASK_NAME, TASK_NAME, installRadarTask, installTask, radarTaskStatus, removeRadarTask, removeTask, runsFromNpxCache, taskStatus } from "./notifyTask.js";
+import { runWizard, saveSetup, terminalIo } from "./onboarding.js";
 import { DEFAULT_JUMPS, MAX_WATCH, editWatch, radarLogPath, radarSettings, radarStatePath, resolveWatched, runRadar } from "./radar.js";
 import { serveStdio } from "./server.js";
 import { loadRefreshToken } from "./tokenStore.js";
@@ -16,10 +16,13 @@ import { createContext } from "./tools.js";
 const HELP = `eve-wingman — local MCP server for EVE Online ESI
 
 Usage:
-  eve-wingman                         Start the MCP server on stdio (what Claude runs)
+  eve-wingman                         In a terminal: guided setup, then the dashboard.
+                                  Started by an AI client (no terminal): the MCP server on stdio
+  eve-wingman serve                   Always the MCP server on stdio
+  eve-wingman setup                   Guided setup: EVE application, characters, dashboard
   eve-wingman setup [--client-id <id>] [--port <port>] [--profile pi|full]
                                   Save your EVE SSO application's client ID and what logins ask for:
-                                  pi = planets only (default for new installations), full = all tools
+                                  pi = planets only, full = all tools
   eve-wingman login                   Log in one character (run once per character)
   eve-wingman list                    Show logged-in characters
   eve-wingman logout <character>      Remove a character and its keychain entry
@@ -108,19 +111,6 @@ async function doctor() {
     out.push(`Other config copy (not used): ${dir}`, `  ${chars}`, same);
   }
   console.log(out.join("\n"));
-}
-
-/** Opens the default browser; failures are ignored (the URL is printed anyway). */
-function openBrowser(url: string) {
-  try {
-    const [cmd, args] =
-      process.platform === "win32" ? ["cmd", ["/c", "start", '""', url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
-    const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsVerbatimArguments: process.platform === "win32" });
-    child.on("error", () => {});
-    child.unref();
-  } catch {
-    // ignore
-  }
 }
 
 async function dashboard(args: string[]) {
@@ -268,6 +258,25 @@ async function commitment(rest: string[]) {
   for (const e of r.errors ?? []) console.log(`  error (${e.source}${e.character ? `, ${e.character}` : ""}): ${e.error}`);
 }
 
+/** The scheduled task runs this copy of cli.js by its full path; npx keeps its copy in a cache it may clear. */
+function npxNote() {
+  if (runsFromNpxCache()) {
+    console.log("\nNote: this was started with npx, whose copy of EVE Wingman can be cleared or replaced. For a task that keeps working, run `npm install -g eve-wingman` and then `eve-wingman " + process.argv.slice(2).join(" ") + "` again.");
+  }
+}
+
+/** Guided setup in the terminal; ends in the running dashboard when the user wants it. */
+async function wizard() {
+  const io = terminalIo();
+  let running = false;
+  try {
+    running = await runWizard({ ask: io.ask, print: io.print, open: openBrowser, login: () => login(), dashboard: () => dashboard([]) });
+  } finally {
+    io.close();
+  }
+  if (!running) process.exit(0);
+}
+
 function arg(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
@@ -277,21 +286,21 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   switch (cmd) {
     case undefined:
+      // AI clients start the server through pipes; only a person typing the command has a terminal on both ends.
+      if (process.stdin.isTTY && process.stdout.isTTY) return wizard();
+      return serveStdio();
     case "serve":
       return serveStdio();
     case "setup": {
+      if (!rest.length && process.stdin.isTTY && process.stdout.isTTY) return wizard();
       const clientId = arg(rest, "--client-id");
       const port = arg(rest, "--port");
       const profile = arg(rest, "--profile") as Profile | undefined;
       if (rest.includes("--profile") && !PROFILES.includes(profile as Profile)) throw new Error(`--profile must be ${PROFILES.join(" or ")}`);
       if (!clientId && !profile) throw new Error("Usage: eve-wingman setup [--client-id <id>] [--port <port>] [--profile pi|full]");
-      const cfg = await loadConfig();
-      // Resolved before the client ID is stored: saving one must not turn a new installation into "full".
-      cfg.profile = profile ?? resolveProfile(cfg);
-      if (clientId) cfg.clientId = clientId;
-      if (port) cfg.callbackPort = Number(port);
-      await saveConfig(cfg);
-      console.log(`Profile: ${cfg.profile}. Logins ask for: ${PROFILE_SCOPES[cfg.profile].join(" ")}`);
+      if (port !== undefined && !(Number.isInteger(+port) && +port >= 1 && +port <= 65535)) throw new Error("--port must be an integer 1-65535");
+      const cfg = await saveSetup({ clientId, profile, port: port !== undefined ? Number(port) : undefined });
+      console.log(`Profile: ${cfg.profile}. Logins ask for: ${PROFILE_SCOPES[cfg.profile!].join(" ")}`);
       if (cfg.characters.length) console.log("Characters already logged in keep the access they have; log in again to add more.");
       console.log(`Saved. Callback URL to register: http://localhost:${cfg.callbackPort ?? DEFAULT_CALLBACK_PORT}/callback`);
       return;
@@ -343,6 +352,7 @@ async function main() {
         const hours = arg(rest, "--hours") !== undefined ? Number(arg(rest, "--hours")) : DEFAULT_ALERT_HOURS;
         const r = await installTask(every, hours);
         console.log(`Installed "${r.task}": every ${r.every_minutes} min, alerts ${r.hours} h ahead.\nConfig dir used by the task: ${r.config_dir}\nLauncher: ${r.launcher}\nLog: ${path.join(r.config_dir, path.basename(logPath()))}`);
+        npxNote();
       } else if (sub === "remove") {
         const r = await removeTask();
         console.log(r.removed ? `Removed "${TASK_NAME}".` : `"${TASK_NAME}" was not installed.`);
@@ -361,6 +371,7 @@ async function main() {
         const every = arg(rest, "--every") !== undefined ? Number(arg(rest, "--every")) : DEFAULT_RADAR_EVERY_MINUTES;
         const r = await installRadarTask(every);
         console.log(`Installed "${r.task}": every ${r.every_minutes} min.\nConfig dir used by the task: ${r.config_dir}\nLauncher: ${r.launcher}\nLog: ${path.join(r.config_dir, path.basename(radarLogPath()))}`);
+        npxNote();
       } else if (sub === "remove") {
         const r = await removeRadarTask();
         console.log(r.removed ? `Removed "${RADAR_TASK_NAME}".` : `"${RADAR_TASK_NAME}" was not installed.`);

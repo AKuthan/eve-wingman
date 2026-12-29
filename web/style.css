@@ -111,6 +111,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
 .banner-warn { border-color: var(--yellow); background: var(--yellow-bg); }
 .banner p { margin: 0; }
 .banner p + p { margin-top: 4px; }
+.first-run main .error { display: none; }
 .banner a, .login-note a { color: var(--accent); }
 
 /* ---- missing permissions ------------------------------------------------------ */

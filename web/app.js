@@ -52,6 +52,9 @@ const STRINGS = {
     login_dev_link: "developers.eveonline.com",
     login_dev_url: "https://developers.eveonline.com/applications",
     login_starting: "Starting the login…",
+    welcome_title: "Welcome to EVE Wingman",
+    welcome_text: "No character is logged in yet. Log one in to see its planets, skills, wallet and orders here. EVE's own sign-in page opens; EVE Wingman only reads, and the login stays on this computer.",
+    welcome_more: "One login per character. For a character on another account, sign out of EVE in the browser first.",
     login_pending: "Waiting for EVE sign-in in your default browser. You have 5 minutes.",
     login_pending_for: (name) => `Pick ${name} on the EVE page.`,
     login_joined: "A login was already in progress; its sign-in page was opened again.",
@@ -64,7 +67,7 @@ const STRINGS = {
       timeout: "no answer from EVE within 5 minutes. If EVE showed an \"invalid scope\" error, add the missing scopes to your application on the EVE developer page and try again.",
       sso_refused: "EVE did not grant the login.",
       port_in_use: "the callback port is in use. Is \"eve-wingman login\" running in a terminal, or another dashboard?",
-      no_client_id: "no client ID is configured. Run \"eve-wingman setup --client-id <id>\" once.",
+      no_client_id: "EVE Wingman is not set up yet. Run \"npx eve-wingman\" in a terminal for the guided setup, or ask your AI client to \"set up EVE Wingman\".",
       would_narrow: "this character is already logged in with more access than the pi profile asks for. Nothing was changed. Log it out first (\"eve-wingman logout <character>\") to reduce its access, or run \"eve-wingman setup --profile full\".",
       failed: "unexpected error. Run \"eve-wingman login\" in a terminal to see the details.",
     },
@@ -495,6 +498,9 @@ const STRINGS = {
     login_panel_count: (n) => `${n} karakter`,
     login_panel_note: "Önce bu scope'ları EVE geliştirici sayfasındaki uygulamanıza ekleyin, sonra yeniden giriş yapıp aynı karakteri seçin: ",
     login_starting: "Giriş başlatılıyor…",
+    welcome_title: "EVE Wingman'e hoş geldiniz",
+    welcome_text: "Henüz giriş yapmış karakter yok. Gezegenlerini, yeteneklerini, cüzdanını ve emirlerini burada görmek için bir karakterle giriş yapın. EVE'in kendi giriş sayfası açılır; EVE Wingman yalnızca okur ve giriş bu bilgisayarda kalır.",
+    welcome_more: "Her karakter için bir giriş. Başka hesaptaki bir karakter için önce tarayıcıda EVE'den çıkış yapın.",
     login_pending: "Varsayılan tarayıcınızda EVE girişi bekleniyor. 5 dakikanız var.",
     login_pending_for: (name) => `EVE sayfasında ${name} karakterini seçin.`,
     login_joined: "Zaten süren bir giriş vardı; giriş sayfası yeniden açıldı.",
@@ -507,7 +513,7 @@ const STRINGS = {
       timeout: "EVE 5 dakika içinde yanıt vermedi. EVE \"invalid scope\" hatası gösterdiyse eksik scope'ları geliştirici sayfasındaki uygulamanıza ekleyip yeniden deneyin.",
       sso_refused: "EVE girişe izin vermedi.",
       port_in_use: "geri dönüş portu kullanımda. Bir terminalde \"eve-wingman login\" ya da başka bir dashboard mı çalışıyor?",
-      no_client_id: "client ID ayarlanmamış. Bir kez \"eve-wingman setup --client-id <id>\" çalıştırın.",
+      no_client_id: "EVE Wingman henüz kurulmamış. Rehberli kurulum için bir terminalde \"npx eve-wingman\" çalıştırın ya da yapay zekâ istemcinize \"EVE Wingman'i kur\" deyin.",
       would_narrow: "bu karakter, pi profilinin istediğinden daha geniş erişimle zaten giriş yapmış. Hiçbir şey değiştirilmedi. Erişimini daraltmak için önce çıkış yaptırın (\"eve-wingman logout <karakter>\") ya da \"eve-wingman setup --profile full\" çalıştırın.",
       failed: "beklenmeyen hata. Ayrıntı için bir terminalde \"eve-wingman login\" çalıştırın.",
     },
@@ -1121,6 +1127,20 @@ function setSection(id, title, build) {
     console.error(err);
     body.replaceChildren(errorBox(S.render_error(err?.message ?? String(err))));
   }
+}
+
+/** First run: with no character logged in, says so once at the top instead of "No characters." in every panel. */
+function renderWelcome(logins) {
+  const box = document.getElementById("welcome");
+  const list = characterList(logins);
+  box.hidden = SAMPLE || !Array.isArray(list) || list.length > 0;
+  // Every character panel would repeat "no characters" as an error; the card above already says it.
+  document.body.classList.toggle("first-run", !box.hidden);
+  if (box.hidden) return;
+  const btn = el("button", { type: "button", class: "btn btn-primary login-again" }, S.login);
+  btn.disabled = loginBusy;
+  btn.addEventListener("click", () => startLogin());
+  box.replaceChildren(el("p", null, el("strong", null, S.welcome_title)), el("p", null, S.welcome_text), el("p", { class: "muted" }, S.welcome_more), el("p", null, btn));
 }
 
 /** Characters whose login lacks scopes; the whole panel is hidden when there are none. */
@@ -3092,6 +3112,7 @@ function render(data) {
   const colonies = buildColonies(data.pi, data.pi_storage, data.pi_forecast);
   setProfile(data.profile);
   const sections = [
+    () => renderWelcome(data.logins),
     () => renderLogins(data.logins),
     () => renderPi(data.pi, data.pi_storage, data.pi_forecast, colonies),
     () => renderCommitment(data.pi_commitment),

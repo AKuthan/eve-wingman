@@ -27,6 +27,9 @@ export const DEFAULT_RADAR_EVERY_MINUTES = 2;
 
 const cliPath = () => path.join(path.dirname(fileURLToPath(import.meta.url)), "cli.js");
 
+/** True when this copy lives in npx's download cache, which npm may clear or replace at any time. */
+export const runsFromNpxCache = (file: string = cliPath()): boolean => /[\\/]_npx[\\/]/.test(file);
+
 /**
  * Physical location of the config dir. The MSIX detection lives in
  * resolveConfigDir() (config.ts); this is kept for callers that pass an env.

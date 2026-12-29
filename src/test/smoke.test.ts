@@ -40,8 +40,8 @@ const ctx: Context = {
   characters: async () => (await loadConfig()).characters,
   token: (id) => getAccessToken(id),
 };
-/** The 32 tools before 0.2.0 are views of these 13 (see src/mcp). */
-const ALL_TOOLS = ["market", "intel", "lp_offers", "radar_check", "pi", "skills", "wallet", "market_orders", "assets", "industry", "contracts", "character", "mail"];
+/** The 32 tools before 0.2.0 are views of these 13 (see src/mcp); setup is the first-run guide. */
+const ALL_TOOLS = ["market", "intel", "lp_offers", "radar_check", "pi", "skills", "wallet", "market_orders", "assets", "industry", "contracts", "character", "mail", "setup"];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;
 /** A `_local` twin must be null exactly when the UTC field is, and denote the same instant. */

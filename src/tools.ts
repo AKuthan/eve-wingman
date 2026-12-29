@@ -149,7 +149,9 @@ export async function jitaPrices(ctx: Context, names: string[]) {
 
 export async function findCharacters(ctx: Context, name?: string): Promise<CharacterRecord[]> {
   const all = await ctx.characters();
-  if (!all.length) throw new Error("No characters logged in. Run `eve-wingman login` once per character.");
+  if (!all.length) throw new Error(
+      'No characters logged in. Call the `setup` tool with action "login" (a browser opens for the EVE sign-in), or run `npx eve-wingman` in a terminal. Once per character.',
+    );
   if (!name) return all;
   const q = name.trim().toLowerCase();
   const exact = all.filter((c) => c.name.toLowerCase() === q);
