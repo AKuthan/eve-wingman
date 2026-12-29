@@ -264,7 +264,7 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     {
       title: "Open market orders",
       description:
-        "Open buy/sell market orders per character: item, side, price, remaining/total volume, location, expiry. Orders at Jita 4-4 are compared with the current Jita 4-4 order book (best_price, outbid).",
+        "Open buy/sell market orders per character: item, side, price, remaining/total volume, location, expiry. Each order is compared with the competing public orders for the same item at the same station / structure: outbid, best_price, outbid_by, outbid_by_percent, orders_ahead, volume_ahead. Orders in a player structure whose market is not public get compare_unavailable instead.",
       inputSchema: { character: characterArg },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
