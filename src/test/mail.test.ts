@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SCOPES } from "../config.js";
 import { MAX_BODY_CHARS, MAX_RECIPIENTS, mail, mailText } from "../mail.js";
+import { escapeHtml } from "../auth.js";
 import { type FakeReply, type FakeRequest, character, fakeContext, namesReply } from "./fake.js";
 
 delete process.env.EVE_WINGMAN_TIMEZONE;
@@ -70,6 +71,17 @@ function handler(req: FakeRequest): FakeReply | undefined {
 test("mailText: markup and entities become plain text", () => {
   assert.equal(mailText('<font size="12">a<br>b<br/><BR>c &amp;amp; &#39;d&#x27; &quot;e&quot;&nbsp;f</font>'), "a\nb\n\nc &amp; 'd' \"e\" f");
   assert.equal(mailText(""), "");
+});
+
+test("mailText: no tag survives, however the markup is nested", () => {
+  for (const body of ["a<scr<b>ipt>alert(1)</scr</b>ipt>b", "<<i>b>bold<</i>/b>", "<<<a>>>x<b", "<scr<script>ipt>y"]) {
+    assert.doesNotMatch(mailText(body), /<[^>]*>/, body);
+  }
+  assert.equal(mailText("<<i>b>bold<</i>/b>"), "b>bold/b>");
+});
+
+test("escapeHtml: markup characters become entities", () => {
+  assert.equal(escapeHtml(`<img src=x onerror="a('b')">&`), "&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;");
 });
 
 test("mail: headers with names, mailing lists, local time, scope and ESI errors per character", async () => {
