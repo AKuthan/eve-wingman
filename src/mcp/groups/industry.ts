@@ -2,14 +2,15 @@ import { z } from "zod";
 import { DEFAULT_COST_ROWS, MAX_COST_ROWS, blueprintCost } from "../../blueprintCost.js";
 import { BLUEPRINT_KINDS, BLUEPRINT_ROW_LIMIT, blueprints } from "../../blueprints.js";
 import { industryJobs } from "../../character.js";
+import { MAX_MINING_DAYS, MINING_ROW_LIMIT, miningLedger } from "../../mining.js";
 import { type ToolGroup, characterArg, view } from "../define.js";
 
 const search = z.string().min(1).max(100).optional().describe('Case-insensitive substring of the blueprint name, e.g. "Analyzer"');
 
 export const industry: ToolGroup = {
   name: "industry",
-  title: "Industry jobs, blueprints and build profit",
-  intro: "Industry of the logged-in characters: running jobs, the blueprints they own, and what building from those blueprints costs and returns.",
+  title: "Industry jobs, blueprints, build profit and mining ledger",
+  intro: "Industry of the logged-in characters: running jobs, the blueprints they own, what building from those blueprints costs and returns, and what they mined.",
   views: {
     jobs: view({
       access: "character",
@@ -47,6 +48,18 @@ export const industry: ToolGroup = {
       },
       run: (ctx, a) =>
         blueprintCost(ctx, { character: a.character, search: a.search, system: a.system, basis: a.basis, limit: a.limit, withMaterials: a.with_materials }),
+    }),
+    mining: view({
+      access: "character",
+      legacyName: "mining_ledger",
+      title: "Mining ledger",
+      description: `What each character mined over the last N days (max ${MAX_MINING_DAYS}, all ESI keeps): date, solar system, ore and quantity, with totals per character, per ore, per day and per system, and totals across characters. With with_value, the ore is priced as mined at Jita 4-4 (lowest sell and highest buy, today's prices). Dates are EVE days (UTC). At most ${MINING_ROW_LIMIT} detail rows, newest first; the totals always cover everything. A character that logged in before this view existed gets an error asking to log in again; the others are still returned.`,
+      args: {
+        character: characterArg,
+        days: z.number().int().optional().describe(`Window in days, clamped to 1-${MAX_MINING_DAYS} (default ${MAX_MINING_DAYS})`),
+        with_value: z.boolean().optional().describe("Add Jita 4-4 sell / buy values (default false)"),
+      },
+      run: (ctx, a) => miningLedger(ctx, { character: a.character, days: a.days, withValue: a.with_value }),
     }),
   },
 };

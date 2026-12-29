@@ -21,7 +21,7 @@ const OLD_TOOLS = [
   "jita_prices", "appraise", "market_history", "pi_colonies", "pi_expiring", "pi_storage", "pi_forecast", "character_skills",
   "skill_queue", "skill_plan", "wallet", "market_orders", "assets", "industry_jobs", "blueprints", "blueprint_cost", "buyback", "contracts",
   "wallet_activity", "jump_clones", "loyalty_points", "lp_offers", "standings", "mail", "pilot_intel", "system_threat",
-  "route_threat", "radar_check",
+  "route_threat", "radar_check", "mining_ledger", "notifications", "killmails",
 ];
 
 const WALLET_SCOPE = "esi-wallet.read_character_wallet.v1";
@@ -89,6 +89,8 @@ test("every tool name used before 0.2.0 is still there as a tool or a view", () 
   assert.deepEqual(map.route_threat, { tool: "intel", view: "route" });
   assert.deepEqual(map.wallet, { tool: "wallet", view: "balance" });
   assert.deepEqual(map.skill_plan, { tool: "skills", view: "plan" });
+  assert.deepEqual(map.mining_ledger, { tool: "industry", view: "mining" });
+  assert.deepEqual(map.killmails, { tool: "character", view: "killmails" });
   assert.deepEqual(map.mail, { tool: "mail" });
 });
 
