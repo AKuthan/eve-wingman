@@ -1412,6 +1412,402 @@
       }
     ]
   },
+  "wallet_income": {
+    "timezone": "Europe/Istanbul",
+    "days": 30,
+    "since": "2026-10-24T18:00:00Z",
+    "since_local": "2026-10-24T21:00:00+03:00",
+    "note": "sample",
+    "totals": {
+      "income": 3120400000,
+      "expenses": -2460150000,
+      "net": 660250000,
+      "transfers_between_own_characters": 0,
+      "groups": [
+        {
+          "group": "bounties",
+          "income": 186400000,
+          "expenses": 0,
+          "net": 186400000,
+          "count": 16
+        },
+        {
+          "group": "missions",
+          "income": 42500000,
+          "expenses": 0,
+          "net": 42500000,
+          "count": 9
+        },
+        {
+          "group": "market",
+          "income": 2840500000,
+          "expenses": -2026200000,
+          "net": 814300000,
+          "count": 1420
+        },
+        {
+          "group": "contracts",
+          "income": 30000000,
+          "expenses": -385250000,
+          "net": -355250000,
+          "count": 7
+        },
+        {
+          "group": "planetary",
+          "income": 0,
+          "expenses": -18200000,
+          "net": -18200000,
+          "count": 96
+        },
+        {
+          "group": "industry",
+          "income": 0,
+          "expenses": -30500000,
+          "net": -30500000,
+          "count": 22
+        },
+        {
+          "group": "insurance",
+          "income": 21000000,
+          "expenses": 0,
+          "net": 21000000,
+          "count": 1
+        },
+        {
+          "group": "own_transfers",
+          "income": 200000000,
+          "expenses": -200000000,
+          "net": 0,
+          "count": 2
+        }
+      ],
+      "by_day": [
+        {
+          "date": "2026-11-21",
+          "income": 96200000,
+          "expenses": -88400000,
+          "net": 7800000,
+          "groups": {
+            "market": 7800000
+          }
+        },
+        {
+          "date": "2026-11-22",
+          "income": 214900000,
+          "expenses": -102300000,
+          "net": 112600000,
+          "groups": {
+            "bounties": 85600000,
+            "missions": 6400000,
+            "market": 21900000,
+            "planetary": -1300000
+          }
+        },
+        {
+          "date": "2026-11-23",
+          "income": 131500000,
+          "expenses": -120100000,
+          "net": 11400000,
+          "groups": {
+            "market": 13200000,
+            "industry": -1800000
+          }
+        }
+      ],
+      "bounties": {
+        "ticks": 14,
+        "tick_isk": 171900000,
+        "ess_isk": 14500000,
+        "best_tick": {
+          "date": "2026-11-22T18:30:00Z",
+          "date_local": "2026-11-22T21:30:00+03:00",
+          "amount": 18600000,
+          "system": "Dal"
+        },
+        "sessions": 3,
+        "session_hours": 5.67,
+        "isk_per_hour": 30335294.12,
+        "systems": [
+          {
+            "system": "Dal",
+            "isk": 116200000,
+            "ticks": 9
+          },
+          {
+            "system": "Vard",
+            "isk": 55700000,
+            "ticks": 5
+          }
+        ]
+      }
+    },
+    "characters": [
+      {
+        "character": "Aria Venn",
+        "income": 1910000000,
+        "expenses": -1302000000,
+        "net": 608000000,
+        "transfers_between_own_characters": -200000000,
+        "groups": [
+          {
+            "group": "bounties",
+            "income": 186400000,
+            "expenses": 0,
+            "net": 186400000,
+            "count": 16
+          },
+          {
+            "group": "missions",
+            "income": 42500000,
+            "expenses": 0,
+            "net": 42500000,
+            "count": 9
+          },
+          {
+            "group": "market",
+            "income": 1660100000,
+            "expenses": -1264700000,
+            "net": 395400000,
+            "count": 890
+          },
+          {
+            "group": "planetary",
+            "income": 0,
+            "expenses": -9100000,
+            "net": -9100000,
+            "count": 48
+          },
+          {
+            "group": "industry",
+            "income": 0,
+            "expenses": -28200000,
+            "net": -28200000,
+            "count": 20
+          },
+          {
+            "group": "insurance",
+            "income": 21000000,
+            "expenses": 0,
+            "net": 21000000,
+            "count": 1
+          },
+          {
+            "group": "own_transfers",
+            "income": 0,
+            "expenses": -200000000,
+            "net": -200000000,
+            "count": 1
+          }
+        ],
+        "by_day": [
+          {
+            "date": "2026-11-22",
+            "income": 151300000,
+            "expenses": -61200000,
+            "net": 90100000,
+            "groups": {
+              "bounties": 85600000,
+              "missions": 6400000,
+              "market": -1200000,
+              "planetary": -700000
+            }
+          }
+        ],
+        "bounties": {
+          "ticks": 14,
+          "tick_isk": 171900000,
+          "ess_isk": 14500000,
+          "best_tick": {
+            "date": "2026-11-22T18:30:00Z",
+            "date_local": "2026-11-22T21:30:00+03:00",
+            "amount": 18600000,
+            "system": "Dal"
+          },
+          "sessions": 3,
+          "session_hours": 5.67,
+          "isk_per_hour": 30335294.12,
+          "systems": [
+            {
+              "system": "Dal",
+              "isk": 116200000,
+              "ticks": 9
+            },
+            {
+              "system": "Vard",
+              "isk": 55700000,
+              "ticks": 5
+            }
+          ],
+          "session_list": [
+            {
+              "start": "2026-11-22T17:10:00Z",
+              "start_local": "2026-11-22T20:10:00+03:00",
+              "end": "2026-11-22T19:10:00Z",
+              "end_local": "2026-11-22T22:10:00+03:00",
+              "minutes": 120,
+              "ticks": 6,
+              "total": 79400000,
+              "isk_per_hour": 39700000,
+              "systems": [
+                "Dal"
+              ]
+            },
+            {
+              "start": "2026-11-19T16:00:00Z",
+              "start_local": "2026-11-19T19:00:00+03:00",
+              "end": "2026-11-19T18:20:00Z",
+              "end_local": "2026-11-19T21:20:00+03:00",
+              "minutes": 140,
+              "ticks": 5,
+              "total": 61300000,
+              "isk_per_hour": 26271428.57,
+              "systems": [
+                "Dal",
+                "Vard"
+              ]
+            },
+            {
+              "start": "2026-11-15T18:30:00Z",
+              "start_local": "2026-11-15T21:30:00+03:00",
+              "end": "2026-11-15T19:50:00Z",
+              "end_local": "2026-11-15T22:50:00+03:00",
+              "minutes": 80,
+              "ticks": 3,
+              "total": 31200000,
+              "isk_per_hour": 23400000,
+              "systems": [
+                "Vard"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "character": "Kestrel Moro",
+        "income": 1180400000,
+        "expenses": -1129150000,
+        "net": 51250000,
+        "transfers_between_own_characters": 200000000,
+        "groups": [
+          {
+            "group": "market",
+            "income": 1180400000,
+            "expenses": -761500000,
+            "net": 418900000,
+            "count": 530
+          },
+          {
+            "group": "contracts",
+            "income": 0,
+            "expenses": -356250000,
+            "net": -356250000,
+            "count": 5
+          },
+          {
+            "group": "planetary",
+            "income": 0,
+            "expenses": -9100000,
+            "net": -9100000,
+            "count": 48
+          },
+          {
+            "group": "industry",
+            "income": 0,
+            "expenses": -2300000,
+            "net": -2300000,
+            "count": 2
+          },
+          {
+            "group": "own_transfers",
+            "income": 200000000,
+            "expenses": 0,
+            "net": 200000000,
+            "count": 1
+          }
+        ],
+        "by_day": [
+          {
+            "date": "2026-11-23",
+            "income": 74600000,
+            "expenses": -70300000,
+            "net": 4300000,
+            "groups": {
+              "market": 4300000
+            }
+          }
+        ],
+        "bounties": {
+          "ticks": 0,
+          "tick_isk": 0,
+          "ess_isk": 0,
+          "best_tick": null,
+          "sessions": 0,
+          "session_hours": 0,
+          "isk_per_hour": null,
+          "systems": [],
+          "session_list": []
+        }
+      },
+      {
+        "character": "Doran Shale",
+        "income": 30000000,
+        "expenses": -29000000,
+        "net": 1000000,
+        "transfers_between_own_characters": 0,
+        "groups": [
+          {
+            "group": "contracts",
+            "income": 30000000,
+            "expenses": -29000000,
+            "net": 1000000,
+            "count": 2
+          }
+        ],
+        "by_day": [
+          {
+            "date": "2026-11-20",
+            "income": 30000000,
+            "expenses": -29000000,
+            "net": 1000000,
+            "groups": {
+              "contracts": 1000000
+            }
+          }
+        ],
+        "bounties": {
+          "ticks": 0,
+          "tick_isk": 0,
+          "ess_isk": 0,
+          "best_tick": null,
+          "sessions": 0,
+          "session_hours": 0,
+          "isk_per_hour": null,
+          "systems": [],
+          "session_list": []
+        }
+      },
+      {
+        "character": "Lyra Tesk",
+        "income": 0,
+        "expenses": 0,
+        "net": 0,
+        "transfers_between_own_characters": 0,
+        "groups": [],
+        "by_day": [],
+        "bounties": {
+          "ticks": 0,
+          "tick_isk": 0,
+          "ess_isk": 0,
+          "best_tick": null,
+          "sessions": 0,
+          "session_hours": 0,
+          "isk_per_hour": null,
+          "systems": [],
+          "session_list": []
+        }
+      }
+    ]
+  },
   "orders": {
     "timezone": "Europe/Istanbul",
     "characters": [

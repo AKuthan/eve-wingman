@@ -224,6 +224,19 @@ const STRINGS = {
     trading_col_tx: "Trades",
     trading_none: "No market sales in this period.",
 
+    income_title: "Income by source",
+    income_in: "Income",
+    income_out: "Expenses",
+    income_net: "Net",
+    income_isk_hour: "Bounty ISK / hour",
+    income_isk_hour_hint: "Estimate from bounty payout times (one payout about every 20 minutes), not from time actually played.",
+    income_col_source: "Source",
+    income_groups: { bounties: "Bounties", missions: "Missions", market: "Market", contracts: "Contracts", planetary: "Planetary", industry: "Industry", insurance: "Insurance", own_transfers: "Between own characters (not counted)", other: "Other" },
+    income_none: "No wallet journal entries in this period.",
+    income_bounty_line: (ticks, sessions, hours) => `${ticks} bounty payouts in ${sessions} sessions (about ${hours} h)`,
+    income_best_tick: (isk, system) => `best payout ${isk} ISK${system ? ` in ${system}` : ""}`,
+    income_systems: (list) => `systems: ${list}`,
+
     market_title: "Market prices",
     market_input_label: "Items to price",
     market_placeholder: "Item name, or a pasted list (one item per line)",
@@ -645,6 +658,19 @@ const STRINGS = {
     trading_col_char: "Karakter",
     trading_col_tx: "İşlem",
     trading_none: "Bu dönemde pazar satışı yok.",
+
+    income_title: "Kaynağa göre gelir",
+    income_in: "Gelir",
+    income_out: "Gider",
+    income_net: "Net",
+    income_isk_hour: "Bounty ISK / saat",
+    income_isk_hour_hint: "Bounty ödeme saatlerinden tahmin (yaklaşık 20 dakikada bir ödeme); gerçekten oynanan süre değil.",
+    income_col_source: "Kaynak",
+    income_groups: { bounties: "Bounty", missions: "Görevler", market: "Pazar", contracts: "Kontratlar", planetary: "Gezegen (PI)", industry: "Endüstri", insurance: "Sigorta", own_transfers: "Kendi karakterler arası (sayılmaz)", other: "Diğer" },
+    income_none: "Bu dönemde cüzdan kaydı yok.",
+    income_bounty_line: (ticks, sessions, hours) => `${sessions} oturumda ${ticks} bounty ödemesi (yaklaşık ${hours} saat)`,
+    income_best_tick: (isk, system) => `en iyi ödeme ${isk} ISK${system ? ` (${system})` : ""}`,
+    income_systems: (list) => `sistemler: ${list}`,
 
     market_title: "Pazar fiyatları",
     market_input_label: "Fiyatı sorulacak ürünler",
@@ -1848,6 +1874,63 @@ function renderTrading(wa) {
   });
 }
 
+// Income by source, from wallet_income: totals only; the tool has the per-day and per-session detail.
+function renderIncome(wi) {
+  setSection("income", S.income_title, () => {
+    const err = sectionError(wi);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(wi);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const t = isObj(wi.totals) ? wi.totals : {};
+    const b = isObj(t.bounties) ? t.bounties : {};
+    const num = (x) => (typeof x === "number" ? x : 0);
+    const stat = (label, text, cls, title) =>
+      el("div", { class: `stat ${cls ?? ""}`.trim(), title: title ?? null },
+        el("div", { class: "stat-label" }, label),
+        el("div", { class: "stat-value num" }, text));
+    const isk = (x) => `${iskShort(num(x))} ISK`;
+    const nodes = [
+      el("div", { class: "stats" },
+        stat(S.income_in, isk(t.income), "pos", formatIsk(num(t.income))),
+        stat(S.income_out, isk(t.expenses), "neg", formatIsk(num(t.expenses))),
+        stat(S.income_net, isk(t.net), num(t.net) >= 0 ? "pos" : "neg", S.trading_net_hint),
+        stat(S.income_isk_hour, typeof b.isk_per_hour === "number" ? `~${iskShort(b.isk_per_hour)} ISK` : "–", "", S.income_isk_hour_hint),
+      ),
+    ];
+
+    const groups = (Array.isArray(t.groups) ? t.groups : []).filter(isObj);
+    if (!groups.length) nodes.push(el("div", { class: "empty" }, S.income_none));
+    else {
+      const cell = (x, cls) => el("td", { class: `r num ${num(x) ? cls : "muted"}`.trim(), title: formatIsk(num(x)) }, num(x) ? iskShort(num(x)) : "–");
+      nodes.push(el("table", { class: "data-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.income_col_source), el("th", { class: "r" }, S.income_in),
+          el("th", { class: "r" }, S.income_out), el("th", { class: "r" }, S.income_net))),
+        el("tbody", null, groups.map((g) => {
+          const own = g.group === "own_transfers";
+          return el("tr", { class: own ? "muted" : null },
+            el("td", null, S.income_groups[g.group] ?? String(g.group ?? "?")),
+            cell(g.income, own ? "" : "pos"), cell(g.expenses, own ? "" : "neg"),
+            cell(g.net, own ? "" : num(g.net) >= 0 ? "pos" : "neg"));
+        })),
+      ));
+    }
+
+    if (num(b.ticks) > 0) {
+      const best = isObj(b.best_tick) ? b.best_tick : null;
+      const systems = (Array.isArray(b.systems) ? b.systems : []).filter(isObj).slice(0, 5).map((s) => s.system).join(", ");
+      const parts = [
+        S.income_bounty_line(num(b.ticks), num(b.sessions), num(b.session_hours)),
+        best ? S.income_best_tick(iskShort(num(best.amount)), best.system) : null,
+        systems ? S.income_systems(systems) : null,
+      ].filter(Boolean);
+      nodes.push(el("div", { class: "income-note muted", title: S.income_isk_hour_hint }, parts.join(" · ")));
+    }
+    for (const c of chars) if (isObj(c) && typeof c.error === "string") nodes.push(errorBox(`${charName(c)}: ${c.error}`));
+    return { nodes, count: typeof wi.days === "number" ? S.trading_days(wi.days) : null };
+  });
+}
+
 // ---- market prices --------------------------------------------------------------------
 // Has its own endpoint: the lookup runs only when asked for, with the list in ?q=.
 
@@ -2853,7 +2936,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", mining: "characters", blueprints: "characters", clones: "characters", notifications: "radar", losses: "radar", wallet: "market", wallet_activity: "market", orders: "market", contracts: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", mining: "characters", blueprints: "characters", clones: "characters", notifications: "radar", losses: "radar", wallet: "market", wallet_activity: "market", wallet_income: "market", orders: "market", contracts: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -3022,6 +3105,7 @@ function render(data) {
       () => renderClones(data.clones),
       () => renderMarket(),
       () => renderTrading(data.wallet_activity),
+      () => renderIncome(data.wallet_income),
       () => renderOrders(data.orders),
       () => renderContracts(data.contracts),
       () => renderNotifications(data.notifications),
@@ -3246,7 +3330,7 @@ function init() {
     notice.append(S.demo_notice, link);
     notice.hidden = false;
   }
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["mining", S.mining_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["orders", S.orders_title], ["notifications", S.notif_title], ["losses", S.losses_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["mining", S.mining_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["income", S.income_title], ["orders", S.orders_title], ["notifications", S.notif_title], ["losses", S.losses_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   $("#strip").setAttribute("aria-label", S.strip_label);
