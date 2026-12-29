@@ -47,6 +47,8 @@ Settings → Developer → **Edit Config**, put this in `claude_desktop_config.j
 
 If the file already has an `mcpServers` block, add only the `"eve-wingman": { … }` part inside it.
 
+*Experimental, Windows only:* instead of the above, download [`eve-wingman-win32-x64.mcpb`](https://github.com/AKuthan/eve-wingman/releases/latest/download/eve-wingman-win32-x64.mcpb) from the [latest release](https://github.com/AKuthan/eve-wingman/releases/latest) and open it with Settings → Extensions → Advanced settings → **Install Extension…**. This needs no Node.js.
+
 </details>
 
 <details>
