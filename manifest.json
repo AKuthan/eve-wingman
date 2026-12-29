@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "eve-wingman",
   "display_name": "EVE Wingman",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Ask about your EVE Online characters: planets, skills, wallet, market, industry and who is killing near you. Read-only, runs on this PC.",
   "long_description": "EVE Wingman is an unofficial, read-only tool for EVE Online. It runs on your own computer, asks EVE only for read permissions and keeps the login in the Windows Credential Manager. After installing, ask Claude to \"set up EVE Wingman\": it walks you through the one-time EVE sign-in. Not affiliated with CCP Games.",
   "author": {

@@ -1,6 +1,7 @@
 {
   "name": "eve-wingman",
-  "version": "0.2.0",
+  "version": "0.2.1",
+  "mcpName": "io.github.AKuthan/eve-wingman",
   "description": "EVE Online on your own PC for Claude, Cursor and VS Code: a read-only MCP server (PI, skills, wallet, market, industry, kill radar) with a local dashboard",
   "type": "module",
   "bin": {

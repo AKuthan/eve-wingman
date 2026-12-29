@@ -40,7 +40,7 @@ export interface AppConfig {
 }
 
 export const APP_NAME = "eve-wingman";
-export const APP_VERSION = "0.2.0";
+export const APP_VERSION = "0.2.1";
 export const DEFAULT_CALLBACK_PORT = 8642;
 /**
  * Public client ID of a shared "EVE Wingman" EVE SSO application. The login uses PKCE, so there is no
