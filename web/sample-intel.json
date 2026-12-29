@@ -1,0 +1,406 @@
+{
+  "entity": {
+    "generated_at": "2026-11-23T18:00:00Z",
+    "generated_at_local": "2026-11-23T21:00:00+03:00",
+    "lookup": "entity",
+    "timezone": "Europe/Istanbul",
+    "kind": "character",
+    "name": "Vexa Karn",
+    "id": 90000001,
+    "zkillboard_url": "https://zkillboard.com/character/90000001/",
+    "profile": {
+      "birthday": "2019-03-14T10:22:00Z",
+      "security_status": -7.3,
+      "corporation": "Hollow Reach Syndicate",
+      "alliance": "Ashfall Compact"
+    },
+    "totals": {
+      "ships_destroyed": 1842,
+      "ships_lost": 211,
+      "isk_destroyed": 412500000000,
+      "isk_lost": 38700000000,
+      "solo_kills": 304,
+      "danger_ratio": 88,
+      "gang_ratio": 71
+    },
+    "kills": {
+      "count": 200,
+      "newest": "2026-11-23T17:12:00Z",
+      "newest_local": "2026-11-23T20:12:00+03:00",
+      "oldest": "2026-09-02T04:40:00Z",
+      "oldest_local": "2026-09-02T07:40:00+03:00",
+      "security_bands": {
+        "high": 12,
+        "low": 171,
+        "null": 17
+      },
+      "top_systems": [
+        {
+          "system": "Amamake",
+          "security": 0.4,
+          "region": "Heimatar",
+          "count": 58
+        },
+        {
+          "system": "Dal",
+          "security": 0.4,
+          "region": "Heimatar",
+          "count": 31
+        },
+        {
+          "system": "Vard",
+          "security": 0.3,
+          "region": "Heimatar",
+          "count": 22
+        },
+        {
+          "system": "Hek",
+          "security": 0.5,
+          "region": "Metropolis",
+          "count": 9
+        }
+      ],
+      "median_attackers": 3,
+      "solo": 41,
+      "victim_ships": [
+        {
+          "ship": "Venture",
+          "count": 24
+        },
+        {
+          "ship": "Epithal",
+          "count": 17
+        },
+        {
+          "ship": "Capsule",
+          "count": 15
+        },
+        {
+          "ship": "Heron",
+          "count": 11
+        }
+      ],
+      "victim_groups": [
+        {
+          "group": "Northwind Buyback",
+          "count": 9
+        },
+        {
+          "group": "Quiet Harbor Mining",
+          "count": 7
+        }
+      ],
+      "ships_used": [
+        {
+          "ship": "Loki",
+          "count": 74
+        },
+        {
+          "ship": "Proteus",
+          "count": 52
+        },
+        {
+          "ship": "Sabre",
+          "count": 33
+        },
+        {
+          "ship": "Stiletto",
+          "count": 18
+        }
+      ],
+      "flies_with": [
+        {
+          "group": "Ashfall Compact",
+          "count": 120
+        },
+        {
+          "group": "Red Lantern Raiders",
+          "count": 26
+        },
+        {
+          "group": "Cinder Wake",
+          "count": 8
+        }
+      ],
+      "recent": [
+        {
+          "time": "2026-11-23T17:12:00Z",
+          "time_local": "2026-11-23T20:12:00+03:00",
+          "system": "Amamake",
+          "security": 0.4,
+          "victim_ship": "Epithal",
+          "victim_group": "Quiet Harbor Mining",
+          "ship_used": "Loki",
+          "attackers": 2,
+          "value": 61400000,
+          "url": "https://zkillboard.com/kill/130000001/"
+        },
+        {
+          "time": "2026-11-23T16:48:00Z",
+          "time_local": "2026-11-23T19:48:00+03:00",
+          "system": "Amamake",
+          "security": 0.4,
+          "victim_ship": "Capsule",
+          "victim_group": "Quiet Harbor Mining",
+          "ship_used": "Loki",
+          "attackers": 1,
+          "value": 12000000,
+          "url": "https://zkillboard.com/kill/130000002/"
+        },
+        {
+          "time": "2026-11-23T11:05:00Z",
+          "time_local": "2026-11-23T14:05:00+03:00",
+          "system": "Dal",
+          "security": 0.4,
+          "victim_ship": "Venture",
+          "victim_group": "Northwind Buyback",
+          "ship_used": "Stiletto",
+          "attackers": 1,
+          "value": 3900000,
+          "url": "https://zkillboard.com/kill/130000003/"
+        },
+        {
+          "time": "2026-11-22T22:31:00Z",
+          "time_local": "2026-11-23T01:31:00+03:00",
+          "system": "Vard",
+          "security": 0.3,
+          "victim_ship": "Hurricane",
+          "victim_group": "Iron Meridian",
+          "ship_used": "Proteus",
+          "attackers": 7,
+          "value": 148000000,
+          "url": "https://zkillboard.com/kill/130000004/"
+        },
+        {
+          "time": "2026-11-22T19:02:00Z",
+          "time_local": "2026-11-22T22:02:00+03:00",
+          "system": "Hek",
+          "security": 0.5,
+          "victim_ship": "Heron",
+          "victim_group": "Lone Lantern Survey",
+          "ship_used": "Sabre",
+          "attackers": 1,
+          "value": 22500000,
+          "url": "https://zkillboard.com/kill/130000005/"
+        }
+      ]
+    },
+    "losses": {
+      "count": 200,
+      "top_systems": [
+        {
+          "system": "Amamake",
+          "security": 0.4,
+          "region": "Heimatar",
+          "count": 44
+        }
+      ],
+      "ships_lost": [
+        {
+          "ship": "Sabre",
+          "count": 31
+        },
+        {
+          "ship": "Stiletto",
+          "count": 22
+        },
+        {
+          "ship": "Loki",
+          "count": 6
+        }
+      ],
+      "killed_by": [
+        {
+          "group": "Iron Meridian",
+          "count": 38
+        },
+        {
+          "group": "Pale Circuit",
+          "count": 21
+        },
+        {
+          "group": "Red Lantern Raiders",
+          "count": 5
+        }
+      ]
+    }
+  },
+  "system": {
+    "generated_at": "2026-11-23T18:00:00Z",
+    "generated_at_local": "2026-11-23T21:00:00+03:00",
+    "lookup": "system",
+    "timezone": "Europe/Istanbul",
+    "system": "Amamake",
+    "id": 30002537,
+    "security": 0.4,
+    "band": "low",
+    "region": "Heimatar",
+    "zkillboard_url": "https://zkillboard.com/system/30002537/",
+    "gates": [
+      {
+        "system": "Dal",
+        "security": 0.4
+      },
+      {
+        "system": "Vard",
+        "security": 0.3
+      },
+      {
+        "system": "Osoggur",
+        "security": 0.6
+      },
+      {
+        "system": "Auga",
+        "security": 0.3
+      }
+    ],
+    "dead_end": false,
+    "last_hour": {
+      "ship_kills": 4,
+      "pod_kills": 2,
+      "npc_kills": 37,
+      "ship_jumps": 212
+    },
+    "kills": {
+      "fetched": 200,
+      "player_kills_24h": 19,
+      "player_kills_7d": 96,
+      "player_kills_30d": 188,
+      "killed_by_npcs_30d": 3,
+      "internal_kills_30d": 9,
+      "top_attacker_groups_30d": [
+        {
+          "group": "Ashfall Compact",
+          "count": 61
+        },
+        {
+          "group": "Iron Meridian",
+          "count": 44
+        },
+        {
+          "group": "Red Lantern Raiders",
+          "count": 29
+        },
+        {
+          "group": "Pale Circuit",
+          "count": 17
+        }
+      ],
+      "victim_ships_30d": [
+        {
+          "ship": "Capsule",
+          "count": 34
+        },
+        {
+          "ship": "Venture",
+          "count": 15
+        },
+        {
+          "ship": "Sabre",
+          "count": 13
+        },
+        {
+          "ship": "Hurricane",
+          "count": 11
+        }
+      ],
+      "victim_groups_30d": [
+        {
+          "group": "Iron Meridian",
+          "count": 30
+        },
+        {
+          "group": "Ashfall Compact",
+          "count": 27
+        }
+      ],
+      "recent": [
+        {
+          "time": "2026-11-23T17:12:00Z",
+          "time_local": "2026-11-23T20:12:00+03:00",
+          "victim_ship": "Epithal",
+          "victim_group": "Quiet Harbor Mining",
+          "by_npcs": false,
+          "internal": false,
+          "attacker_groups": [
+            {
+              "group": "Ashfall Compact",
+              "pilots": 2
+            }
+          ],
+          "attackers": 2,
+          "value": 61400000,
+          "url": "https://zkillboard.com/kill/130000001/"
+        },
+        {
+          "time": "2026-11-23T16:48:00Z",
+          "time_local": "2026-11-23T19:48:00+03:00",
+          "victim_ship": "Capsule",
+          "victim_group": "Quiet Harbor Mining",
+          "by_npcs": false,
+          "internal": false,
+          "attacker_groups": [
+            {
+              "group": "Ashfall Compact",
+              "pilots": 1
+            }
+          ],
+          "attackers": 1,
+          "value": 12000000,
+          "url": "https://zkillboard.com/kill/130000002/"
+        },
+        {
+          "time": "2026-11-23T15:20:00Z",
+          "time_local": "2026-11-23T18:20:00+03:00",
+          "victim_ship": "Sabre",
+          "victim_group": "Ashfall Compact",
+          "by_npcs": false,
+          "internal": false,
+          "attacker_groups": [
+            {
+              "group": "Iron Meridian",
+              "pilots": 7
+            },
+            {
+              "group": "Pale Circuit",
+              "pilots": 2
+            }
+          ],
+          "attackers": 9,
+          "value": 89000000,
+          "url": "https://zkillboard.com/kill/130000006/"
+        },
+        {
+          "time": "2026-11-23T13:41:00Z",
+          "time_local": "2026-11-23T16:41:00+03:00",
+          "victim_ship": "Thrasher",
+          "victim_group": "Iron Meridian",
+          "by_npcs": false,
+          "internal": true,
+          "attacker_groups": [
+            {
+              "group": "Iron Meridian",
+              "pilots": 2
+            }
+          ],
+          "attackers": 2,
+          "value": 9800000,
+          "url": "https://zkillboard.com/kill/130000007/"
+        },
+        {
+          "time": "2026-11-23T09:03:00Z",
+          "time_local": "2026-11-23T12:03:00+03:00",
+          "victim_ship": "Venture",
+          "victim_group": "Lone Lantern Survey",
+          "by_npcs": true,
+          "internal": false,
+          "attacker_groups": [],
+          "attackers": 3,
+          "value": 2100000,
+          "url": "https://zkillboard.com/kill/130000008/"
+        }
+      ]
+    },
+    "routes": []
+  }
+}

@@ -352,6 +352,46 @@ export async function piForecast(ctx: Context, character?: string, hours = DEFAU
   };
 }
 
+// ---- stock totals (pi commitment) ---------------------------------------------------
+
+/**
+ * Simulated amount of every commodity in one character's storage structures, by type id:
+ * now, and at `until` if nothing is touched in the game before then.
+ */
+export async function piStockTotals(ctx: Context, c: CharacterRecord, until: number, now = Date.now()) {
+  const cols = await loadColonies(ctx, c);
+  const ids = [
+    ...new Set(
+      cols.flatMap((d) => [
+        ...d.pins.filter(isStorage).map((p) => p.type_id),
+        ...d.routes.map((r) => r.content_type_id),
+        ...d.pins.flatMap((p) => (p.contents ?? []).map((i) => i.type_id)),
+      ]),
+    ),
+  ];
+  const info = new Map(await Promise.all(ids.map(async (id) => [id, await ctx.names.typeInfo(id)] as const)));
+  const totals = { now: new Map<number, number>(), end: new Map<number, number>() };
+  const add = (m: Map<number, number>, from: Map<number, number>) => {
+    for (const [id, n] of from) m.set(id, (m.get(id) ?? 0) + n);
+  };
+  for (const { colony, pins, routes } of cols) {
+    const sim = simulateColony({
+      pins,
+      routes,
+      start: snapshotTime(colony.last_update, pins, now),
+      now,
+      until: Math.max(until, now),
+      volume: (id) => info.get(id)?.volume ?? 0,
+      capacity: (id) => info.get(id)?.capacity ?? 0,
+    });
+    for (const s of sim.storages) {
+      add(totals.now, s.contentsNow);
+      add(totals.end, s.contentsEnd);
+    }
+  }
+  return totals;
+}
+
 // ---- pi_expiring -------------------------------------------------------------------
 
 export async function piExpiring(ctx: Context, withinHours = 24, character?: string) {

@@ -471,3 +471,53 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: 0.02em; }
 .market-table .best { color: var(--green); font-weight: 700; }
 .market-table tr.total td { border-bottom: 0; border-top: 2px solid var(--accent-dim); font-weight: 600; }
 .market-partial { color: var(--yellow); margin-left: 2px; }
+
+/* ---- language, market orders, weekly commitment, watch list, intel ---- */
+
+.lang { padding: 5px 8px; }
+.warn-text { color: var(--yellow); }
+.stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#orders td:first-child .badge { margin-left: 6px; }
+#orders td:first-child, .commit-table td:first-child { min-width: 130px; }
+#orders .data-table :is(th, td), .commit-table :is(th, td) { padding-right: 14px; }
+#intel td .badge { margin-right: 6px; }
+
+.commit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+.commit-head .muted { font-size: 12px; }
+.commit-progress { display: grid; grid-template-columns: minmax(60px, 1fr) 44px; align-items: center; gap: 8px; min-width: 120px; }
+.commit-progress .fill-bar { height: 6px; border-radius: 3px; color: var(--yellow); }
+.commit-progress.full .fill-bar { color: var(--green); }
+.commit-progress .num { text-align: right; }
+
+.badge.watch { display: inline-flex; align-items: center; gap: 4px; padding-right: 3px; }
+.watch-remove {
+  font: inherit; font-size: 13px; line-height: 1; color: inherit; background: none; border: 0; border-radius: 50%;
+  width: 16px; height: 16px; padding: 0; cursor: pointer; opacity: 0.7;
+}
+.watch-remove:hover:not(:disabled) { opacity: 1; background: var(--line); }
+.watch-remove:focus-visible, .linkish:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.watch-remove:disabled { cursor: default; opacity: 0.3; }
+.watch-form { margin-top: 8px; }
+.watch-form .market-input, .intel-input { max-width: 420px; }
+
+.linkish { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.linkish:hover { text-decoration: underline; }
+.intel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 4px 0 10px; }
+.intel-name { font-size: 16px; }
+.intel-name a { color: inherit; }
+.intel-head .badge { margin-left: 8px; }
+.intel-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; margin-top: 10px; }
+.intel-list h4 { margin: 0 0 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.intel-list ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.intel-list li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+
+@media (max-width: 1100px) {
+  .stats-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .stats-3, .stats-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .intel-lists { grid-template-columns: minmax(0, 1fr); }
+  .intel-head { flex-direction: column; }
+}

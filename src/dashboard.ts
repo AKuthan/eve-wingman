@@ -1,7 +1,9 @@
 /**
- * Local dashboard: `eve-wingman dashboard`. Game data is read-only; the only action is starting an EVE SSO login.
+ * Local dashboard: `eve-wingman dashboard`. Game data is read-only; the only actions are starting an EVE SSO
+ * login and editing the radar's watch list in the local config file.
  *
- *   GET  /api/summary       PI extractors and storage, skill queues, industry jobs, blueprints, wallets, wallet activity, contracts, jump clones
+ *   GET  /api/summary       PI extractors and storage, the weekly commitment, skill queues, industry jobs, blueprints, wallets,
+ *                           wallet activity, market orders, contracts, jump clones
  *                           and each character's missing scopes in one JSON
  *   GET  /api/blueprint-cost  build cost and profit of the owned blueprints (?basis=sell|buy); slow, so it is
  *                           loaded apart from the summary and cached longer
@@ -9,14 +11,17 @@
  *                           its 30-day history in The Forge
  *   GET  /api/radar         where the characters are (Local chat logs) and the recent kills around them; asks
  *                           zKillboard, so it is loaded apart from the summary and cached for two minutes
+ *   GET  /api/intel         zKillboard summary of a pilot, corporation or alliance (?kind=entity) or of a solar
+ *                           system (?kind=system), named exactly in ?q=
+ *   POST /api/radar/watch   adds or removes one name on the radar's watch list (saved in the config file)
  *   GET  /api/health        { ok: true }
  *   POST /api/login         starts an EVE SSO login, or reopens the sign-in page of the one in progress
  *   GET  /api/login/status  state of the last login, plus the CSRF token POST /api/login wants
  *   GET  /*                 static files from web/ (`/` -> web/index.html)
  *
  * Binds to 127.0.0.1 only, rejects foreign Host headers (DNS rebinding), sends no CORS headers and
- * refuses to be framed. Everything is GET/HEAD except POST /api/login, which needs this page's own
- * Origin and the per-server CSRF token in a custom header.
+ * refuses to be framed. Everything is GET/HEAD except POST /api/login and POST /api/radar/watch, which
+ * need this page's own Origin and the per-server CSRF token in a custom header.
  *
  * The server, not the page, opens the sign-in page, so the authorization URL (it contains `state`)
  * never reaches a response or a log. EVE tokens never leave the Context / auth.ts.
@@ -33,10 +38,12 @@ import { LoginError, type LoginErrorCode, openBrowser } from "./auth.js";
 import { type CostBasis, blueprintCost } from "./blueprintCost.js";
 import { blueprints } from "./blueprints.js";
 import { contracts } from "./buyback.js";
-import { industryJobs, skillQueue, wallet } from "./character.js";
-import { type CharacterRecord, type Profile, loadConfig, missingScopes } from "./config.js";
+import { industryJobs, marketOrders, skillQueue, wallet } from "./character.js";
+import { piCommitment } from "./commitment.js";
+import { type CharacterRecord, type Profile, loadConfig, missingScopes, saveConfig } from "./config.js";
+import { pilotIntel, systemThreat } from "./intel.js";
 import { piExpiring, piForecast, piStorage } from "./pi.js";
-import { radarScan, radarSettings } from "./radar.js";
+import { editWatch, radarScan, radarSettings, resolveWatched } from "./radar.js";
 import { localTimeZone, toLocal } from "./time.js";
 import type { Context } from "./tools.js";
 
@@ -56,6 +63,27 @@ export type RadarFn = (ctx: Context) => Promise<unknown>;
 /** Read-only scan with the saved settings: no notification, no state file, no chat lines. */
 const defaultRadar: RadarFn = async (ctx) => radarScan(ctx, { settings: radarSettings(await loadConfig()) });
 
+/** One change to the radar's watch list: a name to add (checked against ESI) and / or one to remove. */
+export interface WatchEdit {
+  add?: string;
+  remove?: string;
+}
+/** Applies the change and returns the new list; throws with a message for the user when it cannot. */
+export type WatchFn = (ctx: Context, edit: WatchEdit) => Promise<string[]>;
+const defaultWatch: WatchFn = async (ctx, edit) => {
+  const add = edit.add ? [(await resolveWatched(ctx, edit.add)).name] : [];
+  // Read after the lookup, so a change saved meanwhile is not overwritten.
+  const cfg = await loadConfig();
+  const watch = editWatch(cfg.radar?.watch ?? [], add, edit.remove ? [edit.remove] : []);
+  await saveConfig({ ...cfg, radar: { ...cfg.radar, watch } });
+  return watch;
+};
+export const WATCH_NAME_MAX = 100;
+
+export type IntelKind = "entity" | "system";
+export type IntelFn = (ctx: Context, kind: IntelKind, q: string) => Promise<unknown>;
+const defaultIntel: IntelFn = (ctx, kind, q) => (kind === "system" ? systemThreat(ctx, q) : pilotIntel(ctx, q));
+
 /** Limits of ?q= on /api/market: every line costs an order book request per hub. */
 export const MARKET_MAX_LINES = 30;
 export const MARKET_MAX_CHARS = 4000;
@@ -65,25 +93,27 @@ export type MarketLookupFn = (ctx: Context, text: string) => Promise<unknown>;
 /** Package-root web/ folder, located from the compiled file (dist/dashboard.js -> ../web). */
 export const DEFAULT_WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web");
 
-export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "skill_queue" | "industry" | "blueprints" | "wallet" | "wallet_activity" | "contracts" | "clones";
+export type SectionName = "pi" | "pi_storage" | "pi_forecast" | "pi_commitment" | "skill_queue" | "industry" | "blueprints" | "wallet" | "wallet_activity" | "orders" | "contracts" | "clones";
 export type Section = (ctx: Context) => Promise<unknown>;
 
 export const SECTIONS: Record<SectionName, Section> = {
   pi: (ctx) => piExpiring(ctx, 24 * 365),
   pi_storage: (ctx) => piStorage(ctx),
   pi_forecast: (ctx) => piForecast(ctx),
+  pi_commitment: async (ctx) => piCommitment(ctx, (await loadConfig()).commitment),
   skill_queue: (ctx) => skillQueue(ctx),
   industry: (ctx) => industryJobs(ctx),
   blueprints: (ctx) => blueprints(ctx),
   wallet: (ctx) => wallet(ctx),
   wallet_activity: (ctx) => walletActivity(ctx),
+  orders: (ctx) => marketOrders(ctx),
   contracts: (ctx) => contracts(ctx),
   clones: (ctx) => jumpClones(ctx),
 };
 
 /** The pi profile has no access to the rest, so those sections are left out instead of failing. */
 const PROFILE_SECTIONS: Record<Profile, readonly SectionName[]> = {
-  pi: ["pi", "pi_storage", "pi_forecast"],
+  pi: ["pi", "pi_storage", "pi_forecast", "pi_commitment"],
   full: Object.keys(SECTIONS) as SectionName[],
 };
 
@@ -176,6 +206,10 @@ export interface DashboardOptions {
   radarTtlMs?: number;
   /** Market lookup implementation (tests). */
   market?: MarketLookupFn;
+  /** Watch list change implementation (tests); default: the config file. */
+  radarWatch?: WatchFn;
+  /** Intel lookup implementation (tests). */
+  intel?: IntelFn;
   /** Scope profile, read for every summary and login result (default "full"). */
   profile?: () => Promise<Profile>;
   /** Login implementation. Without it POST /api/login answers 501. */
@@ -371,21 +405,60 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   const sendError = (res: http.ServerResponse, head: boolean, status: number, message: string, extra: Record<string, string> = {}) =>
     sendJson(res, head, status, JSON.stringify({ error: message }), extra);
 
-  const handleLogin = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+  /** Checks every POST must pass; answers and returns false when one fails. */
+  const postAllowed = (req: http.IncomingMessage, res: http.ServerResponse): boolean => {
     // The Host header was already checked, so this is the dashboard's own origin.
-    if (req.headers.origin !== `http://${req.headers.host}`) return sendError(res, false, 403, "Forbidden origin");
-    if (!csrfOk(req.headers[CSRF_HEADER])) return sendError(res, false, 403, "Missing or invalid CSRF token");
-    if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) return sendError(res, false, 415, "Expected application/json");
+    if (req.headers.origin !== `http://${req.headers.host}`) sendError(res, false, 403, "Forbidden origin");
+    else if (!csrfOk(req.headers[CSRF_HEADER])) sendError(res, false, 403, "Missing or invalid CSRF token");
+    else if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) sendError(res, false, 415, "Expected application/json");
+    else return true;
+    return false;
+  };
+  /** The JSON object in the body; answers and returns undefined when there is none. */
+  const jsonBody = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<Record<string, unknown> | undefined> => {
+    const raw = await readBody(req);
+    if (raw === undefined) return void sendError(res, false, 413, "Body too large");
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return void sendError(res, false, 400, "Bad request");
+    }
+  };
+
+  /** Watch list changes run one after another: each reads and rewrites the config file. */
+  let watchQueue: Promise<unknown> = Promise.resolve();
+  const handleWatch = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    if (!postAllowed(req, res)) return;
+    if ((await profile()) !== "full") return sendError(res, false, 404, "Not available in the pi profile");
+    const body = await jsonBody(req, res);
+    if (!body) return;
+    const name = (v: unknown) => (typeof v === "string" && v.trim() && v.length <= WATCH_NAME_MAX ? v.trim() : undefined);
+    const edit: WatchEdit = { add: name(body.add), remove: name(body.remove) };
+    if ((body.add !== undefined && !edit.add) || (body.remove !== undefined && !edit.remove) || (!edit.add && !edit.remove)) {
+      return sendError(res, false, 400, "Give a name to add or remove");
+    }
+    const run = watchQueue.then(() => (opts.radarWatch ?? defaultWatch)(opts.ctx, edit));
+    watchQueue = run.catch(() => {});
+    try {
+      const watch = await run;
+      radarEntry = undefined; // the next scan uses the new list
+      return sendJson(res, false, 200, JSON.stringify({ watch }));
+    } catch (err) {
+      // Sent as it is: it says which name was not found or that the list is full.
+      const message = (err as Error)?.message ?? String(err);
+      console.error(`dashboard: watch list change failed: ${message}`);
+      return sendError(res, false, 400, message);
+    }
+  };
+
+  const handleLogin = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    if (!postAllowed(req, res)) return;
     if (!opts.login) return sendError(res, false, 501, "Login is not available");
 
-    const raw = await readBody(req);
-    if (raw === undefined) return sendError(res, false, 413, "Body too large");
-    let characterId: unknown;
-    try {
-      characterId = (JSON.parse(raw) as { character_id?: unknown } | null)?.character_id;
-    } catch {
-      return sendError(res, false, 400, "Bad request");
-    }
+    const body = await jsonBody(req, res);
+    if (!body) return;
+    const characterId = body.character_id;
     let requested: LoginStatus["requested"];
     if (characterId !== undefined) {
       const c = (await opts.ctx.characters()).find((x) => x.id === characterId);
@@ -410,6 +483,10 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     if (urlPath === "/api/login") {
       if (method !== "POST") return sendError(res, head, 405, "Method not allowed", { Allow: "POST" });
       return handleLogin(req, res);
+    }
+    if (urlPath === "/api/radar/watch") {
+      if (method !== "POST") return sendError(res, head, 405, "Method not allowed", { Allow: "POST" });
+      return handleWatch(req, res);
     }
     if (method !== "GET" && !head) return sendError(res, false, 405, "Method not allowed", { Allow: "GET, HEAD" });
     if (!rawUrl.startsWith("/")) return sendError(res, head, 400, "Bad request");
@@ -448,6 +525,23 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
         // Sent as it is, like a summary section's error: it says what to turn on when the chat logs are missing.
         const message = (err as Error)?.message ?? String(err);
         console.error(`dashboard: radar failed: ${message}`);
+        return sendError(res, head, 500, message);
+      }
+    }
+    if (urlPath === "/api/intel") {
+      const kind = query.get("kind") ?? "entity";
+      const q = (query.get("q") ?? "").trim();
+      if (kind !== "entity" && kind !== "system") return sendError(res, head, 400, "kind must be entity or system");
+      if (!q || q.length > WATCH_NAME_MAX) return sendError(res, head, 400, "q is empty or too long");
+      if ((await profile()) !== "full") return sendError(res, head, 404, "Not available in the pi profile");
+      try {
+        const result = await (opts.intel ?? defaultIntel)(opts.ctx, kind, q);
+        const generatedAt = new Date().toISOString();
+        return sendJson(res, head, 200, JSON.stringify({ generated_at: generatedAt, generated_at_local: toLocal(generatedAt), lookup: kind, ...(result as object) }));
+      } catch (err) {
+        // Sent as it is: it says that no such name exists.
+        const message = (err as Error)?.message ?? String(err);
+        console.error(`dashboard: intel lookup failed: ${message}`);
         return sendError(res, head, 500, message);
       }
     }

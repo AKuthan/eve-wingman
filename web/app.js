@@ -13,12 +13,16 @@
 // (now - generated_at), rounded to whole minutes, so generated_at ≈ now and the
 // countdowns look like they would on a fresh real response.
 //
-// Layout: a strip with one tile per character (always visible) above three tabs. The selected tab
+// The Radar tab can also change the radar's watch list (POST /api/radar/watch, saved in the local config
+// file) and look a name up on zKillboard through GET /api/intel.
+//
+// Layout: a strip with one tile per character (always visible) above four tabs. The selected tab
 // is in the URL hash ("#/characters"). Hidden tabs are rendered too, so their badges stay current.
 //
 // All data is inserted with textContent / text nodes only (never innerHTML).
 
-// ---- UI strings (English). Add other languages by adding a sibling object. ------------
+// ---- UI strings. Add a language by adding a sibling object; keys it lacks fall back to English.
+// The language is picked once at load (saved choice, else the browser's); changing it reloads the page.
 
 const STRINGS = {
   en: {
@@ -271,7 +275,7 @@ const STRINGS = {
     radar_unknown_system: "unknown system",
     radar_in_since: (age) => `for ${age}`,
     radar_watching: "Watching",
-    radar_watching_none: "Nobody is on the watch list. Add names with: eve-wingman radar set --add-watch <name>",
+    radar_watching_none: "Nobody is on the watch list. Add a name below.",
     radar_reach: (jumps, local) => `within ${jumps} jumps${local ? "; any kill in your own system" : ""}`,
     radar_kills: "Kills near you",
     radar_no_kills: "No kills near your characters in this period.",
@@ -294,6 +298,110 @@ const STRINGS = {
     alert_radar_priority: "Watched pilot nearby",
     alert_contracts: (n) => (n === 1 ? "1 contract to accept" : `${n} contracts to accept`),
 
+    lang_label: "Language",
+
+    orders_title: "Market orders",
+    orders_none: "No open orders.",
+    orders_count: (n) => (n === 1 ? "1 order" : `${n} orders`),
+    orders_sell_value: "Sell orders",
+    orders_buy_escrow: "Buy orders (escrow)",
+    orders_outbid: "Outbid",
+    orders_outbid_hint: "Orders at Jita 4-4 that no longer have the best price.",
+    orders_col_item: "Item",
+    orders_col_side: "Side",
+    orders_col_price: "Price",
+    orders_col_left: "Left",
+    orders_col_status: "Jita 4-4",
+    orders_col_expires: "Expires in",
+    orders_side: { sell: "Sell", buy: "Buy" },
+    orders_best: "Best price",
+    orders_outbid_by: (price) => `Outbid: ${price}`,
+    orders_corp: "corp",
+    orders_note: "Only orders at Jita 4-4 are compared with the order book (PLEX orders with the global PLEX market).",
+    alert_orders: (n) => (n === 1 ? "1 order outbid" : `${n} orders outbid`),
+
+    commit_title: "Weekly commitment",
+    commit_week_left: (t) => `Week ends in ${t}`,
+    commit_week_over: "The week is over",
+    commit_to: (name) => `to ${name}`,
+    commit_counted: (names) => `counted: ${names}`,
+    commit_excluded: (names) => `left out: ${names}`,
+    commit_col_item: "Item",
+    commit_col_target: "Promised",
+    commit_col_delivered: "Contracted",
+    commit_col_hangar: "Hangars",
+    commit_col_planets: "On planets",
+    commit_col_progress: "On hand",
+    commit_col_projected: "By week end",
+    commit_col_status: "Status",
+    commit_open: (n) => `${n} still open`,
+    commit_planets_end: (n) => `${n} at week end`,
+    commit_missing: (n) => `${n} short`,
+    commit_status: { delivered: "Delivered", contracted: "In contract", ready: "Ready to contract", on_planets: "Haul from planets", on_track: "On track", short: "Short", unknown_item: "Unknown item" },
+    commit_done: (done, total) => `${done} of ${total} covered`,
+    commit_not_counted: (what, names) => `${what} not counted for ${names}: the login lacks the permission.`,
+    commit_source: { planets: "Planets", hangar: "Hangars", contracts: "Contracts", items: "Items" },
+    commit_note: "Contracted: item exchange contracts issued this week (Monday to Sunday); finished ones are delivered. \"On planets\" is simulated from the last time each colony was viewed in the game. The week-end figure assumes nothing is touched until then: extractors that end earlier are not restarted.",
+
+    radar_watch_add: "Add",
+    radar_watch_placeholder: "Exact name of a pilot, corporation or alliance",
+    radar_watch_input: "Name to watch",
+    radar_watch_remove: (name) => `Stop watching ${name}`,
+    radar_watch_sample: "Sample data: the watch list cannot be changed here.",
+
+    intel_title: "Intel lookup",
+    intel_input: "Name to look up",
+    intel_placeholder: "Exact name: pilot, corporation, alliance or solar system",
+    intel_entity: "Pilot / corp / alliance",
+    intel_system: "System",
+    intel_hint: "Type an exact name, then choose what it is. Enter looks up a pilot, corporation or alliance.",
+    intel_loading: "Asking zKillboard…",
+    intel_sample: "Sample data: every lookup shows the same made-up result.",
+    intel_open_zkb: "Open on zKillboard",
+    intel_watch: "Add to watch list",
+    intel_watched: "On the watch list",
+    intel_kind: { character: "Pilot", corporation: "Corporation", alliance: "Alliance" },
+    intel_members: (n) => `${n} members`,
+    intel_sec_status: (s) => `security status ${s}`,
+    intel_destroyed: "Ships destroyed",
+    intel_lost: "Ships lost",
+    intel_isk_destroyed: "ISK destroyed",
+    intel_isk_lost: "ISK lost",
+    intel_solo: "Solo kills",
+    intel_danger: "Danger ratio",
+    intel_active_in: "Active in",
+    intel_ships_used: "Ships flown",
+    intel_flies_with: "Flies with",
+    intel_victims: "Kills most",
+    intel_killed_by: "Killed by",
+    intel_ships_lost: "Ships lost",
+    intel_recent: "Latest kills",
+    intel_no_kills: "No kills on zKillboard.",
+    intel_col_when: "When",
+    intel_col_where: "System",
+    intel_col_victim: "Victim",
+    intel_col_ship: "Flying",
+    intel_col_by: "By",
+    intel_col_pilots: "Pilots",
+    intel_col_value: "Value",
+    intel_last_hour: "Last hour",
+    intel_ship_kills: "Ship kills",
+    intel_pod_kills: "Pod kills",
+    intel_npc_kills: "NPC kills",
+    intel_jumps: "Jumps",
+    intel_player_kills: "Player kills",
+    intel_24h: "24 hours",
+    intel_7d: "7 days",
+    intel_30d: "30 days",
+    intel_gates: "Gates to",
+    intel_dead_end: "Dead end",
+    intel_top_attackers: "Who kills here (30 days)",
+    intel_victim_ships: "What dies here (30 days)",
+    intel_npc: "NPC",
+    intel_internal: "Internal",
+    intel_band: { high: "High sec", low: "Low sec", null: "Null sec" },
+    intel_note: "From the latest kills and losses on zKillboard; totals are all-time. Click a system or a group to look it up.",
+
     expired: "Expired",
     less_than_minute: "< 1 m",
     dur_d: "d",
@@ -304,8 +412,396 @@ const STRINGS = {
     weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   },
+  tr: {
+    title: "EVE Wingman",
+    sample_badge: "Örnek veri",
+    refresh: "Yenile",
+    refreshing: "Yenileniyor…",
+    never_updated: "Henüz yüklenmedi",
+    updated: (time, ago) => `Güncellendi: ${time} (${ago})`,
+    just_now: "az önce",
+    ago: (dur) => `${dur} önce`,
+    fetch_failed: (msg) => `Veri yüklenemedi: ${msg}. Varsa son başarılı veri gösteriliyor.`,
+    http_error: (status) => `HTTP ${status}`,
+    footer: (tz) => `Saatler ${tz} dilimine göre. Veri bu bilgisayarda kalır; 5 dakikada bir yenilenir.`,
+    footer_demo: (tz) => `Saatler ${tz} dilimine göre. Yalnızca örnek veri.`,
+    demo_notice: "Bu, uydurma karakterlerle hazırlanmış bir demodur. Giriş yoktur, gerçek EVE verisi içermez. EVE Wingman'in kendisi sizin bilgisayarınızda çalışır. ",
+    demo_link: "Kaynak kod ve kurulum",
+    legal: "EVE Wingman resmi olmayan bir topluluk aracıdır ve CCP Games ile bağlantılı değildir. © 2014 CCP hf. Tüm hakları saklıdır. \"EVE\", \"EVE Online\", \"CCP\" ve ilgili tüm logo ve görseller CCP hf.'nin ticari markaları veya tescilli ticari markalarıdır.",
+
+    login: "Karakter girişi yap",
+    login_again: "Yeniden giriş yap",
+    login_reopen: "Giriş sayfasını yeniden aç",
+    login_panel_title: "Eksik izinler",
+    login_panel_count: (n) => `${n} karakter`,
+    login_panel_note: "Önce bu scope'ları EVE geliştirici sayfasındaki uygulamanıza ekleyin, sonra yeniden giriş yapıp aynı karakteri seçin: ",
+    login_starting: "Giriş başlatılıyor…",
+    login_pending: "Varsayılan tarayıcınızda EVE girişi bekleniyor. 5 dakikanız var.",
+    login_pending_for: (name) => `EVE sayfasında ${name} karakterini seçin.`,
+    login_joined: "Zaten süren bir giriş vardı; giriş sayfası yeniden açıldı.",
+    login_pending_hint: "Başka bir hesap kullanmak için önce o tarayıcıda EVE oturumunu kapatın.",
+    login_success: (name) => `${name} giriş yaptı.`,
+    login_mismatch: (got, wanted) => `${wanted} istendi ama EVE ${got} karakterini döndürdü. ${got} kaydedildi; ${wanted} değişmedi.`,
+    login_still_missing: (scopes) => `Hâlâ eksik: ${scopes}. Bunları EVE geliştirici sayfasındaki uygulamanıza ekleyip yeniden giriş yapın.`,
+    login_failed: (msg) => `Giriş başarısız: ${msg}`,
+    login_errors: {
+      timeout: "EVE 5 dakika içinde yanıt vermedi. EVE \"invalid scope\" hatası gösterdiyse eksik scope'ları geliştirici sayfasındaki uygulamanıza ekleyip yeniden deneyin.",
+      sso_refused: "EVE girişe izin vermedi.",
+      port_in_use: "geri dönüş portu kullanımda. Bir terminalde \"eve-wingman login\" ya da başka bir dashboard mı çalışıyor?",
+      no_client_id: "client ID ayarlanmamış. Bir kez \"eve-wingman setup --client-id <id>\" çalıştırın.",
+      would_narrow: "bu karakter, pi profilinin istediğinden daha geniş erişimle zaten giriş yapmış. Hiçbir şey değiştirilmedi. Erişimini daraltmak için önce çıkış yaptırın (\"eve-wingman logout <karakter>\") ya da \"eve-wingman setup --profile full\" çalıştırın.",
+      failed: "beklenmeyen hata. Ayrıntı için bir terminalde \"eve-wingman login\" çalıştırın.",
+    },
+    login_pi_note: "EVE bu izne \"manage planets\" diyor; EVE Wingman kolonilerinizi yalnızca okur.",
+    login_lost: "giriş sürerken dashboard yeniden başlatıldı.",
+    login_unreachable: "dashboard sunucusu yanıt vermiyor.",
+    login_sample: "Örnek veri: burada giriş kapalı.",
+
+    tabs_label: "Dashboard bölümleri",
+    tab_pi: "PI",
+    tab_characters: "Karakterler",
+    tab_market: "Cüzdan ve Ticaret",
+    tab_radar: "Radar",
+    tab_alerts: (n) => `${n} konu ilgi bekliyor`,
+
+    strip_label: "Karakterler: ilk bitecek extractor ve ilgi bekleyenler",
+    tile_clear: "Her şey yolunda",
+    tile_no_extractor: "çalışan extractor yok",
+    tile_no_planets: "gezegen yok",
+    tile_unknown: "PI verisi yok",
+    alert_expired: (n) => `${n} bitmiş`,
+    alert_soon: (n) => `${n} bitmek üzere`,
+    alert_stopped: (n) => `${n} durmuş`,
+    alert_full: (n) => `${n} dolmak üzere`,
+    alert_queue_empty: "Kuyruk boş",
+    alert_queue_paused: "Kuyruk duraklatılmış",
+    alert_ready: (n) => `${n} iş hazır`,
+    alert_permissions: "İzinler",
+    alert_error: "Yükleme hatası",
+
+    pi_title: "Gezegenler",
+    pi_count: (n) => `${n} gezegen`,
+    pi_col_character: "Karakter",
+    pi_col_planet: "Gezegen",
+    pi_col_product: "Extractor",
+    pi_col_ends: "Bitiş",
+    pi_col_remaining: "Kalan",
+    pi_col_storage: "Depo",
+    pi_col_fill: "Doluluk",
+    pi_col_viewed: "Veri yaşı",
+    pi_sort: "Sırala",
+    pi_sort_time: "En erken biten",
+    pi_sort_fill: "En dolu",
+    pi_none: "Gezegen yok.",
+    pi_unknown_product: "Bilinmeyen ürün",
+    pi_stopped: "Çalışan program yok",
+    pi_factory: "Extractor yok (fabrika gezegeni)",
+    pi_errors_title: "Yüklenemeyen karakterler",
+    pi_extractors_error: (msg) => `Extractor'lar yüklenemedi: ${msg}`,
+    pi_storage_error: (msg) => `Depo doluluğu yüklenemedi: ${msg}`,
+    storage_empty: "Boş",
+    pi_storage_note: "Depo içerikleri, koloninin oyunda son görüntülendiği ana aittir (\"Veri yaşı\").",
+    pi_forecast_note: "Doluluk oranları son güncelleme anı için tahmindir; koloninin oyunda son görüntülendiği andan (\"Veri yaşı\") ileri doğru simüle edilir. İçeriği görmek için üzerine gelin.",
+    pi_forecast_error: (msg) => `Depo doluluğu tahmin edilemedi: ${msg}`,
+    storage_full_in: (t) => `${t} sonra dolar`,
+    storage_full: "Dolmuştu (ürün kaybı)",
+    storage_viewed_fill: (p) => `Görüntülendiğinde: ${p}`,
+
+    skills_title: "Skill kuyrukları",
+    skills_current: "Eğitilen",
+    skills_current_ends: "Şimdiki skill biter",
+    skills_queue_ends: "Kuyruk biter",
+    skills_queue_length: (n) => `${n} skill`,
+    skills_paused: "Duraklatılmış",
+    skills_empty: "Boş",
+    skills_empty_text: "Skill kuyruğu boş.",
+    skills_paused_text: "Kuyruk duraklatılmış (bitiş tarihi yok).",
+    skills_none: "Karakter yok.",
+
+    industry_title: "Endüstri işleri",
+    industry_ready: "Hazır",
+    industry_ready_count: (n) => `${n} hazır`,
+    industry_none: "Aktif iş yok.",
+    industry_runs: (n) => `${n} run`,
+    industry_paused: "Duraklatılmış",
+    industry_probability: (p) => `%${Math.round(p * 100)} şans`,
+    industry_no_chars: "Karakter yok.",
+
+    blueprints_title: "Blueprint'ler",
+    blueprints_none: "Blueprint yok.",
+    blueprints_no_chars: "Karakter yok.",
+    blueprints_runs: (n) => `${n} run`,
+    blueprints_filter: "Ada göre filtrele",
+    blueprints_no_match: "Filtreye uyan blueprint yok.",
+    blueprints_truncated: (n) => `Yalnızca ilk ${n} satır gösteriliyor; gerisi için blueprints aracına arama ile sorun.`,
+
+    cost_title: "Blueprint kârı",
+    cost_basis_label: "Ürünün satışı",
+    cost_basis_buy: "Hemen (alış emirlerine)",
+    cost_basis_sell: "Satış emriyle",
+    cost_loading: "Tüm blueprint'ler Jita fiyatlarıyla hesaplanıyor. İlk çalıştırma bir dakika kadar sürebilir.",
+    cost_refreshing: "Fiyatlar güncelleniyor…",
+    cost_none: "Üretilebilecek blueprint yok.",
+    cost_col_blueprint: "Blueprint",
+    cost_col_materials: "Malzeme",
+    cost_col_revenue: "Gelir",
+    cost_col_profit: "Kâr",
+    cost_col_margin: "Marj",
+    cost_per_run: "run başına",
+    cost_thin: "sığ pazar",
+    cost_thin_hint: "En iyi alış emri en düşük satış fiyatının çok altında; satış fiyatı hiç ödenmeyebilir.",
+    cost_missing: "fiyat yok",
+    cost_count: (shown, total) => (shown < total ? `${total} içinden ilk ${shown}` : `${total}`),
+    cost_skipped: (n) => `Üretim verisi olmayan ${n} blueprint dışarıda bırakıldı.`,
+    cost_note: "Malzemeler, blueprint'in kendi ME'siyle en düşük Jita 4-4 satış fiyatından; ürün vergi sonrası Jita 4-4 fiyatından. BPC satırları eldeki tüm run'ları, BPO satırları tek run'ı kapsar. İş maliyeti, tesis vergisi ve yapı bonusları dahil değildir.",
+
+    wallet_title: "Cüzdan",
+    wallet_total: "Toplam",
+    wallet_none: "Karakter yok.",
+
+    clones_title: "Jump clone'lar",
+    clones_ready: "Jump hazır",
+    clones_next_jump: "Sonraki jump",
+    clones_home: "Ev",
+    clones_implants: "Takılı implantlar",
+    clones_no_implants: "Yok",
+    clones_implants_unknown: "Bilinmiyor (yeniden giriş yapın)",
+    clones_list: (n) => `${n} jump clone`,
+    clones_none: "Jump clone yok.",
+    clones_implant_count: (n) => (n === 0 ? "implant yok" : `${n} implant`),
+    clones_ready_count: (n) => `${n} hazır`,
+    clones_no_chars: "Karakter yok.",
+
+    trading_title: "Ticaret",
+    trading_days: (n) => `son ${n} gün`,
+    trading_sales: "Satışlar",
+    trading_purchases: "Alımlar",
+    trading_fees: "Komisyon ve vergi",
+    trading_net: "Cüzdan neti",
+    trading_net_hint: "Giren tüm ISK eksi çıkan tüm ISK; kendi karakterleriniz arasındaki transferler hariç.",
+    trading_top_sold: "En çok satılanlar",
+    trading_col_item: "Ürün",
+    trading_col_qty: "Adet",
+    trading_col_avg: "Ort. fiyat",
+    trading_per_char: "Karakter bazında",
+    trading_col_char: "Karakter",
+    trading_col_tx: "İşlem",
+    trading_none: "Bu dönemde pazar satışı yok.",
+
+    market_title: "Pazar fiyatları",
+    market_input_label: "Fiyatı sorulacak ürünler",
+    market_placeholder: "Ürün adı ya da yapıştırılmış liste (satır başına bir ürün)",
+    market_lookup: "Sorgula",
+    market_hint: "Bir ürün adı yazın ya da liste yapıştırın (envanter kopyası, \"Ad x10\", EFT fit), sonra Enter'a basın. Shift+Enter yeni satır açar.",
+    market_loading: "Beş ticaret merkezinin emir defterleri okunuyor…",
+    market_sample: "Örnek veri: her arama aynı uydurma sonucu gösterir.",
+    market_too_many: (n) => `Arama başına en fazla ${n} satır.`,
+    market_side_label: "Fiyatlar",
+    market_side_sell: "Almak için (en düşük satış)",
+    market_side_buy: "Satmak için (en yüksek alış)",
+    market_col_item: "Ürün",
+    market_col_qty: "Adet",
+    market_total: "Toplam",
+    market_incomplete: (items) => `Dahil değil (emir yok ya da yetersiz): ${items}`,
+    market_no_items: "Listedeki hiçbir ürün bulunamadı.",
+    market_unresolved: (lines) => `Bulunamadı: ${lines}`,
+    market_count: (n) => `${n} ürün`,
+    market_history_title: (days) => `The Forge'da son ${days} gün`,
+    market_history_error: (msg) => `Fiyat geçmişi yüklenemedi: ${msg}`,
+    market_col_average: "Ortalama",
+    market_col_range: "En düşük – en yüksek",
+    market_col_volume: "Günlük hacim",
+    market_col_change: "Değişim",
+    market_col_now: "Jita şimdi / ortalama",
+    market_change_hint: "Dönemin son günlük ortalaması, ilk günlük ortalamasına göre.",
+    market_now_hint: "Yukarıdaki Jita 4-4 fiyatı, dönemin ortalama fiyatına göre.",
+    market_no_trades: "işlem yok",
+    market_note: "Her merkezin ana istasyonundaki birim fiyatlar; her satırın en iyisi vurgulanır. Toplamlar tüm miktarı kapsar ve satarken alış emirlerini sırayla tüketir. PLEX kendi küresel pazarında fiyatlanır. Geçmiş, tüm The Forge bölgesini kapsar.",
+
+    contracts_title: "Kontratlar",
+    contracts_days: (n) => `açık + son ${n} gün`,
+    contracts_none: "Bu dönemde kontrat yok.",
+    contracts_issued_open: "Alıcı bekleniyor",
+    contracts_issued_finished: "Size ödenen",
+    contracts_received_open: "Sizi bekleyen",
+    contracts_received_finished: "Sizin ödediğiniz",
+    contracts_count: (n) => `${n} kontrat`,
+    contracts_stats_hint: "Yalnızca item exchange kontratları; her kontrat bir kez.",
+    contracts_col_contract: "Kontrat",
+    contracts_col_with: "Karşı taraf",
+    contracts_col_status: "Durum",
+    contracts_col_price: "Fiyat",
+    contracts_col_percent: "Jita alışın %'si",
+    contracts_percent_hint: "Kontrat fiyatının, ürünlerin bugünkü en yüksek Jita 4-4 alış emirlerindeki değerine oranı.",
+    contracts_col_when: "Bitiş / tamamlanma",
+    contracts_state: { open: "Bekliyor", finished: "Tamam", failed: "Başarısız" },
+    contracts_expired: "Süresi doldu",
+    contracts_types: { item_exchange: "Item exchange", courier: "Kurye", auction: "Açık artırma", loan: "Borç", unknown: "Kontrat" },
+    contracts_more: (n) => ` +${n} tane daha`,
+    contracts_reward: "ödül",
+    contracts_truncated: "Yalnızca ilk satırlar gösteriliyor; gerisi için contracts aracına sorun.",
+
+    radar_title: "Kill radarı",
+    radar_loading: "Sohbet log'ları okunuyor, zKillboard'a soruluyor…",
+    radar_refreshing: "Güncelleniyor…",
+    radar_window: (min) => `son ${min} dk`,
+    radar_positions: "Karakterleriniz",
+    radar_no_positions: "Son 12 saatte sohbet log'larında hiçbir karakter görülmedi.",
+    radar_unknown_system: "bilinmeyen sistem",
+    radar_in_since: (age) => `${age} önce girdi`,
+    radar_watching: "İzlenenler",
+    radar_watching_none: "İzleme listesi boş. Aşağıdan bir isim ekleyin.",
+    radar_reach: (jumps, local) => `${jumps} jump içinde${local ? "; kendi sisteminizdeki her kill" : ""}`,
+    radar_kills: "Yakınınızdaki kill'ler",
+    radar_no_kills: "Bu dönemde karakterlerinizin yakınında kill yok.",
+    radar_col_when: "Zaman",
+    radar_col_where: "Sistem",
+    radar_col_distance: "Uzaklık",
+    radar_col_by: "Kim",
+    radar_col_victim: "Kurban",
+    radar_col_value: "Değer",
+    radar_ago: (age) => `${age} önce`,
+    radar_same_system: "aynı sistem",
+    radar_jumps: (n) => `${n} jump`,
+    radar_priority: "İzlenen pilot",
+    radar_watched: "İzlenen",
+    radar_pod: "pod",
+    radar_attackers: (n) => `${n} saldırgan`,
+    radar_open_kill: "zKillboard'da aç",
+    radar_note: "Konumlar bu bilgisayardaki oyunun Local sohbet log'larından gelir. zKillboard bir kill'i olaydan birkaç dakika sonra alır; yani burası düşmanların az önce nerede aktif olduğunu gösterir, şu an local'de kim olduğunu değil.",
+    alert_radar: (n) => `yakında ${n} kill`,
+    alert_radar_priority: "İzlenen pilot yakında",
+    alert_contracts: (n) => `kabul bekleyen ${n} kontrat`,
+
+    lang_label: "Dil",
+
+    orders_title: "Pazar emirleri",
+    orders_none: "Açık emir yok.",
+    orders_count: (n) => `${n} emir`,
+    orders_sell_value: "Satış emirleri",
+    orders_buy_escrow: "Alış emirleri (escrow)",
+    orders_outbid: "Geçilen",
+    orders_outbid_hint: "Jita 4-4'te artık en iyi fiyatta olmayan emirler.",
+    orders_col_item: "Ürün",
+    orders_col_side: "Yön",
+    orders_col_price: "Fiyat",
+    orders_col_left: "Kalan",
+    orders_col_status: "Jita 4-4",
+    orders_col_expires: "Kalan süre",
+    orders_side: { sell: "Satış", buy: "Alış" },
+    orders_best: "En iyi fiyat",
+    orders_outbid_by: (price) => `Geçildi: ${price}`,
+    orders_corp: "corp",
+    orders_note: "Yalnızca Jita 4-4'teki emirler emir defteriyle karşılaştırılır (PLEX emirleri küresel PLEX pazarıyla).",
+    alert_orders: (n) => `${n} emir geçildi`,
+
+    commit_title: "Haftalık taahhüt",
+    commit_week_left: (t) => `Haftanın bitmesine ${t}`,
+    commit_week_over: "Hafta bitti",
+    commit_to: (name) => `alıcı: ${name}`,
+    commit_counted: (names) => `sayılan: ${names}`,
+    commit_excluded: (names) => `hariç: ${names}`,
+    commit_col_item: "Ürün",
+    commit_col_target: "Taahhüt",
+    commit_col_delivered: "Kontratta",
+    commit_col_hangar: "Hangarda",
+    commit_col_planets: "Gezegende",
+    commit_col_progress: "Eldeki",
+    commit_col_projected: "Hafta sonunda",
+    commit_col_status: "Durum",
+    commit_open: (n) => `${n} henüz açık`,
+    commit_planets_end: (n) => `hafta sonunda ${n}`,
+    commit_missing: (n) => `${n} eksik`,
+    commit_status: { delivered: "Teslim edildi", contracted: "Kontratta", ready: "Kontrata hazır", on_planets: "Gezegenden taşı", on_track: "Yetişir", short: "Eksik", unknown_item: "Bilinmeyen ürün" },
+    commit_done: (done, total) => `${total} kalemden ${done} tamam`,
+    commit_not_counted: (what, names) => `${what} şu karakterler için sayılmadı: ${names} (girişte bu izin yok).`,
+    commit_source: { planets: "Gezegenler", hangar: "Hangarlar", contracts: "Kontratlar", items: "Ürünler" },
+    commit_note: "Kontratta: bu hafta (Pazartesi–Pazar) açılan item exchange kontratları; tamamlananlar teslim sayılır. \"Gezegende\", koloninin oyunda son görüntülendiği andan simüle edilir. Hafta sonu rakamı o zamana kadar hiçbir şeye dokunulmadığını varsayar: daha önce biten extractor'lar yeniden başlatılmış sayılmaz.",
+
+    radar_watch_add: "Ekle",
+    radar_watch_placeholder: "Pilot, corporation ya da alliance'ın tam adı",
+    radar_watch_input: "İzlenecek isim",
+    radar_watch_remove: (name) => `${name} izlemesini bırak`,
+    radar_watch_sample: "Örnek veri: izleme listesi burada değiştirilemez.",
+
+    intel_title: "Intel sorgusu",
+    intel_input: "Sorgulanacak isim",
+    intel_placeholder: "Tam ad: pilot, corporation, alliance ya da sistem",
+    intel_entity: "Pilot / corp / alliance",
+    intel_system: "Sistem",
+    intel_hint: "Tam adı yazın, sonra ne olduğunu seçin. Enter; pilot, corporation ya da alliance olarak sorgular.",
+    intel_loading: "zKillboard'a soruluyor…",
+    intel_sample: "Örnek veri: her sorgu aynı uydurma sonucu gösterir.",
+    intel_open_zkb: "zKillboard'da aç",
+    intel_watch: "İzleme listesine ekle",
+    intel_watched: "İzleme listesinde",
+    intel_kind: { character: "Pilot", corporation: "Corporation", alliance: "Alliance" },
+    intel_members: (n) => `${n} üye`,
+    intel_sec_status: (s) => `security status ${s}`,
+    intel_destroyed: "Yok ettiği gemi",
+    intel_lost: "Kaybettiği gemi",
+    intel_isk_destroyed: "Yok ettiği ISK",
+    intel_isk_lost: "Kaybettiği ISK",
+    intel_solo: "Solo kill",
+    intel_danger: "Tehlike oranı",
+    intel_active_in: "Aktif olduğu yerler",
+    intel_ships_used: "Kullandığı gemiler",
+    intel_flies_with: "Birlikte uçtukları",
+    intel_victims: "En çok vurdukları",
+    intel_killed_by: "Onu vuranlar",
+    intel_ships_lost: "Kaybettiği gemiler",
+    intel_recent: "Son kill'ler",
+    intel_no_kills: "zKillboard'da kill yok.",
+    intel_col_when: "Zaman",
+    intel_col_where: "Sistem",
+    intel_col_victim: "Kurban",
+    intel_col_ship: "Gemisi",
+    intel_col_by: "Kim",
+    intel_col_pilots: "Pilot",
+    intel_col_value: "Değer",
+    intel_last_hour: "Son bir saat",
+    intel_ship_kills: "Gemi kill'i",
+    intel_pod_kills: "Pod kill'i",
+    intel_npc_kills: "NPC kill'i",
+    intel_jumps: "Jump",
+    intel_player_kills: "Oyuncu kill'leri",
+    intel_24h: "24 saat",
+    intel_7d: "7 gün",
+    intel_30d: "30 gün",
+    intel_gates: "Gate'ler",
+    intel_dead_end: "Çıkmaz sistem",
+    intel_top_attackers: "Burada kim vuruyor (30 gün)",
+    intel_victim_ships: "Burada ne ölüyor (30 gün)",
+    intel_npc: "NPC",
+    intel_internal: "Kendi içinde",
+    intel_band: { high: "High sec", low: "Low sec", null: "Null sec" },
+    intel_note: "zKillboard'daki son kill ve kayıplardan; toplamlar tüm zamanlar içindir. Bir sisteme ya da gruba tıklayarak onu sorgulayabilirsiniz.",
+
+    expired: "Bitti",
+    less_than_minute: "< 1 dk",
+    dur_d: "g",
+    dur_h: "sa",
+    dur_m: "dk",
+    section_error: (msg) => `Bu bölüm yüklenemedi: ${msg}`,
+    render_error: (msg) => `Bu bölüm görüntülenemedi: ${msg}`,
+    weekdays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
+    months: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
+  },
 };
-const S = STRINGS.en;
+const LANGS = { en: "English", tr: "Türkçe" };
+const LANG_KEY = "eve-wingman-lang";
+function pickLanguage() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved && Object.hasOwn(STRINGS, saved)) return saved;
+  } catch {
+    // storage is blocked: fall back to the browser's language
+  }
+  return (navigator.language ?? "").toLowerCase().startsWith("tr") ? "tr" : "en";
+}
+const LANG = pickLanguage();
+const S = { ...STRINGS.en, ...STRINGS[LANG] };
+document.documentElement.lang = LANG;
 
 // ---- config --------------------------------------------------------------------------
 
@@ -397,7 +893,7 @@ const parseMs = (iso) => {
 
 // ---- sample-mode time shift ---------------------------------------------------------
 
-const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update|^time|^since|^last_seen)(_local)?$/;
+const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update|^time|^since|^last_seen|^issued|^expires|^week_start|^week_end|^newest|^oldest)(_local)?$/;
 
 /** Re-renders an offset ISO string shifted by `delta` ms, keeping its UTC offset. */
 function shiftIso(iso, delta) {
@@ -1418,6 +1914,146 @@ function renderContracts(ct) {
   });
 }
 
+// ---- market orders ---------------------------------------------------------------------
+
+/** Text colour for a countdown: red under 3 h, yellow under a day. */
+const urgencyText = (msLeft) => ({ "lvl-red": "neg", "lvl-yellow": "warn-text" })[urgencyClass(msLeft)] ?? "";
+const outbidOrders = (od, name) => objects(ofChar(od, name)?.orders).filter((o) => o.outbid === true).length;
+
+function renderOrders(od) {
+  setSection("orders", S.orders_title, () => {
+    const err = sectionError(od);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(od);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const num = (x) => (typeof x === "number" ? x : 0);
+    const rows = objects(chars)
+      .flatMap((c) => objects(c.orders).map((o) => ({ ...o, character: charName(c) })))
+      .sort((a, b) => Number(b.outbid === true) - Number(a.outbid === true) || String(a.item).localeCompare(String(b.item)));
+    const sells = rows.filter((o) => o.side === "sell");
+    const buys = rows.filter((o) => o.side === "buy");
+    const outbid = rows.filter((o) => o.outbid === true).length;
+    const sellValue = sells.reduce((a, o) => a + num(o.price) * num(o.volume_remain), 0);
+    const escrow = buys.reduce((a, o) => a + num(o.escrow), 0);
+    const stat = (label, value, sub, cls, title) =>
+      el("div", { class: `stat ${cls ?? ""}`.trim(), title: title ?? null },
+        el("div", { class: "stat-label" }, label),
+        el("div", { class: "stat-value num" }, value),
+        sub ? el("div", { class: "when" }, sub) : null);
+    const nodes = [
+      el("div", { class: "stats stats-3" },
+        stat(S.orders_sell_value, `${iskShort(sellValue)} ISK`, S.orders_count(sells.length), "", formatIsk(sellValue)),
+        stat(S.orders_buy_escrow, `${iskShort(escrow)} ISK`, S.orders_count(buys.length), "", formatIsk(escrow)),
+        stat(S.orders_outbid, String(outbid), null, outbid ? "neg" : "", S.orders_outbid_hint)),
+    ];
+    for (const c of objects(chars)) if (typeof c.error === "string") nodes.push(errorBox(`${charName(c)}: ${c.error}`));
+
+    if (!rows.length) nodes.push(el("div", { class: "empty" }, S.orders_none));
+    else {
+      nodes.push(el("div", { class: "table-scroll" }, el("table", { class: "data-table" },
+        el("thead", null, el("tr", null,
+          el("th", null, S.orders_col_item), el("th", null, S.orders_col_side),
+          el("th", { class: "r" }, S.orders_col_price), el("th", { class: "r" }, S.orders_col_left),
+          el("th", null, S.orders_col_status), el("th", { class: "r hide-narrow" }, S.orders_col_expires))),
+        el("tbody", null, rows.map((o) => {
+          const left = el("span");
+          const end = parseMs(o.expires);
+          addTicker((now) => {
+            if (end === null) return;
+            left.textContent = end <= now ? S.expired : formatDuration(end - now);
+            left.className = urgencyText(end - now);
+          });
+          const status = o.outbid === true
+            ? el("span", { class: "badge badge-red", title: typeof o.best_price === "number" ? formatIsk(o.best_price) : null },
+              typeof o.best_price === "number" ? S.orders_outbid_by(priceShort(o.best_price)) : S.orders_outbid)
+            : o.outbid === false ? el("span", { class: "badge badge-green" }, S.orders_best)
+            : el("span", { class: "muted", title: o.compare_error ?? null }, S.none);
+          return el("tr", null,
+            el("td", null, o.item ?? "?", o.is_corporation ? el("span", { class: "badge" }, S.orders_corp) : null,
+              el("div", { class: "when" }, [o.character, o.location].filter(Boolean).join(" · "))),
+            el("td", null, el("span", { class: `badge ${o.side === "buy" ? "badge-yellow" : ""}`.trim() }, S.orders_side[o.side] ?? o.side ?? "?")),
+            el("td", { class: "r num", title: typeof o.price === "number" ? formatIsk(o.price) : null }, typeof o.price === "number" ? priceShort(o.price) : "?"),
+            el("td", { class: "r num" }, `${qtyFmt.format(num(o.volume_remain))} / ${qtyFmt.format(num(o.volume_total))}`),
+            el("td", null, status),
+            el("td", { class: "r num hide-narrow", title: formatLocal(o.expires_local) }, left));
+        })))));
+      nodes.push(el("div", { class: "job-meta cost-note" }, S.orders_note));
+    }
+    return { nodes, count: rows.length ? S.orders_count(rows.length) : null };
+  });
+}
+
+// ---- weekly commitment -----------------------------------------------------------------
+
+const COMMIT_COVERED = new Set(["delivered", "contracted", "ready"]);
+const commitBadge = (s) => (COMMIT_COVERED.has(s) ? "badge-green" : s === "short" || s === "unknown_item" ? "badge-red" : "badge-yellow");
+
+/** Progress of this week's promised deliveries; the panel is hidden until a commitment is saved. */
+function renderCommitment(cm) {
+  const section = document.getElementById("commitment");
+  const err = sectionError(cm);
+  section.hidden = !err && !(isObj(cm) && cm.configured === true);
+  if (section.hidden) return;
+  setSection("commitment", S.commit_title, () => {
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const n = (x) => qtyFmt.format(typeof x === "number" ? x : 0);
+    const items = objects(cm.items);
+    const names = (list) => (Array.isArray(list) ? list.join(", ") : "");
+    const weekLeft = el("strong");
+    const end = parseMs(cm.week_end);
+    addTicker((now) => {
+      weekLeft.textContent = end === null ? "" : end <= now ? S.commit_week_over : S.commit_week_left(formatDuration(end - now));
+    });
+    const nodes = [
+      el("div", { class: "commit-head", title: formatLocal(cm.week_end_local) }, weekLeft,
+        el("span", { class: "muted" }, [
+          cm.label, cm.to ? S.commit_to(cm.to) : null,
+          names(cm.characters) ? S.commit_counted(names(cm.characters)) : null,
+          names(cm.excluded) ? S.commit_excluded(names(cm.excluded)) : null,
+        ].filter(Boolean).join(" · "))),
+    ];
+    for (const e of objects(cm.errors)) {
+      nodes.push(errorBox(`${[S.commit_source[e.source] ?? e.source, e.character].filter(Boolean).join(" · ")}: ${e.error ?? "?"}`));
+    }
+
+    nodes.push(el("div", { class: "table-scroll" }, el("table", { class: "data-table commit-table" },
+      el("thead", null, el("tr", null,
+        el("th", null, S.commit_col_item), el("th", { class: "r" }, S.commit_col_target),
+        el("th", { class: "r" }, S.commit_col_delivered), el("th", { class: "r hide-narrow" }, S.commit_col_hangar),
+        el("th", { class: "r hide-narrow" }, S.commit_col_planets), el("th", null, S.commit_col_progress),
+        el("th", { class: "r" }, S.commit_col_projected), el("th", null, S.commit_col_status))),
+      el("tbody", null, items.map((x) => {
+        const badge = el("span", { class: `badge ${commitBadge(x.status)}` }, S.commit_status[x.status] ?? x.status ?? "?");
+        if (typeof x.have !== "number") {
+          return el("tr", null, el("td", null, x.item ?? "?"), el("td", { class: "r num" }, n(x.quantity)), el("td", { colspan: 5 }), el("td", null, badge));
+        }
+        const share = x.quantity ? x.have / x.quantity : 0;
+        const inner = el("span", { class: "fill-bar-in" });
+        inner.style.width = `${Math.min(100, Math.max(0, share * 100))}%`; // CSSOM: allowed by the CSP, unlike a style attribute
+        return el("tr", null,
+          el("td", null, x.item ?? "?"),
+          el("td", { class: "r num" }, n(x.quantity)),
+          el("td", { class: "r num" }, n(x.delivered + x.in_contract), x.in_contract ? el("div", { class: "when" }, S.commit_open(n(x.in_contract))) : null),
+          el("td", { class: "r num hide-narrow" }, n(x.in_hangar)),
+          el("td", { class: "r num hide-narrow" }, n(x.on_planets),
+            x.on_planets_week_end !== x.on_planets ? el("div", { class: "when" }, S.commit_planets_end(n(x.on_planets_week_end))) : null),
+          el("td", null, el("span", { class: `commit-progress ${share >= 1 ? "full" : ""}`.trim(), title: `${n(x.have)} / ${n(x.quantity)}` },
+            el("span", { class: "fill-bar", "aria-hidden": "true" }, inner),
+            el("span", { class: "num" }, `${Math.floor(share * 100)}%`))),
+          el("td", { class: `r num ${x.missing_projected ? "neg" : "pos"}` }, n(x.projected),
+            x.missing_projected ? el("div", { class: "when" }, S.commit_missing(n(x.missing_projected))) : null),
+          el("td", null, badge));
+      })))));
+
+    for (const [source, list] of Object.entries(isObj(cm.not_counted) ? cm.not_counted : {})) {
+      if (names(list)) nodes.push(el("div", { class: "job-meta" }, S.commit_not_counted(S.commit_source[source] ?? source, names(list))));
+    }
+    nodes.push(el("div", { class: "job-meta cost-note" }, S.commit_note));
+    const covered = items.filter((x) => COMMIT_COVERED.has(x.status)).length;
+    return { nodes, count: items.length ? S.commit_done(covered, items.length) : null };
+  });
+}
+
 // ---- radar ---------------------------------------------------------------------------
 
 const RADAR_URL = SAMPLE ? "sample-radar.json" : "/api/radar";
@@ -1448,6 +2084,7 @@ async function loadRadar() {
   } finally {
     st.loading = false;
     renderRadar();
+    renderIntel(); // its watch button reads the watch list
     runTickers(); // character tiles and the tab badge read the radar too
   }
 }
@@ -1457,7 +2094,60 @@ function ensureRadar() {
   if (tabKeys.includes("radar") && document.visibilityState === "visible") void loadRadar();
 }
 
+// Watch list editing: the only write besides the login. POST /api/radar/watch saves the list in the config file.
+const watchState = { busy: false, error: null };
+const watchInput = el("input", { type: "search", class: "market-input", autocomplete: "off", spellcheck: "false", "aria-label": S.radar_watch_input, placeholder: S.radar_watch_placeholder, "data-focus": "watch-input" });
+const watchButton = el("button", { type: "button", class: "btn", "data-focus": "watch-add" }, S.radar_watch_add);
+const watchForm = el("div", { class: "market-form watch-form" }, watchInput, watchButton);
+const addWatch = () => {
+  if (watchInput.value.trim()) void editWatch({ add: watchInput.value.trim() }, true);
+};
+watchInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  addWatch();
+});
+watchButton.addEventListener("click", addWatch);
+
+/** `edit`: { add } or { remove }. `typed`: the name came from the input, which is cleared on success. */
+async function editWatch(edit, typed = false) {
+  if (watchState.busy) return;
+  const done = () => {
+    renderRadar();
+    renderIntel();
+  };
+  if (SAMPLE) {
+    watchState.error = S.radar_watch_sample;
+    return done();
+  }
+  Object.assign(watchState, { busy: true, error: null });
+  done();
+  try {
+    // The CSRF token changes with every server start, so fetch it right before use.
+    const { csrf_token } = await loginStatus();
+    const res = await fetch("/api/radar/watch", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Eve-Wingman-Csrf": csrf_token },
+      body: JSON.stringify(edit),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(sectionError(data) ?? S.http_error(res.status));
+    if (typed) watchInput.value = "";
+    radarState.at = null; // scan again with the new list
+  } catch (err) {
+    console.warn("watch list change failed:", err);
+    watchState.error = err?.message ?? String(err);
+  } finally {
+    watchState.busy = false;
+    done();
+    void loadRadar();
+  }
+}
+
 function renderRadar() {
+  const focused = document.activeElement;
+  const focusKey = focused && document.getElementById("radar").contains(focused) ? focused.dataset?.focus : null;
   setSection("radar", S.radar_title, () => {
     const st = radarState;
     const nodes = [];
@@ -1495,9 +2185,17 @@ function renderRadar() {
     if (!watching.length) nodes.push(el("div", { class: "empty" }, S.radar_watching_none));
     else {
       nodes.push(el("div", { class: "radar-watch" },
-        watching.map((w) => el("span", { class: `badge ${w.kind === "character" ? "badge-red" : ""}`.trim(), title: w.kind ?? null }, w.name ?? "?")),
+        watching.map((w) => {
+          const remove = el("button", { type: "button", class: "watch-remove", "aria-label": S.radar_watch_remove(w.name ?? "?"), title: S.radar_watch_remove(w.name ?? "?"), "data-focus": `watch-remove-${w.name}` }, "×");
+          remove.disabled = watchState.busy;
+          remove.addEventListener("click", () => void editWatch({ remove: w.name }));
+          return el("span", { class: `badge watch ${w.kind === "character" ? "badge-red" : ""}`.trim(), title: S.intel_kind[w.kind] ?? w.kind ?? null }, w.name ?? "?", remove);
+        }),
         el("span", { class: "muted" }, S.radar_reach(d.jumps ?? "?", d.local_kills !== false))));
     }
+    watchButton.disabled = watchState.busy;
+    nodes.push(watchForm);
+    if (watchState.error) nodes.push(errorBox(watchState.error));
 
     nodes.push(el("h3", { class: "subhead" }, S.radar_kills));
     if (!kills.length) nodes.push(el("div", { class: "empty" }, S.radar_no_kills));
@@ -1530,6 +2228,213 @@ function renderRadar() {
     nodes.push(el("div", { class: "job-meta cost-note" }, S.radar_note));
     return { nodes, count: typeof d.minutes === "number" ? S.radar_window(d.minutes) : null };
   });
+  if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+}
+
+// ---- intel lookup ----------------------------------------------------------------------
+// Has its own endpoint: zKillboard is asked only when a name is looked up.
+
+const intelState = { data: null, error: null, loading: false, seq: 0 };
+const intelInput = el("input", { type: "search", class: "market-input intel-input", autocomplete: "off", spellcheck: "false", "aria-label": S.intel_input, placeholder: S.intel_placeholder, "data-focus": "intel-input" });
+const intelEntityButton = el("button", { type: "button", class: "btn btn-primary", "data-focus": "intel-entity" }, S.intel_entity);
+const intelSystemButton = el("button", { type: "button", class: "btn", "data-focus": "intel-system" }, S.intel_system);
+const intelForm = el("div", { class: "market-form" }, intelInput, intelEntityButton, intelSystemButton);
+intelInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  void loadIntel("entity");
+});
+intelEntityButton.addEventListener("click", () => void loadIntel("entity"));
+intelSystemButton.addEventListener("click", () => void loadIntel("system"));
+
+/** Looks up the typed name, or `name` (a clicked system or group). */
+async function loadIntel(kind, name) {
+  if (name !== undefined) intelInput.value = name;
+  const q = intelInput.value.trim();
+  if (!q) return;
+  const st = intelState;
+  const seq = ++st.seq;
+  Object.assign(st, { loading: true, error: null });
+  renderIntel();
+  try {
+    const url = SAMPLE ? "sample-intel.json" : `/api/intel?kind=${kind}&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url, { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+    let data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(sectionError(data) ?? S.http_error(res.status));
+    if (SAMPLE) {
+      data = data?.[kind];
+      const gen = parseMs(data?.generated_at);
+      if (gen !== null) data = shiftTimes(data, Math.round((Date.now() - gen) / 60_000) * 60_000);
+    }
+    if (!isObj(data)) throw new Error("unexpected response");
+    if (seq === st.seq) Object.assign(st, { data, error: null });
+  } catch (err) {
+    console.warn("intel lookup failed:", err);
+    if (seq === st.seq) st.error = err?.message ?? String(err);
+  } finally {
+    if (seq === st.seq) {
+      st.loading = false;
+      renderIntel();
+    }
+  }
+}
+
+const secText = (s) => (typeof s === "number" ? (s + 0).toFixed(1) : "");
+const zkbLink = (url, text) =>
+  typeof url === "string" && url.startsWith("https://zkillboard.com/")
+    ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: S.intel_open_zkb }, text)
+    : text;
+const lookupButton = (kind, name) => {
+  const b = el("button", { type: "button", class: "linkish" }, name);
+  b.addEventListener("click", () => void loadIntel(kind, name));
+  return b;
+};
+
+/** A titled list of { [key], count } rows; `kind` makes each name a lookup. */
+function intelList(title, rows, key, kind) {
+  const list = objects(rows).filter((r) => typeof r[key] === "string");
+  if (!list.length) return null;
+  return el("div", { class: "intel-list" },
+    el("h4", null, title),
+    el("ul", null, list.map((r) => el("li", null,
+      el("span", null, kind ? lookupButton(kind, r[key]) : r[key], typeof r.security === "number" ? el("span", { class: "muted num" }, ` ${secText(r.security)}`) : null),
+      typeof r.count === "number" ? el("span", { class: "muted num" }, qtyFmt.format(r.count)) : null))));
+}
+
+const intelStat = (label, value, cls, title) =>
+  el("div", { class: `stat ${cls ?? ""}`.trim(), title: title ?? null }, el("div", { class: "stat-label" }, label), el("div", { class: "stat-value num" }, value));
+const countText = (x) => (typeof x === "number" ? qtyFmt.format(x) : S.unknown);
+const iskStat = (label, x, cls) => intelStat(label, typeof x === "number" ? `${iskShort(x)} ISK` : S.unknown, cls, typeof x === "number" ? formatIsk(x) : null);
+const killValue = (k) => el("td", { class: "r num hide-narrow", title: typeof k.value === "number" ? formatIsk(k.value) : null }, typeof k.value === "number" ? iskShort(k.value) : "?");
+
+function intelEntity(d) {
+  const p = isObj(d.profile) ? d.profile : {};
+  const t = isObj(d.totals) ? d.totals : null;
+  const k = isObj(d.kills) ? d.kills : {};
+  const l = isObj(d.losses) ? d.losses : {};
+  const pilot = d.kind === "character";
+  const watched = objects(radarState.data?.watching).some((w) => String(w.name).toLowerCase() === String(d.name).toLowerCase());
+  const watch = el("button", { type: "button", class: "btn", "data-focus": "intel-watch" }, watched ? S.intel_watched : S.intel_watch);
+  watch.disabled = watched || watchState.busy;
+  watch.addEventListener("click", () => void editWatch({ add: d.name }));
+  const meta = [
+    S.intel_kind[d.kind] ?? d.kind, p.ticker ? `[${p.ticker}]` : null, p.corporation, p.alliance,
+    typeof p.member_count === "number" ? S.intel_members(qtyFmt.format(p.member_count)) : null,
+    typeof p.security_status === "number" ? S.intel_sec_status(p.security_status.toFixed(1)) : null,
+  ].filter(Boolean).join(" · ");
+  const nodes = [
+    el("div", { class: "intel-head" },
+      el("div", null, el("strong", { class: "intel-name" }, zkbLink(d.zkillboard_url, d.name ?? "?")), el("div", { class: "when" }, meta)),
+      watch),
+  ];
+  if (watchState.error) nodes.push(errorBox(watchState.error));
+  if (t) {
+    nodes.push(el("div", { class: "stats stats-6" },
+      intelStat(S.intel_destroyed, countText(t.ships_destroyed)), intelStat(S.intel_lost, countText(t.ships_lost)),
+      iskStat(S.intel_isk_destroyed, t.isk_destroyed, "pos"), iskStat(S.intel_isk_lost, t.isk_lost, "neg"),
+      intelStat(S.intel_solo, countText(t.solo_kills)),
+      intelStat(S.intel_danger, typeof t.danger_ratio === "number" ? `${t.danger_ratio}%` : S.unknown, t.danger_ratio >= 50 ? "neg" : "")));
+  }
+  const lists = [
+    intelList(S.intel_active_in, k.top_systems, "system", "system"),
+    pilot ? intelList(S.intel_ships_used, k.ships_used, "ship") : null,
+    intelList(S.intel_flies_with, k.flies_with, "group", "entity"),
+    intelList(S.intel_victims, k.victim_ships, "ship"),
+    intelList(S.intel_killed_by, l.killed_by, "group", "entity"),
+    intelList(S.intel_ships_lost, l.ships_lost, "ship"),
+  ].filter(Boolean);
+  if (lists.length) nodes.push(el("div", { class: "intel-lists" }, lists));
+
+  const recent = objects(k.recent);
+  nodes.push(el("h3", { class: "subhead" }, S.intel_recent));
+  if (!recent.length) nodes.push(el("div", { class: "empty" }, S.intel_no_kills));
+  else {
+    nodes.push(el("div", { class: "table-scroll" }, el("table", { class: "data-table" },
+      el("thead", null, el("tr", null,
+        el("th", null, S.intel_col_when), el("th", null, S.intel_col_where), el("th", null, S.intel_col_victim),
+        pilot ? el("th", { class: "hide-narrow" }, S.intel_col_ship) : null,
+        el("th", { class: "r" }, S.intel_col_pilots), el("th", { class: "r hide-narrow" }, S.intel_col_value))),
+      el("tbody", null, recent.map((x) => el("tr", null,
+        el("td", null, formatLocal(x.time_local)),
+        el("td", null, typeof x.system === "string" ? lookupButton("system", x.system) : "?", el("span", { class: "muted num" }, ` ${secText(x.security)}`)),
+        el("td", null, zkbLink(x.url, x.victim_ship ?? "?"), el("div", { class: "when" }, x.victim_group ?? "")),
+        pilot ? el("td", { class: "hide-narrow" }, x.ship_used ?? S.unknown) : null,
+        el("td", { class: "r num" }, countText(x.attackers)),
+        killValue(x)))))));
+  }
+  return nodes;
+}
+
+function intelSystem(d) {
+  const h = isObj(d.last_hour) ? d.last_hour : {};
+  const k = isObj(d.kills) ? d.kills : {};
+  const meta = [d.region, S.intel_band[d.band] ?? d.band].filter(Boolean).join(" · ");
+  const nodes = [
+    el("div", { class: "intel-head" },
+      el("div", null,
+        el("strong", { class: "intel-name" }, zkbLink(d.zkillboard_url, d.system ?? "?"), el("span", { class: "muted num" }, ` ${secText(d.security)}`)),
+        d.dead_end ? el("span", { class: "badge badge-yellow" }, S.intel_dead_end) : null,
+        el("div", { class: "when" }, meta))),
+    el("h3", { class: "subhead" }, S.intel_last_hour),
+    el("div", { class: "stats" },
+      intelStat(S.intel_ship_kills, countText(h.ship_kills), h.ship_kills ? "neg" : ""), intelStat(S.intel_pod_kills, countText(h.pod_kills), h.pod_kills ? "neg" : ""),
+      intelStat(S.intel_npc_kills, countText(h.npc_kills)), intelStat(S.intel_jumps, countText(h.ship_jumps))),
+    el("h3", { class: "subhead" }, S.intel_player_kills),
+    el("div", { class: "stats stats-3" },
+      intelStat(S.intel_24h, countText(k.player_kills_24h), k.player_kills_24h ? "neg" : ""),
+      intelStat(S.intel_7d, countText(k.player_kills_7d)), intelStat(S.intel_30d, countText(k.player_kills_30d))),
+  ];
+  const lists = [
+    intelList(S.intel_gates, d.gates, "system", "system"),
+    intelList(S.intel_top_attackers, k.top_attacker_groups_30d, "group", "entity"),
+    intelList(S.intel_victim_ships, k.victim_ships_30d, "ship"),
+  ].filter(Boolean);
+  if (lists.length) nodes.push(el("div", { class: "intel-lists" }, lists));
+
+  const recent = objects(k.recent);
+  nodes.push(el("h3", { class: "subhead" }, S.intel_recent));
+  if (!recent.length) nodes.push(el("div", { class: "empty" }, S.intel_no_kills));
+  else {
+    nodes.push(el("div", { class: "table-scroll" }, el("table", { class: "data-table" },
+      el("thead", null, el("tr", null,
+        el("th", null, S.intel_col_when), el("th", null, S.intel_col_victim), el("th", null, S.intel_col_by),
+        el("th", { class: "r" }, S.intel_col_pilots), el("th", { class: "r hide-narrow" }, S.intel_col_value))),
+      el("tbody", null, recent.map((x) => {
+        const by = objects(x.attacker_groups).filter((g) => typeof g.group === "string");
+        return el("tr", null,
+          el("td", null, formatLocal(x.time_local)),
+          el("td", null, zkbLink(x.url, x.victim_ship ?? "?"), el("div", { class: "when" }, x.victim_group ?? "")),
+          el("td", null,
+            x.by_npcs ? el("span", { class: "badge" }, S.intel_npc) : null,
+            x.internal ? el("span", { class: "badge" }, S.intel_internal) : null,
+            by.flatMap((g, i) => [i ? ", " : null, lookupButton("entity", g.group)])),
+          el("td", { class: "r num" }, countText(x.attackers)),
+          killValue(x));
+      })))));
+  }
+  return nodes;
+}
+
+function renderIntel() {
+  const focused = document.activeElement;
+  const focusKey = focused && document.getElementById("intel").contains(focused) ? focused.dataset?.focus : null;
+  setSection("intel", S.intel_title, () => {
+    const st = intelState;
+    intelEntityButton.disabled = intelSystemButton.disabled = st.loading;
+    const nodes = [intelForm];
+    if (SAMPLE) nodes.push(el("div", { class: "job-meta" }, S.intel_sample));
+    if (st.error) nodes.push(errorBox(S.section_error(st.error)));
+    if (st.loading) nodes.push(el("div", { class: "empty" }, S.intel_loading));
+    const d = st.data;
+    if (!isObj(d)) {
+      if (!st.loading && !st.error) nodes.push(el("div", { class: "job-meta" }, S.intel_hint));
+      return { nodes };
+    }
+    nodes.push(...(d.lookup === "system" ? intelSystem(d) : intelEntity(d)));
+    nodes.push(el("div", { class: "job-meta cost-note" }, S.intel_note));
+    return { nodes };
+  });
+  if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
 
 // ---- tabs ----------------------------------------------------------------------------
@@ -1606,7 +2511,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", wallet: "market", wallet_activity: "market", contracts: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", wallet: "market", wallet_activity: "market", orders: "market", contracts: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -1629,6 +2534,7 @@ function characterAlerts(data, colonies, name, now) {
   const nearPriority = nearKills.some((k) => k.priority === true);
   const nearOther = nearKills.filter((k) => k.priority !== true);
   const toAccept = objects(ofChar(data.contracts, name)?.contracts).filter((k) => contractToAccept(k, now)).length;
+  const outbid = outbidOrders(data.orders, name);
   const failed = Object.keys(SECTION_TAB).find((s) => failedIn(data[s]).includes(name));
   return [
     nearPriority && ["red", S.alert_radar_priority, "radar"],
@@ -1641,6 +2547,7 @@ function characterAlerts(data, colonies, name, now) {
     queue === "paused" && ["yellow", S.alert_queue_paused, "characters"],
     ready && ["green", S.alert_ready(ready), "characters"],
     toAccept && ["yellow", S.alert_contracts(toAccept), "market"],
+    outbid && ["yellow", S.alert_orders(outbid), "market"],
     missing && ["yellow", S.alert_permissions, "logins"],
     failed && ["yellow", S.alert_error, SECTION_TAB[failed]],
   ].filter(Boolean);
@@ -1710,7 +2617,8 @@ function renderStrip(data, colonies) {
       pi: colonies.filter((c) => colonyLevel(c, now) === "lvl-red").length,
       characters: charsOf(data.skill_queue).filter((q) => queueState(q)).length
         + charsOf(data.industry).flatMap((c) => objects(c.jobs)).filter((j) => jobReady(j, now)).length,
-      market: new Set(charsOf(data.contracts).flatMap((c) => objects(c.contracts)).filter((k) => contractToAccept(k, now)).map((k) => k.contract_id)).size,
+      market: new Set(charsOf(data.contracts).flatMap((c) => objects(c.contracts)).filter((k) => contractToAccept(k, now)).map((k) => k.contract_id)).size
+        + charsOf(data.orders).flatMap((c) => objects(c.orders)).filter((o) => o.outbid === true).length,
       radar: radarKills().length,
     };
     const failed = { pi: new Set(), characters: new Set(), market: new Set(), radar: new Set(radarState.error ? ["section:radar"] : []) };
@@ -1757,6 +2665,7 @@ function render(data) {
   const sections = [
     () => renderLogins(data.logins),
     () => renderPi(data.pi, data.pi_storage, data.pi_forecast, colonies),
+    () => renderCommitment(data.pi_commitment),
     ...(tabKeys.length === 1 ? [] : [
       () => renderSkills(data.skill_queue),
       () => renderIndustry(data.industry),
@@ -1766,8 +2675,10 @@ function render(data) {
       () => renderClones(data.clones),
       () => renderMarket(),
       () => renderTrading(data.wallet_activity),
+      () => renderOrders(data.orders),
       () => renderContracts(data.contracts),
       () => renderRadar(),
+      () => renderIntel(),
     ]),
   ];
   for (const s of sections) s(); // each section catches its own errors
@@ -1955,11 +2866,25 @@ async function resumeLogin() {
 function init() {
   document.title = S.title;
   $("#title").textContent = S.title;
+  $("#title").lang = "en"; // a name: Turkish upper-casing would turn its i into İ
   $("#legal").textContent = S.legal;
   $("#refresh").textContent = S.refresh;
   $("#refresh").addEventListener("click", () => load());
   $("#login").textContent = S.login;
   $("#login").addEventListener("click", () => startLogin());
+  const lang = $("#lang");
+  lang.setAttribute("aria-label", S.lang_label);
+  lang.title = S.lang_label;
+  lang.append(...Object.entries(LANGS).map(([key, name]) => el("option", { value: key }, name)));
+  lang.value = LANG;
+  lang.addEventListener("change", () => {
+    try {
+      localStorage.setItem(LANG_KEY, lang.value);
+    } catch {
+      return; // nowhere to keep the choice
+    }
+    location.reload();
+  });
   const badge = $("#sample-badge");
   badge.textContent = S.sample_badge;
   badge.hidden = !SAMPLE;
@@ -1972,7 +2897,7 @@ function init() {
     notice.append(S.demo_notice, link);
     notice.hidden = false;
   }
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["radar", S.radar_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["orders", S.orders_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   $("#strip").setAttribute("aria-label", S.strip_label);

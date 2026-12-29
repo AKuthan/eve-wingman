@@ -20,6 +20,7 @@
     </div>
     <div class="status">
       <span id="last-updated" class="muted" aria-live="polite"></span>
+      <select id="lang" class="btn lang"></select>
       <button id="refresh" type="button" class="btn"></button>
       <button id="login" type="button" class="btn btn-primary"></button>
     </div>
@@ -44,6 +45,10 @@
     <div id="panel-pi" class="layout" role="tabpanel" aria-labelledby="tab-pi" tabindex="0" hidden>
       <section id="pi" class="panel panel-wide" aria-labelledby="pi-title">
         <h2 id="pi-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+      <section id="commitment" class="panel panel-wide" aria-labelledby="commitment-title" hidden>
+        <h2 id="commitment-title"></h2>
         <div class="panel-body"></div>
       </section>
     </div>
@@ -82,6 +87,10 @@
         <h2 id="trading-title"></h2>
         <div class="panel-body"></div>
       </section>
+      <section id="orders" class="panel panel-wide" aria-labelledby="orders-title">
+        <h2 id="orders-title"></h2>
+        <div class="panel-body"></div>
+      </section>
       <section id="contracts" class="panel panel-wide" aria-labelledby="contracts-title">
         <h2 id="contracts-title"></h2>
         <div class="panel-body"></div>
@@ -90,6 +99,10 @@
     <div id="panel-radar" class="layout" role="tabpanel" aria-labelledby="tab-radar" tabindex="0" hidden>
       <section id="radar" class="panel panel-wide" aria-labelledby="radar-title">
         <h2 id="radar-title"></h2>
+        <div class="panel-body"></div>
+      </section>
+      <section id="intel" class="panel panel-wide" aria-labelledby="intel-title">
+        <h2 id="intel-title"></h2>
         <div class="panel-body"></div>
       </section>
     </div>

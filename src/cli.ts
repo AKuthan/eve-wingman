@@ -4,6 +4,7 @@ import { promises as fs } from "node:fs";
 import { spawn } from "node:child_process";
 import { login, logout } from "./auth.js";
 import { type AppConfig, DEFAULT_CALLBACK_PORT, PROFILES, PROFILE_SCOPES, type Profile, configDir, configResolution, loadConfig, missingScopes, resolveProfile, saveConfig } from "./config.js";
+import { MAX_COMMITMENT_ITEMS, parseCommitmentItems, piCommitment } from "./commitment.js";
 import { DEFAULT_DASHBOARD_PORT, startDashboard } from "./dashboard.js";
 import { DEFAULT_ALERT_HOURS, appendLog, logPath, runNotify, statePath } from "./notify.js";
 import { DEFAULT_EVERY_MINUTES, DEFAULT_RADAR_EVERY_MINUTES, RADAR_TASK_NAME, TASK_NAME, installRadarTask, installTask, radarTaskStatus, removeRadarTask, removeTask, taskStatus } from "./notifyTask.js";
@@ -43,6 +44,12 @@ Usage:
   eve-wingman radar-task install [--every <min>]
                                   Run radar every <min> minutes (default ${DEFAULT_RADAR_EVERY_MINUTES}) via Task Scheduler
   eve-wingman radar-task remove | status
+  eve-wingman commitment set --item "<name>=<quantity>"... [--to <buyer>] [--exclude <character>]...
+                              [--label <text>]
+                                  Save what you deliver every week (at most ${MAX_COMMITMENT_ITEMS} items). --to counts only
+                                  contracts with that party; --exclude leaves a character's stock out.
+                                  The dashboard's PI tab then shows this week's progress
+  eve-wingman commitment show | clear
   eve-wingman dashboard [--port <n>] [--no-open]
                                   Local dashboard at http://127.0.0.1:<n>/ (default ${DEFAULT_DASHBOARD_PORT}):
                                   PI extractors, skill queues, industry jobs, wallets; character login button
@@ -212,6 +219,55 @@ async function radar(rest: string[]) {
   }
 }
 
+async function commitment(rest: string[]) {
+  const [sub] = rest;
+  const cfg = await loadConfig();
+  if (sub === "clear") {
+    const { commitment: _gone, ...kept } = cfg;
+    await saveConfig(kept);
+    console.log("Commitment cleared.");
+    return;
+  }
+  if (sub === "set") {
+    const items = parseCommitmentItems(argList(rest, "--item") ?? []);
+    if (!items.length) throw new Error('Usage: eve-wingman commitment set --item "<name>=<quantity>"... [--to <buyer>] [--exclude <character>]... [--label <text>]');
+    // Checked against ESI so a typo fails here; the saved name is the exact one.
+    const ctx = createContext();
+    const found = await ctx.names.typeIds(items.map((i) => i.item));
+    const unknown = items.filter((i) => !found.get(i.item)).map((i) => i.item);
+    if (unknown.length) throw new Error(`No item named: ${unknown.join(", ")} (names must be exact)`);
+    const exclude = argList(rest, "--exclude") ?? [];
+    const strangers = exclude.filter((n) => !cfg.characters.some((c) => c.name.toLowerCase() === n.toLowerCase()));
+    if (strangers.length) throw new Error(`--exclude: not a logged-in character: ${strangers.join(", ")}`);
+    const to = arg(rest, "--to")?.trim();
+    const label = arg(rest, "--label")?.trim();
+    cfg.commitment = {
+      ...(label && { label }),
+      ...(to && { to }),
+      ...(exclude.length > 0 && { exclude }),
+      items: items.map((i) => ({ item: found.get(i.item)!.name, quantity: i.quantity })),
+    };
+    await saveConfig(cfg);
+  } else if (sub !== "show") throw new Error("Usage: eve-wingman commitment set ... | show | clear");
+  const c = cfg.commitment;
+  if (!c?.items?.length) return console.log("No commitment saved.");
+  console.log(
+    [
+      `Weekly commitment${c.label ? ` "${c.label}"` : ""}${c.to ? ` to ${c.to}` : ""}${c.exclude?.length ? ` (without ${c.exclude.join(", ")})` : ""}:`,
+      ...c.items.map((i) => `  ${i.item}: ${i.quantity.toLocaleString("en-US")}`),
+    ].join("\n"),
+  );
+  if (sub !== "show") return;
+  const r = await piCommitment(createContext(), c);
+  if (!r.configured) return;
+  console.log(`\nThis week (ends ${r.week_end_local}, ${r.hours_left} h left):`);
+  for (const i of r.items) {
+    if (!("have" in i)) console.log(`  ${i.item}: unknown item`);
+    else console.log(`  ${i.item}: ${i.status}; delivered ${i.delivered}, in contract ${i.in_contract}, hangar ${i.in_hangar}, planets ${i.on_planets} (week end ${i.on_planets_week_end}); missing ${i.missing_projected}`);
+  }
+  for (const e of r.errors ?? []) console.log(`  error (${e.source}${e.character ? `, ${e.character}` : ""}): ${e.error}`);
+}
+
 function arg(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
@@ -297,6 +353,8 @@ async function main() {
     }
     case "radar":
       return radar(rest);
+    case "commitment":
+      return commitment(rest);
     case "radar-task": {
       const [sub] = rest;
       if (sub === "install") {
