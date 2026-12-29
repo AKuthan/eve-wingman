@@ -306,18 +306,22 @@ const STRINGS = {
     orders_sell_value: "Sell orders",
     orders_buy_escrow: "Buy orders (escrow)",
     orders_outbid: "Outbid",
-    orders_outbid_hint: "Orders at Jita 4-4 that no longer have the best price.",
+    orders_outbid_hint: "Orders that a competing order at the same station or structure beats on price.",
     orders_col_item: "Item",
     orders_col_side: "Side",
     orders_col_price: "Price",
     orders_col_left: "Left",
-    orders_col_status: "Jita 4-4",
+    orders_col_status: "Order book",
     orders_col_expires: "Expires in",
     orders_side: { sell: "Sell", buy: "Buy" },
     orders_best: "Best price",
     orders_outbid_by: (price) => `Outbid: ${price}`,
+    orders_ahead: (n) => (n === 1 ? "1 order ahead" : `${n} orders ahead`),
+    orders_outbid_detail: (diff, percent, volume) => `Beaten by ${diff} (${percent}%); ${volume} units ahead`,
+    orders_unavailable: "No comparison",
+    orders_unavailable_hint: "This structure's market is not public, so competing orders cannot be read.",
     orders_corp: "corp",
-    orders_note: "Only orders at Jita 4-4 are compared with the order book (PLEX orders with the global PLEX market).",
+    orders_note: "Each order is compared with the public orders for the same item at the same station or structure; an equal price does not count as outbid. Buy orders also compete with region-wide orders and wider orders in the same system. PLEX orders are compared with the global PLEX market.",
     alert_orders: (n) => (n === 1 ? "1 order outbid" : `${n} orders outbid`),
 
     commit_title: "Weekly commitment",
@@ -681,18 +685,22 @@ const STRINGS = {
     orders_sell_value: "Satış emirleri",
     orders_buy_escrow: "Alış emirleri (escrow)",
     orders_outbid: "Geçilen",
-    orders_outbid_hint: "Jita 4-4'te artık en iyi fiyatta olmayan emirler.",
+    orders_outbid_hint: "Aynı istasyon veya yapıdaki rakip bir emrin fiyatta geçtiği emirler.",
     orders_col_item: "Ürün",
     orders_col_side: "Yön",
     orders_col_price: "Fiyat",
     orders_col_left: "Kalan",
-    orders_col_status: "Jita 4-4",
+    orders_col_status: "Emir defteri",
     orders_col_expires: "Kalan süre",
     orders_side: { sell: "Satış", buy: "Alış" },
     orders_best: "En iyi fiyat",
     orders_outbid_by: (price) => `Geçildi: ${price}`,
+    orders_ahead: (n) => `${n} emir önde`,
+    orders_outbid_detail: (diff, percent, volume) => `${diff} (%${percent}) farkla geçildi; önde ${volume} adet var`,
+    orders_unavailable: "Karşılaştırılamıyor",
+    orders_unavailable_hint: "Bu yapının pazarı herkese açık değil; rakip emirler okunamıyor.",
     orders_corp: "corp",
-    orders_note: "Yalnızca Jita 4-4'teki emirler emir defteriyle karşılaştırılır (PLEX emirleri küresel PLEX pazarıyla).",
+    orders_note: "Her emir, aynı ürünün aynı istasyon veya yapıdaki herkese açık emirleriyle karşılaştırılır; eşit fiyat geçilme sayılmaz. Alış emirleri ayrıca bölge menzilli emirlerle ve aynı sistemdeki daha geniş menzilli emirlerle yarışır. PLEX emirleri küresel PLEX pazarıyla karşılaştırılır.",
     alert_orders: (n) => `${n} emir geçildi`,
 
     commit_title: "Haftalık taahhüt",
@@ -1963,10 +1971,15 @@ function renderOrders(od) {
             left.textContent = end <= now ? S.expired : formatDuration(end - now);
             left.className = urgencyText(end - now);
           });
+          const detail = typeof o.outbid_by === "number" && typeof o.outbid_by_percent === "number"
+            ? S.orders_outbid_detail(formatIsk(o.outbid_by), o.outbid_by_percent, qtyFmt.format(num(o.volume_ahead)))
+            : typeof o.best_price === "number" ? formatIsk(o.best_price) : null;
           const status = o.outbid === true
-            ? el("span", { class: "badge badge-red", title: typeof o.best_price === "number" ? formatIsk(o.best_price) : null },
-              typeof o.best_price === "number" ? S.orders_outbid_by(priceShort(o.best_price)) : S.orders_outbid)
+            ? [el("span", { class: "badge badge-red", title: detail },
+              typeof o.best_price === "number" ? S.orders_outbid_by(priceShort(o.best_price)) : S.orders_outbid),
+              typeof o.orders_ahead === "number" && o.orders_ahead > 0 ? el("div", { class: "when", title: detail }, S.orders_ahead(o.orders_ahead)) : null]
             : o.outbid === false ? el("span", { class: "badge badge-green" }, S.orders_best)
+            : typeof o.compare_unavailable === "string" ? el("span", { class: "badge", title: S.orders_unavailable_hint }, S.orders_unavailable)
             : el("span", { class: "muted", title: o.compare_error ?? null }, S.none);
           return el("tr", null,
             el("td", null, o.item ?? "?", o.is_corporation ? el("span", { class: "badge" }, S.orders_corp) : null,

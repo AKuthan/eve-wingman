@@ -36,7 +36,7 @@ const ctx: Context = {
   characters: async () => (await loadConfig()).characters,
   token: (id) => getAccessToken(id),
 };
-/** The 27 tools of 0.1.0 are views of these 13 (see src/mcp). */
+/** The 28 tools before 0.2.0 are views of these 13 (see src/mcp). */
 const ALL_TOOLS = ["market", "intel", "lp_offers", "radar_check", "pi", "skills", "wallet", "market_orders", "assets", "industry", "contracts", "character", "mail"];
 const characters = (await loadConfig()).characters;
 const noChars = characters.length === 0 ? "no characters logged in (run `eve-wingman login`)" : false;

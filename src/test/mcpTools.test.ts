@@ -16,10 +16,10 @@ import { character, fakeContext } from "./fake.js";
 
 const TOOLS = ["market", "intel", "lp_offers", "radar_check", "pi", "skills", "wallet", "market_orders", "assets", "industry", "contracts", "character", "mail"];
 
-/** Every tool name of 0.1.0. */
+/** Every tool name used before 0.2.0. */
 const OLD_TOOLS = [
   "jita_prices", "appraise", "market_history", "pi_colonies", "pi_expiring", "pi_storage", "pi_forecast", "character_skills",
-  "skill_queue", "wallet", "market_orders", "assets", "industry_jobs", "blueprints", "blueprint_cost", "buyback", "contracts",
+  "skill_queue", "skill_plan", "wallet", "market_orders", "assets", "industry_jobs", "blueprints", "blueprint_cost", "buyback", "contracts",
   "wallet_activity", "jump_clones", "loyalty_points", "lp_offers", "standings", "mail", "pilot_intel", "system_threat",
   "route_threat", "radar_check",
 ];
@@ -81,13 +81,14 @@ test("13 read-only tools are listed, each with a description for every argument"
   }
 });
 
-test("every tool of 0.1.0 is still there as a tool or a view", () => {
+test("every tool name used before 0.2.0 is still there as a tool or a view", () => {
   const map = legacyNames(ALL_GROUPS);
   assert.deepEqual(Object.keys(map).sort(), [...OLD_TOOLS].sort());
   assert.deepEqual(map.pi_expiring, { tool: "pi", view: "expiring" });
   assert.deepEqual(map.jita_prices, { tool: "market", view: "prices" });
   assert.deepEqual(map.route_threat, { tool: "intel", view: "route" });
   assert.deepEqual(map.wallet, { tool: "wallet", view: "balance" });
+  assert.deepEqual(map.skill_plan, { tool: "skills", view: "plan" });
   assert.deepEqual(map.mail, { tool: "mail" });
 });
 
