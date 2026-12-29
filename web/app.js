@@ -194,6 +194,18 @@ const STRINGS = {
     clones_implant_count: (n) => (n === 0 ? "no implants" : n === 1 ? "1 implant" : `${n} implants`),
     clones_ready_count: (n) => `${n} ready`,
     clones_no_chars: "No characters.",
+    mining_title: "Mining (30 days)",
+    mining_no_chars: "No characters.",
+    mining_none: "Nothing mined in the last 30 days.",
+    mining_units: (n) => `${n} units`,
+    mining_value: "Jita sell value",
+    mining_buy_value: "Jita buy value",
+    mining_days: "Days mined",
+    mining_last: "Last mined",
+    mining_ores: "Ores",
+    mining_recent: "Recent days",
+    mining_unpriced: (names) => `No Jita price for: ${names}`,
+    mining_total: (isk) => `${isk} ISK`,
 
     trading_title: "Trading",
     trading_days: (n) => `last ${n} days`,
@@ -605,6 +617,18 @@ const STRINGS = {
     clones_implant_count: (n) => (n === 0 ? "implant yok" : `${n} implant`),
     clones_ready_count: (n) => `${n} hazır`,
     clones_no_chars: "Karakter yok.",
+    mining_title: "Madencilik (30 gün)",
+    mining_no_chars: "Karakter yok.",
+    mining_none: "Son 30 günde maden kazılmamış.",
+    mining_units: (n) => `${n} birim`,
+    mining_value: "Jita satış değeri",
+    mining_buy_value: "Jita alış değeri",
+    mining_days: "Kazılan gün",
+    mining_last: "Son kazı",
+    mining_ores: "Cevherler",
+    mining_recent: "Son günler",
+    mining_unpriced: (names) => `Jita fiyatı yok: ${names}`,
+    mining_total: (isk) => `${isk} ISK`,
 
     trading_title: "Ticaret",
     trading_days: (n) => `son ${n} gün`,
@@ -999,13 +1023,15 @@ const parseMs = (iso) => {
 
 // ---- sample-mode time shift ---------------------------------------------------------
 
-const TIME_KEY = /(^generated_at|^timestamp|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update|^time|^since|^last_seen|^issued|^expires|^week_start|^week_end|^newest|^oldest)(_local)?$/;
+const TIME_KEY = /(^generated_at|^timestamp|^as_of|^full_at|_time|_date|^date|^date_[a-z]+?|^last_update|^time|^since|^last_seen|^issued|^expires|^week_start|^week_end|^newest|^oldest)(_local)?$/;
 
 /** Re-renders an offset ISO string shifted by `delta` ms, keeping its UTC offset. */
 function shiftIso(iso, delta) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return iso;
   const shifted = t + delta;
+  // A date without a time (mining ledger days) moves by whole days and stays a date.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return new Date(t + Math.round(delta / 86_400_000) * 86_400_000).toISOString().slice(0, 10);
   if (iso.endsWith("Z")) return new Date(shifted).toISOString().replace(/\.\d{3}Z$/, "Z");
   const off = iso.slice(-6); // "+03:00"
   const sign = off[0] === "-" ? -1 : 1;
@@ -1689,6 +1715,64 @@ function renderClones(cl) {
       cards.append(card);
     }
     return { nodes: [cards], count: readyCount ? S.clones_ready_count(readyCount) : null };
+  });
+}
+
+const dayFmt = new Intl.DateTimeFormat(LANG, { day: "numeric", month: "short", weekday: "short", timeZone: "UTC" });
+/** "Mon, Dec 28" for a ledger date ("YYYY-MM-DD", an EVE day in UTC). */
+const formatDay = (date) => {
+  const t = typeof date === "string" ? Date.parse(`${date}T00:00:00Z`) : NaN;
+  return Number.isNaN(t) ? String(date ?? "?") : dayFmt.format(t);
+};
+const MINING_ORES = 4;
+const MINING_DAYS = 5;
+
+function renderMining(mi) {
+  setSection("mining", S.mining_title, () => {
+    const err = sectionError(mi);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(mi);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    if (!chars.length) return { nodes: [el("div", { class: "empty" }, S.mining_no_chars)] };
+
+    const isk = (n) => (typeof n === "number" ? S.mining_total(iskShort(n)) : "?");
+    const qty = (n) => (typeof n === "number" ? qtyFmt.format(n) : "?");
+    const line = (label, quantity, value) =>
+      el("div", { class: "job" },
+        el("div", { class: "job-top" }, el("span", { class: "product" }, label), el("span", { class: "num" }, isk(value))),
+        el("div", { class: "job-meta" }, S.mining_units(qty(quantity))));
+    const cards = el("div", { class: "cards" });
+    for (const c of chars) {
+      if (!isObj(c)) continue;
+      if (typeof c.error === "string") {
+        cards.append(errorCard(c));
+        continue;
+      }
+      const card = el("div", { class: "card" });
+      const mined = typeof c.total_quantity === "number" && c.total_quantity > 0;
+      card.append(el("div", { class: "card-title" }, el("span", { class: "name" }, charName(c)),
+        mined ? el("span", { class: "badge badge-green" }, isk(c.sell_value)) : null));
+      if (!mined) {
+        card.append(el("div", { class: "empty" }, S.mining_none));
+        cards.append(card);
+        continue;
+      }
+      card.append(
+        el("div", { class: "kv" }, el("span", null, S.mining_value), el("span", { class: "num" }, isk(c.sell_value))),
+        el("div", { class: "kv" }, el("span", null, S.mining_buy_value), el("span", { class: "num" }, isk(c.buy_value))),
+        el("div", { class: "kv" }, el("span", null, S.mining_days), el("span", { class: "num" }, qty(c.days_mined))),
+        el("div", { class: "kv" }, el("span", null, S.mining_last), el("span", null, formatDay(c.last_date))),
+      );
+      const ores = objects(c.by_ore).slice(0, MINING_ORES);
+      if (ores.length) card.append(el("div", { class: "when clone-head" }, S.mining_ores), ...ores.map((o) => line(o.ore ?? "?", o.quantity, o.sell_value)));
+      const days = objects(c.by_day).slice(0, MINING_DAYS);
+      if (days.length) card.append(el("div", { class: "when clone-head" }, S.mining_recent), ...days.map((d) => line(formatDay(d.date), d.quantity, d.sell_value)));
+      const unpriced = Array.isArray(c.unpriced) ? c.unpriced : [];
+      if (unpriced.length) card.append(el("div", { class: "when" }, S.mining_unpriced(unpriced.join(", "))));
+      cards.append(card);
+    }
+    const total = mi.totals?.sell_value;
+    return { nodes: [cards], count: typeof total === "number" && total > 0 ? isk(total) : null };
   });
 }
 
@@ -2769,7 +2853,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", notifications: "radar", losses: "radar", wallet: "market", wallet_activity: "market", orders: "market", contracts: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", mining: "characters", blueprints: "characters", clones: "characters", notifications: "radar", losses: "radar", wallet: "market", wallet_activity: "market", orders: "market", contracts: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -2931,6 +3015,7 @@ function render(data) {
     ...(tabKeys.length === 1 ? [] : [
       () => renderSkills(data.skill_queue),
       () => renderIndustry(data.industry),
+      () => renderMining(data.mining),
       () => renderBlueprints(data.blueprints),
       () => renderBlueprintCost(),
       () => renderWallet(data.wallet),
@@ -3161,7 +3246,7 @@ function init() {
     notice.append(S.demo_notice, link);
     notice.hidden = false;
   }
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["orders", S.orders_title], ["notifications", S.notif_title], ["losses", S.losses_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["mining", S.mining_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["orders", S.orders_title], ["notifications", S.notif_title], ["losses", S.losses_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   $("#strip").setAttribute("aria-label", S.strip_label);

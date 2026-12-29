@@ -15,6 +15,7 @@ import { loyaltyPoints, standings } from "./standings.js";
 import { DEFAULT_MAILS, MAX_MAILS, mail } from "./mail.js";
 import { CATEGORIES, DEFAULT_NOTIFICATIONS, DEFAULT_NOTIFICATION_DAYS, MAX_NOTIFICATIONS, MAX_NOTIFICATION_DAYS, notifications } from "./notifications.js";
 import { DEFAULT_KILLMAILS, DEFAULT_KILLMAIL_DAYS, KILLMAIL_KINDS, MAX_KILLMAILS, MAX_KILLMAIL_DAYS, killmails } from "./killmails.js";
+import { MAX_MINING_DAYS, MINING_ROW_LIMIT, miningLedger } from "./mining.js";
 import { DEFAULT_JUMPS, DEFAULT_MINUTES, MAX_WATCH, radarScan, radarSettings } from "./radar.js";
 import { MAX_AVOID, MAX_ROUTES, pilotIntel, routeThreat, systemThreat } from "./intel.js";
 import { skillPlan } from "./skillPlan.js";
@@ -311,6 +312,27 @@ export function buildServer(ctx: Context = createContext()): McpServer {
     async ({ character }) => {
       try {
         return result(await industryJobs(ctx, character));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "mining_ledger",
+    {
+      title: "Mining ledger",
+      description: `What each character mined over the last N days (max ${MAX_MINING_DAYS}, all ESI keeps): date, solar system, ore and quantity, with totals per character, per ore, per day and per system, and totals across characters. With with_value, the ore is priced as mined at Jita 4-4 (lowest sell and highest buy, today's prices). Dates are EVE days (UTC). At most ${MINING_ROW_LIMIT} detail rows, newest first; the totals always cover everything. A character that logged in before this tool existed gets an error asking to log in again; the others are still returned.`,
+      inputSchema: {
+        character: characterArg,
+        days: z.number().int().optional().describe(`Window in days, clamped to 1-${MAX_MINING_DAYS} (default ${MAX_MINING_DAYS})`),
+        with_value: z.boolean().optional().describe("Add Jita 4-4 sell / buy values (default false)"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ character, days, with_value }) => {
+      try {
+        return result(await miningLedger(ctx, { character, days, withValue: with_value }));
       } catch (err) {
         return failure(err);
       }
