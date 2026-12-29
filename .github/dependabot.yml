@@ -6,6 +6,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    # Major versions are upgraded by hand: the project still supports Node 18.12,
+    # and a new major of typescript, @types/node or jose can drop it.
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
     groups:
       npm-dependencies:
         patterns:
