@@ -17,6 +17,10 @@ A local MCP server for EVE Online ESI (TypeScript, official MCP SDK, stdio). It 
 
 More screenshots: [Characters](docs/screenshots/characters.png), [Wallet & Trading](docs/screenshots/market.png), [Radar](docs/screenshots/radar.png).
 
+[![AKuthan/eve-wingman MCP server](https://glama.ai/mcp/servers/AKuthan/eve-wingman/badges/score.svg)](https://glama.ai/mcp/servers/AKuthan/eve-wingman)
+
+EVE Wingman is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/AKuthan/eve-wingman), where you can browse its tools and see its quality score.
+
 ## Tools
 
 | Tool | What it does | Login needed |
