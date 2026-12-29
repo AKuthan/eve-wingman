@@ -12,6 +12,11 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
+      # jose 6 needs the global Web Crypto and CryptoKey of Node 20, so it waits for
+      # that same raise of the minimum.
+      - dependency-name: "jose"
+        update-types:
+          - version-update:semver-major
     # Minor and patch updates come as one pull request. A major version gets a pull
     # request of its own, so the CI workflow shows which upgrade breaks the build.
     groups:

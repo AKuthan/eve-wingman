@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type CryptoKey, SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
+import { type KeyLike, SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { verifyTokenWithKeys } from "../auth.js";
 
 const CLIENT_ID = "test-client-id";
@@ -23,7 +23,7 @@ interface Claims {
   scp?: string | string[];
 }
 
-function sign(claims: Claims = {}, key: CryptoKey = privateKey): Promise<string> {
+function sign(claims: Claims = {}, key: KeyLike = privateKey): Promise<string> {
   const c = { iss: "https://login.eveonline.com", aud: [CLIENT_ID, "EVE Online"], sub: "CHARACTER:EVE:90000001", exp: "20m", name: "Test Pilot", ...claims };
   const body: Record<string, unknown> = { name: c.name };
   if ("scp" in claims) body.scp = claims.scp;
