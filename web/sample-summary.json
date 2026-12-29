@@ -39,7 +39,7 @@
     "note": "ESI only recalculates colonies when they are viewed in the game client; last_update shows when that was.",
     "timezone": "Europe/Istanbul",
     "within_hours": 8760,
-    "count": 8,
+    "count": 9,
     "extractors": [
       {
         "character": "Kestrel Moro",
@@ -112,6 +112,16 @@
         "expired": false
       },
       {
+        "character": "Lyra Tesk",
+        "system": "Dal",
+        "planet": "Dal IV",
+        "product": "Ionic Solutions",
+        "expiry_time": "2026-11-26T09:00:00Z",
+        "expiry_time_local": "2026-11-26T12:00:00+03:00",
+        "hours_left": 63,
+        "expired": false
+      },
+      {
         "character": "Kestrel Moro",
         "system": "Amamake",
         "planet": "Amamake II",
@@ -140,12 +150,7 @@
         "last_update_local": "2026-11-23T13:15:00+03:00"
       }
     ],
-    "errors": [
-      {
-        "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
-      }
-    ]
+    "errors": []
   },
   "pi_storage": {
     "note": "ESI only recalculates colonies when they are viewed in the game client; last_update shows when that was.",
@@ -498,7 +503,33 @@
       },
       {
         "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+        "empty": false,
+        "paused": false,
+        "current": {
+          "skill": "Interplanetary Consolidation",
+          "target_level": 4,
+          "finish_date": "2026-11-24T09:12:00Z",
+          "finish_date_local": "2026-11-24T12:12:00+03:00",
+          "hours_left": 15.2
+        },
+        "queue_finish_date": "2026-11-30T21:00:00Z",
+        "queue_finish_date_local": "2026-12-01T00:00:00+03:00",
+        "queue_hours_left": 171,
+        "queue_length": 2,
+        "queue": [
+          {
+            "skill": "Interplanetary Consolidation",
+            "level": 4,
+            "finish_date": "2026-11-24T09:12:00Z",
+            "finish_date_local": "2026-11-24T12:12:00+03:00"
+          },
+          {
+            "skill": "Remote Sensing",
+            "level": 4,
+            "finish_date": "2026-11-30T21:00:00Z",
+            "finish_date_local": "2026-12-01T00:00:00+03:00"
+          }
+        ]
       }
     ]
   },
@@ -576,7 +607,9 @@
       },
       {
         "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+        "count": 0,
+        "ready_count": 0,
+        "jobs": []
       }
     ]
   },
@@ -679,7 +712,10 @@
       },
       {
         "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+        "originals": 0,
+        "copies": 0,
+        "rows": 0,
+        "blueprints": []
       }
     ]
   },
@@ -699,10 +735,10 @@
       },
       {
         "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+        "balance": 58420310.75
       }
     ],
-    "total": 1636561326.63
+    "total": 1694981637.38
   },
   "clones": {
     "timezone": "Europe/Istanbul",
@@ -770,7 +806,19 @@
       },
       {
         "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+        "home_station": "Dodixie IX - Moon 20 - Federation Navy Assembly Plant",
+        "jump_available": true,
+        "next_jump_date": null,
+        "next_jump_date_local": null,
+        "hours_until_jump": 0,
+        "cooldown_hours": 24,
+        "last_clone_jump_date": null,
+        "last_clone_jump_date_local": null,
+        "last_station_change_date": null,
+        "last_station_change_date_local": null,
+        "active_implants": [],
+        "jump_clone_count": 0,
+        "jump_clones": []
       }
     ]
   },
@@ -871,7 +919,19 @@
       },
       {
         "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+        "income": 0,
+        "expenses": 0,
+        "net": 0,
+        "transfers_between_own_characters": 0,
+        "fees_and_taxes": 0,
+        "by_type": [],
+        "sales_isk": 0,
+        "purchases_isk": 0,
+        "transactions": 0,
+        "last_transaction_date": null,
+        "last_transaction_date_local": null,
+        "sold": [],
+        "bought": []
       }
     ]
   },
@@ -1194,7 +1254,8 @@
       },
       {
         "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
+        "count": 0,
+        "contracts": []
       }
     ]
   }
