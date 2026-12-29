@@ -207,12 +207,7 @@
         "hours_per_run": 1
       }
     ],
-    "errors": [
-      {
-        "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
-      }
-    ]
+    "errors": []
   },
   "sell": {
     "generated_at": "2026-11-23T18:00:00Z",
@@ -422,11 +417,6 @@
         "hours_per_run": 1
       }
     ],
-    "errors": [
-      {
-        "character": "Lyra Tesk",
-        "error": "Refresh token for character 2119000004 was revoked or expired. Run `eve-wingman login` again."
-      }
-    ]
+    "errors": []
   }
 }
