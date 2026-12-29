@@ -296,6 +296,36 @@ const STRINGS = {
     radar_note: "Positions come from the game's Local chat logs on this PC. zKillboard receives a kill some minutes after it happens, so this shows where hostiles were just active, not who is in local now.",
     alert_radar: (n) => (n === 1 ? "1 kill nearby" : `${n} kills nearby`),
     alert_radar_priority: "Watched pilot nearby",
+    alert_notifications: (n) => (n === 1 ? "1 notification" : `${n} notifications`),
+    alert_losses: (n) => (n === 1 ? "1 loss today" : `${n} losses today`),
+    notif_title: "Notifications",
+    notif_count: (n) => (n === 1 ? "1 needs attention" : `${n} need attention`),
+    notif_window: (days) => `last ${days} days`,
+    notif_none: "Nothing needs attention.",
+    notif_other: (n) => (n === 1 ? "1 other notification" : `${n} other notifications`),
+    notif_ago: (age) => `${age} ago`,
+    notif_by: "By",
+    notif_war: (by, against) => `${by} → ${against}`,
+    notif_health: (s, a, h) => `Shield ${s} · Armor ${a} · Hull ${h}`,
+    notif_shield: (s) => `Shield ${s}`,
+    notif_timer: { reinforce_exit_time: "Reinforcement ends", timer_end_time: "Timer ends", ready_time: "Ready", auto_time: "Fractures by itself", start_time: "Starts", decloak_time: "Nodes appear" },
+    notif_passed: "passed",
+    notif_category: { structure: "Structure", war: "War", customs_office: "Customs office", corporation: "Corporation", sovereignty: "Sovereignty", moon: "Moon mining", other: "Other" },
+    notif_titles: {},
+    notif_note: "Read from the game every 10 minutes at most. Text in quotes was written by another player.",
+    losses_title: "Recent losses",
+    losses_none: "No losses.",
+    losses_window: (days) => `last ${days} days`,
+    losses_total: (isk) => `${isk} ISK lost`,
+    losses_final_blow: "Final blow",
+    losses_attackers: (n) => (n === 1 ? "1 attacker" : `${n} attackers`),
+    losses_value: "Estimated value",
+    losses_hull: "Hull",
+    losses_dropped: "Dropped",
+    losses_unpriced: "No Jita price",
+    losses_slot: { high: "High slots", mid: "Mid slots", low: "Low slots", rig: "Rigs", subsystem: "Subsystems", drones: "Drones", implants: "Implants", cargo: "Cargo" },
+    losses_dropped_qty: (n) => `${n} dropped`,
+    losses_note: "Value at current Jita sell prices, not at the time of the loss. Open a loss to see what was fitted.",
     alert_contracts: (n) => (n === 1 ? "1 contract to accept" : `${n} contracts to accept`),
 
     lang_label: "Language",
@@ -675,6 +705,74 @@ const STRINGS = {
     radar_note: "Konumlar bu bilgisayardaki oyunun Local sohbet log'larından gelir. zKillboard bir kill'i olaydan birkaç dakika sonra alır; yani burası düşmanların az önce nerede aktif olduğunu gösterir, şu an local'de kim olduğunu değil.",
     alert_radar: (n) => `yakında ${n} kill`,
     alert_radar_priority: "İzlenen pilot yakında",
+    alert_notifications: (n) => `${n} bildirim`,
+    alert_losses: (n) => `bugün ${n} kayıp`,
+    notif_title: "Bildirimler",
+    notif_count: (n) => `${n} dikkat istiyor`,
+    notif_window: (days) => `son ${days} gün`,
+    notif_none: "Dikkat isteyen bir şey yok.",
+    notif_other: (n) => `${n} diğer bildirim`,
+    notif_ago: (age) => `${age} önce`,
+    notif_by: "Kim",
+    notif_war: (by, against) => `${by} → ${against}`,
+    notif_health: (s, a, h) => `Kalkan ${s} · Zırh ${a} · Gövde ${h}`,
+    notif_shield: (s) => `Kalkan ${s}`,
+    notif_timer: { reinforce_exit_time: "Reinforce bitişi", timer_end_time: "Sayaç bitişi", ready_time: "Hazır", auto_time: "Kendiliğinden kırılır", start_time: "Başlangıç", decloak_time: "Node'lar çıkar" },
+    notif_passed: "geçti",
+    notif_category: { structure: "Yapı", war: "Savaş", customs_office: "Gümrük ofisi", corporation: "Şirket", sovereignty: "Sov", moon: "Ay madenciliği", other: "Diğer" },
+    notif_titles: {
+      StructureUnderAttack: "Yapı saldırı altında",
+      StructureLostShields: "Yapı kalkanını kaybetti (reinforced)",
+      StructureLostArmor: "Yapı zırhını kaybetti (reinforced)",
+      StructureDestroyed: "Yapı yok edildi",
+      StructureFuelAlert: "Yapının yakıtı azaldı",
+      StructureWentLowPower: "Yapı düşük güce geçti",
+      StructureServicesOffline: "Yapı servisleri kapandı",
+      StructureUnanchoring: "Yapı sökülüyor",
+      TowerAlertMsg: "Starbase saldırı altında",
+      TowerResourceAlertMsg: "Starbase yakıtı azaldı",
+      OrbitalAttacked: "Gümrük ofisi saldırı altında",
+      OrbitalReinforced: "Gümrük ofisi reinforced",
+      WarDeclared: "Savaş ilan edildi",
+      DeclareWar: "Savaş ilan edildi",
+      CorpWarDeclaredMsg: "Şirkete savaş ilan edildi",
+      CorpWarDeclaredV2: "Şirkete savaş ilan edildi",
+      AllWarDeclaredMsg: "İttifaka savaş ilan edildi",
+      AllianceWarDeclaredV2: "İttifaka savaş ilan edildi",
+      CorpWarFightingLegalMsg: "Savaş: çatışma artık serbest",
+      CorpBecameWarEligible: "Şirkete artık savaş ilan edilebilir",
+      CorpAppNewMsg: "Yeni şirket başvurusu",
+      CorpAppInvitedMsg: "Şirkete davet",
+      CorpAppAcceptMsg: "Şirket başvurusu kabul edildi",
+      CorpAppRejectMsg: "Şirket başvurusu reddedildi",
+      CharAppAcceptMsg: "Başvuran şirkete katıldı",
+      CharAppWithdrawMsg: "Başvuru geri çekildi",
+      CharLeftCorpMsg: "Üye şirketten ayrıldı",
+      CorpKicked: "Şirketten atıldı",
+      CorpNewCEOMsg: "Yeni şirket CEO'su",
+      SovStructureReinforced: "Sov yapısı reinforced",
+      SovStructureDestroyed: "Sov yapısı yok edildi",
+      EntosisCaptureStarted: "Entosis başladı",
+      MoonminingExtractionStarted: "Ay çıkarması başladı",
+      MoonminingExtractionFinished: "Ay çıkarması kırılmaya hazır",
+      MoonminingAutomaticFracture: "Ay parçası kendiliğinden kırıldı",
+      MoonminingExtractionCancelled: "Ay çıkarması iptal edildi",
+      MoonminingLaserFired: "Ay parçası kırıldı",
+    },
+    notif_note: "Oyundan en sık 10 dakikada bir okunur. Tırnak içindeki yazıyı başka bir oyuncu yazmıştır.",
+    losses_title: "Son kayıplar",
+    losses_none: "Kayıp yok.",
+    losses_window: (days) => `son ${days} gün`,
+    losses_total: (isk) => `${isk} ISK kayıp`,
+    losses_final_blow: "Son vuruş",
+    losses_attackers: (n) => `${n} saldırgan`,
+    losses_value: "Tahmini değer",
+    losses_hull: "Gövde",
+    losses_dropped: "Düşen",
+    losses_unpriced: "Jita fiyatı yok",
+    losses_slot: { high: "High slotlar", mid: "Mid slotlar", low: "Low slotlar", rig: "Rigler", subsystem: "Subsystem'ler", drones: "Drone'lar", implants: "İmplantlar", cargo: "Kargo" },
+    losses_dropped_qty: (n) => `${n} düştü`,
+    losses_note: "Değer, kayıp anındaki değil şimdiki Jita satış fiyatlarıyladır. Fiti görmek için kaybı açın.",
     alert_contracts: (n) => `kabul bekleyen ${n} kontrat`,
 
     lang_label: "Dil",
@@ -901,7 +999,7 @@ const parseMs = (iso) => {
 
 // ---- sample-mode time shift ---------------------------------------------------------
 
-const TIME_KEY = /(^generated_at|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update|^time|^since|^last_seen|^issued|^expires|^week_start|^week_end|^newest|^oldest)(_local)?$/;
+const TIME_KEY = /(^generated_at|^timestamp|^as_of|^full_at|_time|_date|^date_[a-z]+?|^last_update|^time|^since|^last_seen|^issued|^expires|^week_start|^week_end|^newest|^oldest)(_local)?$/;
 
 /** Re-renders an offset ISO string shifted by `delta` ms, keeping its UTC offset. */
 function shiftIso(iso, delta) {
@@ -2450,6 +2548,153 @@ function renderIntel() {
   if (focusKey) document.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
 
+// ---- in-game notifications and own losses ----------------------------------------------
+
+const NOTIF_TIMERS = ["reinforce_exit_time", "timer_end_time", "ready_time", "auto_time", "start_time", "decloak_time"];
+const DAY_MS = 86_400_000;
+const notifAttention = (nt) => objects(nt?.attention);
+/** Red while it is fresh or one of its timers is still running. */
+const notifUrgent = (n, now) => n.level === "critical"
+  && (now - (parseMs(n.timestamp) ?? 0) < DAY_MS || NOTIF_TIMERS.some((k) => (parseMs(n.details?.[k]) ?? 0) > now));
+const notifFor = (nt, name) => notifAttention(nt).filter((n) => Array.isArray(n.characters) && n.characters.includes(name));
+const pct = (x) => `${Math.round(x)}%`;
+
+function notificationCard(n) {
+  const d = isObj(n.details) ? n.details : {};
+  const at = parseMs(n.timestamp);
+  const card = el("div", { class: "card" });
+  const badge = el("span", { class: "badge" }, S.notif_category[n.category] ?? n.category ?? "");
+  card.append(el("div", { class: "card-title" },
+    el("span", { class: "name" }, S.notif_titles[n.type] ?? n.title ?? n.type ?? "?"), badge));
+  const where = [d.system, d.structure ?? d.planet ?? d.moon, d.structure_type ?? d.type].filter(Boolean).join(" · ");
+  if (where) card.append(el("div", null, where));
+  const who = [d.aggressor ?? d.pilot ?? d.started_by ?? d.new_ceo, d.aggressor_corporation ?? d.corporation, d.aggressor_alliance ?? d.alliance].filter(Boolean).join(" · ");
+  if (d.declared_by || d.against) card.append(el("div", { class: "kv" }, el("span", null, S.notif_category.war), el("span", null, S.notif_war(d.declared_by ?? "?", d.against ?? "?"))));
+  else if (who) card.append(el("div", { class: "kv" }, el("span", null, S.notif_by), el("span", null, who)));
+  const hp = ["shield_percent", "armor_percent", "hull_percent"].map((k) => (typeof d[k] === "number" ? pct(d[k]) : null));
+  if (hp.every(Boolean)) card.append(el("div", { class: "when num" }, S.notif_health(...hp)));
+  else if (hp[0]) card.append(el("div", { class: "when num" }, S.notif_shield(hp[0])));
+  const timers = [];
+  for (const k of NOTIF_TIMERS) {
+    const end = parseMs(d[k]);
+    if (end === null) continue;
+    const value = el("span", { class: "num", title: formatLocal(d[`${k}_local`]) });
+    card.append(el("div", { class: "kv" }, el("span", null, S.notif_timer[k]), value));
+    timers.push({ end, value });
+  }
+  if (typeof d.application_text === "string") card.append(el("div", { class: "job-meta" }, `“${d.application_text}”`));
+  const ago = el("span");
+  card.append(el("div", { class: "when" }, formatLocal(n.timestamp_local), " · ", ago, " · ", (Array.isArray(n.characters) ? n.characters : []).join(", ")));
+  addTicker((t) => {
+    const urgent = notifUrgent(n, t);
+    card.className = `card ${urgent ? "bad" : n.level === "info" ? "" : "warn"}`.trim();
+    badge.className = `badge ${urgent ? "badge-red" : "badge-yellow"}`;
+    ago.textContent = at === null ? "" : S.notif_ago(formatAge(Math.max(0, t - at)));
+    for (const { end, value } of timers) {
+      value.textContent = end > t ? formatDuration(end - t) : S.notif_passed;
+      value.className = `num ${end > t ? urgencyText(end - t) : "muted"}`.trim();
+    }
+  });
+  return card;
+}
+
+function renderNotifications(nt) {
+  setSection("notifications", S.notif_title, () => {
+    const err = sectionError(nt);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(nt);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const now = Date.now();
+    const nodes = [];
+    const cards = el("div", { class: "cards notif-cards" });
+    for (const c of objects(chars)) if (typeof c.error === "string") cards.append(errorCard(c));
+    const attention = notifAttention(nt).slice().sort((a, b) => Number(notifUrgent(b, now)) - Number(notifUrgent(a, now)) || String(b.timestamp).localeCompare(String(a.timestamp)));
+    for (const n of attention) cards.append(notificationCard(n));
+    if (cards.children.length) nodes.push(cards);
+    if (!attention.length) nodes.push(el("div", { class: "empty" }, S.notif_none));
+
+    const others = objects(chars).flatMap((c) => objects(c.notifications).map((n) => ({ ...n, character: charName(c) })))
+      .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+    if (others.length) {
+      const more = el("details", { class: "card bp-card" });
+      more.open = notifOthersOpen;
+      more.addEventListener("toggle", () => (notifOthersOpen = more.open));
+      more.append(el("summary", { class: "card-title", "data-focus": "notif-others" }, el("span", { class: "name muted" }, S.notif_other(others.length))));
+      for (const n of others) {
+        more.append(el("div", { class: "job" },
+          el("div", { class: "job-top" }, el("span", null, S.notif_titles[n.type] ?? n.title ?? n.type ?? "?"), el("span", { class: "when" }, formatLocal(n.timestamp_local))),
+          el("div", { class: "job-meta" }, [n.character, n.sender, isObj(n.details) ? n.details.system : null].filter(Boolean).join(" · "))));
+      }
+      nodes.push(more);
+    }
+    nodes.push(el("div", { class: "job-meta cost-note" }, S.notif_note));
+    const window = typeof nt.days === "number" ? S.notif_window(nt.days) : null;
+    return { nodes, count: attention.length ? `${S.notif_count(attention.length)} · ${window ?? ""}`.replace(/ · $/, "") : window };
+  });
+}
+let notifOthersOpen = false;
+
+const lossRows = (ls) => charsOf(ls).flatMap((c) => objects(c.killmails).map((k) => ({ ...k, character: charName(c) })))
+  .sort((a, b) => String(b.time).localeCompare(String(a.time)));
+const recentLosses = (ls, name, now) => objects(ofChar(ls, name)?.killmails).filter((k) => now - (parseMs(k.time) ?? 0) < DAY_MS).length;
+const openLosses = new Set();
+
+function renderLosses(ls) {
+  setSection("losses", S.losses_title, () => {
+    const err = sectionError(ls);
+    if (err) return { nodes: [errorBox(S.section_error(err))] };
+    const chars = characterList(ls);
+    if (!chars) return { nodes: [errorBox(S.section_error("missing"))] };
+    const cards = el("div", { class: "cards" });
+    for (const c of objects(chars)) if (typeof c.error === "string") cards.append(errorCard(c));
+    const rows = lossRows(ls);
+    let total = 0;
+    for (const k of rows) {
+      const value = typeof k.estimated_value === "number" ? k.estimated_value : null;
+      total += value ?? 0;
+      const at = parseMs(k.time);
+      const ago = el("span", { class: "when" });
+      addTicker((now) => (ago.textContent = at === null ? "" : S.notif_ago(formatAge(Math.max(0, now - at)))));
+      const details = el("details", { class: "card bp-card warn" });
+      details.open = openLosses.has(k.killmail_id);
+      details.addEventListener("toggle", () => (details.open ? openLosses.add(k.killmail_id) : openLosses.delete(k.killmail_id)));
+      details.append(el("summary", { class: "card-title", "data-focus": `loss-${k.killmail_id}` },
+        el("span", { class: "name" }, k.ship ?? "?", el("span", { class: "muted" }, ` · ${k.character}`)),
+        el("span", { class: "num neg", title: value === null ? null : formatIsk(value) }, value === null ? "?" : `${iskShort(value)} ISK`)));
+      details.append(el("div", { class: "when" }, [k.system, secText(k.security), formatLocal(k.time_local)].filter(Boolean).join(" · "), " · ", ago));
+      const fb = isObj(k.final_blow) ? k.final_blow : {};
+      details.append(el("div", { class: "kv" }, el("span", null, S.losses_final_blow),
+        el("span", null, [fb.pilot, fb.ship, fb.group].filter(Boolean).join(" · ") || "?", ` (${S.losses_attackers(Number(k.attackers) || 0)})`)));
+      if (typeof k.ship_value === "number") {
+        details.append(el("div", { class: "kv" }, el("span", null, S.losses_hull), el("span", { class: "num" }, formatIsk(k.ship_value))));
+      }
+      if (typeof k.dropped_value === "number" && k.dropped_value > 0) {
+        details.append(el("div", { class: "kv" }, el("span", null, S.losses_dropped), el("span", { class: "num" }, formatIsk(k.dropped_value))));
+      }
+      const groups = { ...(isObj(k.fitted) ? k.fitted : {}), drones: k.drones, implants: k.implants, cargo: k.cargo };
+      for (const [slot, label] of Object.entries(S.losses_slot)) {
+        const items = objects(groups[slot]);
+        if (!items.length) continue;
+        details.append(el("div", { class: "when clone-head" }, label));
+        for (const i of items) {
+          details.append(el("div", { class: "kv" },
+            el("span", null, i.item ?? "?"),
+            el("span", { class: "num" }, i.quantity > 1 ? `× ${qtyFmt.format(i.quantity)}` : "", i.dropped ? el("span", { class: "muted" }, ` ${S.losses_dropped_qty(qtyFmt.format(i.dropped))}`) : null)));
+        }
+      }
+      if (Array.isArray(k.unpriced) && k.unpriced.length) details.append(el("div", { class: "job-meta" }, `${S.losses_unpriced}: ${k.unpriced.join(", ")}`));
+      if (typeof k.url === "string" && k.url.startsWith("https://zkillboard.com/")) details.append(el("div", null, zkbLink(k.url, S.radar_open_kill)));
+      cards.append(details);
+    }
+    const nodes = [];
+    if (cards.children.length) nodes.push(cards);
+    if (!rows.length) nodes.push(el("div", { class: "empty" }, S.losses_none));
+    nodes.push(el("div", { class: "job-meta cost-note" }, S.losses_note));
+    const window = typeof ls.days === "number" ? S.losses_window(ls.days) : null;
+    return { nodes, count: rows.length ? `${S.losses_total(iskShort(total))} · ${window ?? ""}`.replace(/ · $/, "") : window };
+  });
+}
+
 // ---- tabs ----------------------------------------------------------------------------
 
 const TABS = { pi: S.tab_pi, characters: S.tab_characters, market: S.tab_market, radar: S.tab_radar };
@@ -2524,7 +2769,7 @@ function initTabs() {
 
 // ---- character strip and tab badges ---------------------------------------------------
 
-const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", wallet: "market", wallet_activity: "market", orders: "market", contracts: "market" };
+const SECTION_TAB = { pi: "pi", pi_storage: "pi", pi_forecast: "pi", skill_queue: "characters", industry: "characters", blueprints: "characters", clones: "characters", notifications: "radar", losses: "radar", wallet: "market", wallet_activity: "market", orders: "market", contracts: "market" };
 const charsOf = (section) => objects(characterList(section));
 const ofChar = (section, name) => charsOf(section).find((c) => charName(c) === name);
 /** Characters a section could not be loaded for. */
@@ -2549,7 +2794,11 @@ function characterAlerts(data, colonies, name, now) {
   const toAccept = objects(ofChar(data.contracts, name)?.contracts).filter((k) => contractToAccept(k, now)).length;
   const outbid = outbidOrders(data.orders, name);
   const failed = Object.keys(SECTION_TAB).find((s) => failedIn(data[s]).includes(name));
+  const notes = notifFor(data.notifications, name);
+  const lost = recentLosses(data.losses, name, now);
   return [
+    notes.length && [notes.some((n) => notifUrgent(n, now)) ? "red" : "yellow", S.alert_notifications(notes.length), "radar"],
+    lost && ["yellow", S.alert_losses(lost), "radar"],
     nearPriority && ["red", S.alert_radar_priority, "radar"],
     nearOther.length && [nearOther.some(radarUrgent) ? "red" : "yellow", S.alert_radar(nearOther.length), "radar"],
     expired && ["red", S.alert_expired(expired), "pi"],
@@ -2632,7 +2881,7 @@ function renderStrip(data, colonies) {
         + charsOf(data.industry).flatMap((c) => objects(c.jobs)).filter((j) => jobReady(j, now)).length,
       market: new Set(charsOf(data.contracts).flatMap((c) => objects(c.contracts)).filter((k) => contractToAccept(k, now)).map((k) => k.contract_id)).size
         + charsOf(data.orders).flatMap((c) => objects(c.orders)).filter((o) => o.outbid === true).length,
-      radar: radarKills().length,
+      radar: radarKills().length + notifAttention(data.notifications).length,
     };
     const failed = { pi: new Set(), characters: new Set(), market: new Set(), radar: new Set(radarState.error ? ["section:radar"] : []) };
     for (const [section, tab] of Object.entries(SECTION_TAB)) {
@@ -2643,7 +2892,7 @@ function renderStrip(data, colonies) {
       const n = counts[key] + failed[key].size;
       const badge = tabButton(key).querySelector(".tab-badge");
       badge.hidden = n === 0;
-      const red = (key === "pi" && counts.pi) || (key === "radar" && radarKills().some(radarUrgent));
+      const red = (key === "pi" && counts.pi) || (key === "radar" && (radarKills().some(radarUrgent) || notifAttention(data.notifications).some((n) => notifUrgent(n, now))));
       badge.className = `tab-badge ${red ? "tab-badge-red" : ""}`.trim();
       badge.replaceChildren(el("span", { "aria-hidden": "true" }, n), el("span", { class: "sr-only" }, ` (${S.tab_alerts(n)})`));
     }
@@ -2690,6 +2939,8 @@ function render(data) {
       () => renderTrading(data.wallet_activity),
       () => renderOrders(data.orders),
       () => renderContracts(data.contracts),
+      () => renderNotifications(data.notifications),
+      () => renderLosses(data.losses),
       () => renderRadar(),
       () => renderIntel(),
     ]),
@@ -2910,7 +3161,7 @@ function init() {
     notice.append(S.demo_notice, link);
     notice.hidden = false;
   }
-  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["orders", S.orders_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
+  for (const [id, t] of [["pi", S.pi_title], ["skills", S.skills_title], ["industry", S.industry_title], ["wallet", S.wallet_title], ["clones", S.clones_title], ["trading", S.trading_title], ["orders", S.orders_title], ["notifications", S.notif_title], ["losses", S.losses_title], ["radar", S.radar_title], ["intel", S.intel_title]]) {
     document.querySelector(`#${id} h2`).textContent = t;
   }
   $("#strip").setAttribute("aria-label", S.strip_label);

@@ -17,6 +17,8 @@ import { NameResolver } from "../names.js";
 import { BLUEPRINT_ROW_LIMIT, BLUEPRINT_SCOPE, blueprints } from "../blueprints.js";
 import { SCOPE, assets, industryJobs, marketOrders, skillQueue, wallet } from "../character.js";
 import { CLONE_SCOPE, jumpClones, walletActivity } from "../activity.js";
+import { KILLMAILS_SCOPE, killmails } from "../killmails.js";
+import { NOTIFICATIONS_SCOPE, notifications } from "../notifications.js";
 import { HUB_NAMES, HUBS, appraise } from "../appraise.js";
 import { CONTRACT_SCOPE, buyback, contracts } from "../buyback.js";
 import { lpOffers } from "../lp.js";
@@ -61,6 +63,8 @@ const ALL_TOOLS = [
   "lp_offers",
   "standings",
   "mail",
+  "notifications",
+  "killmails",
   "pilot_intel",
   "system_threat",
   "route_threat",
@@ -392,6 +396,35 @@ test(
     sameInstant(c.next_jump_date, c.next_jump_date_local, "next jump");
     for (const j of c.jump_clones) assert.ok(j.location && Array.isArray(j.implants));
     console.log(`  ${name}: ${c.jump_clone_count} jump clones, available=${c.jump_available}`);
+  }),
+);
+
+test(
+  "notifications lists the recent in-game notifications",
+  { skip: noChars },
+  forEachCharacter(NOTIFICATIONS_SCOPE, async ({ name }) => {
+    const r = await notifications(ctx, { character: name, days: 30 });
+    const [c] = okResult(r.characters) as any[];
+    assert.equal(c.character, name);
+    for (const n of [...r.attention, ...c.notifications]) {
+      assert.ok(n.title && n.category && n.level);
+      sameInstant(n.timestamp, n.timestamp_local, "notification time");
+    }
+    console.log(`  ${name}: ${c.count} notifications, ${c.attention_count} need attention`);
+  }),
+);
+
+test(
+  "killmails lists the character's own kills and losses",
+  { skip: noChars },
+  forEachCharacter(KILLMAILS_SCOPE, async ({ name }) => {
+    const [c] = okResult((await killmails(ctx, { character: name, limit: 3 })).characters) as any[];
+    assert.equal(c.character, name);
+    for (const k of c.killmails) {
+      assert.ok(k.ship && k.system);
+      sameInstant(k.time, k.time_local, "killmail time");
+    }
+    console.log(`  ${name}: ${c.kills} kills, ${c.losses} losses`);
   }),
 );
 
