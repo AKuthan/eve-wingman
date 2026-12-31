@@ -23,6 +23,8 @@ More screenshots: [Characters](docs/screenshots/characters.png), [Wallet & Tradi
 
 EVE Wingman is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/AKuthan/eve-wingman), where you can browse its tools and see its quality score.
 
+[![EVE Wingman MCP server](https://mcprush.com/badge/eve-wingman-mcp/card.svg)](https://mcprush.com/to/eve-wingman-mcp?ref=badge)
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) (press the big **LTS** download button and install it; version 22 or newer). EVE Wingman is [on npm](https://www.npmjs.com/package/eve-wingman), so there is nothing to download or build yourself: `npx` fetches it the first time it runs.
